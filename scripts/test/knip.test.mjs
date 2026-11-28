@@ -44,19 +44,20 @@ test('knip skips the delivered UI kit code: one pattern per component folder, ex
     { path: 'frontend/src/components/chart/chart-data.ts', source: 'design-system/delivery/ui/frontend/src/components/chart/chart-data.ts' },
     { path: 'frontend/src/components/ui/button.tsx', source: 'design-system/delivery/ui/frontend/src/components/ui/button.tsx' },
     { path: 'frontend/src/sign-in.tsx', source: 'templates/ui/frontend/src/sign-in.tsx' },
+    { path: 'frontend/src/lib/icon-rules.mjs', source: 'design-system/delivery/ui/frontend/src/lib/icon-rules.mjs' },
     { path: 'frontend/src/components/search/search.md', source: 'design-system/delivery/ui/frontend/src/components/search/search.md' },
     { path: 'knip.json', source: 'templates/app/knip.json' },
   ];
   const patterns = kitKnipIgnores(files);
-  assert.deepEqual(patterns, ['frontend/src/components/chart/**', 'frontend/src/components/ui/**', 'frontend/src/sign-in.tsx']);
+  assert.deepEqual(patterns, ['frontend/src/components/chart/**', 'frontend/src/components/ui/**', 'frontend/src/lib/icon-rules.mjs', 'frontend/src/sign-in.tsx']);
 
   const template = read('templates/app/knip.json');
   const out = addKnipIgnores(template, patterns);
   const { ignore } = JSON.parse(out);
-  assert.deepEqual(ignore.slice(-2), ['frontend/src/components/chart/**', 'frontend/src/sign-in.tsx']);
+  assert.deepEqual(ignore.slice(-3), ['frontend/src/components/chart/**', 'frontend/src/lib/icon-rules.mjs', 'frontend/src/sign-in.tsx']);
   assert.equal(ignore.filter((p) => p === 'frontend/src/components/ui/**').length, 1, 'an entry the template has is not repeated');
   // One string per line with the template's indentation, so the apps' Prettier check keeps passing.
-  assert.match(out, /\n    "e2e\/support\/\*\*",\n    "frontend\/src\/components\/chart\/\*\*",\n    "frontend\/src\/sign-in\.tsx"\n  \],/);
+  assert.match(out, /\n    "e2e\/support\/\*\*",\n    "frontend\/src\/components\/chart\/\*\*",\n    "frontend\/src\/lib\/icon-rules\.mjs",\n    "frontend\/src\/sign-in\.tsx"\n  \],/);
   assert.equal(addKnipIgnores(template, ['frontend/src/components/ui/**']), template, 'nothing to add keeps the text');
   assert.throws(() => addKnipIgnores('{ "ignore": [".standards/**"] }', ['a.ts']), /one string per line/);
 });
