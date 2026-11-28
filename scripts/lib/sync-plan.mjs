@@ -40,7 +40,7 @@ const KIT_SOURCE = /^(?:templates\/ui\/|design-system\/delivery\/ui\/)/;
 export function kitKnipIgnores(files) {
   const patterns = new Set();
   for (const file of files) {
-    if (!KIT_SOURCE.test(file.source) || !/^frontend\/src\/.+\.tsx?$/.test(file.path)) continue;
+    if (!KIT_SOURCE.test(file.source) || !/^frontend\/src\/.+\.(?:tsx?|mjs|js)$/.test(file.path)) continue;
     const folder = file.path.match(/^frontend\/src\/components\/[^/]+\//)?.[0];
     patterns.add(folder ? `${folder}**` : file.path);
   }
