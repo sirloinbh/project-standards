@@ -38,7 +38,7 @@ Each app has one **goal**: a name and a set of **metrics**. A metric is one of t
 |---|---|---|
 | `curve` | A number that moves from a baseline to a final value along a curve | Four-lift 1RM total, body fat %, net worth |
 | `hold` | A number to keep inside a band | Body weight kept within ± 1 kg of a set value |
-| `milestone` | A list of named items assigned to levels; the target is "all items of this level are done" | Subjects to finish, certifications, career stages |
+| `milestone` | A list of named items assigned to levels; the target is "all items up to this level are done" | Subjects to finish, certifications, career stages |
 
 A `curve` metric has:
 
