@@ -56,7 +56,7 @@ Progress *p(n)* is 0 at Lv0 and 1 at Lv11.
 | `log` | `ln(1+n) / ln(12)` | Big steps early and small steps late, like beginner gains |
 | `linear` | `n / 11` | The same step every year |
 | `exponential` | `(1.6^n − 1) / (1.6^11 − 1)` | Small steps early and big steps late, like compounding. For metrics that start at 0 |
-| `geometric` | target = `baseline × (final / baseline)^(n/11)` | The same percentage step every year. For metrics that start above 0 (salary, savings rate) |
+| `geometric` | target = `baseline × (final / baseline)^(n/11)` | The same percentage step every year. Baseline and final must be above 0 (salary, savings rate) |
 | `table` | An explicit value per level | Front-loaded or stepped plans |
 
 - **Target formula:** for `log`, `linear`, and `exponential`, target(*n*) = baseline + (final − baseline) × *p(n)*. The same formula works for `down` metrics, because final − baseline is negative.
@@ -67,7 +67,8 @@ Progress *p(n)* is 0 at Lv0 and 1 at Lv11.
 
 - **Rate:** for a `curve` metric at level *n*, the rate is `(actual − baseline) / (target(n) − baseline)`. This is correct for `down` metrics too.
 - **Level 0:** at Lv0 the target equals the baseline, so the rate is defined as 100 % once a value is recorded.
-- **Other kinds:** a `hold` metric is 100 % inside the band and 0 % outside it. A `milestone` metric's rate is the share of the level's items that are done.
+- **Target equal to the baseline at a later level:** this can happen after rounding. The rate is then 100 % when the actual value is at or past the target in the metric's direction, and 0 % otherwise. The formula never divides by zero.
+- **Other kinds:** a `hold` metric is 100 % inside the band and 0 % outside it. A `milestone` metric's rate at level *n* is the share of done items among all items assigned to Lv1 through Lv*n*. It counts cumulatively, so an item left over from an earlier level still counts against the current one.
 
 The status comes from the rate:
 
@@ -78,7 +79,7 @@ The status comes from the rate:
 | 80 % to under 100 % | partial |
 | under 80 % | missed |
 
-- **Level rate:** a level's rate is the **lowest** rate among its metrics, because a level is reached only when every metric reaches its target.
+- **Level rate:** a level's rate is the **lowest** rate among its metrics, because a level is reached only when every metric reaches its target. A metric with no target at that level, such as a `milestone` with no items up to it, is skipped.
 - **Status is computed, not stored.** The stored record is the actual value and its date. Status is recalculated from the current plan, so a revision never leaves a stale status behind.
 - **When a level counts as reached:** a level is reached when its rate is at least 100 % on or before its end date. Reaching it late records the date and marks it "late". The result is kept either way, including over and under results.
 
@@ -92,6 +93,9 @@ The status comes from the rate:
 - **Re-plan:** an action the owner chooses. It is never automatic. It takes the latest actual value at level *k* and recomputes levels *k*+1 to 11 on the same curve shape:
   - normalized progress: *p'(n)* = (*p(n)* − *p(k)*) / (1 − *p(k)*);
   - new target(*n*) = actual + (final − actual) × *p'(n)*.
+
+  - for `geometric`: new target(*n*) = actual × (final / actual)^((*n* − *k*) / (11 − *k*)). The actual value must be above 0;
+  - for `table`: there is no curve to follow, so the owner edits the remaining values by hand, and each edit is a revision.
 
   Over-achievement lowers the remaining steps, and under-achievement raises them, so the final goal stays where it was. A re-plan is saved as one revision.
 
