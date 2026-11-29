@@ -3,7 +3,8 @@
 - Status: Accepted (issue #1254, parent #1253; user decisions 2026-11-29)
 - Date: 2026-11-29
 - Builds on: [ADR-0025](0025-ids-numbers-checked-int8-parser.md) (ids and numbers on the wire), [ADR-0031](0031-design-system-repository.md) (shared UI comes from the design-system release).
-- Implemented by: #1255 (calculation package), #1256 (UI components), #1257 (the Level menu in each app).
+- Implemented by: #1255 (calculation package), #1256 (UI components), #1268 (the Level menu as one central module, [docs/level-menu.md](../level-menu.md)), #1257 (adopting it in each app).
+- Amended: 2026-11-29 (#1268, user decision): the API and the page are one centrally managed module instead of eight app implementations; a seventh table, `goal_settings`, holds the dates and the day the plan was fixed.
 
 ## Context
 
@@ -129,8 +130,9 @@ Ids and numbers follow ADR-0025. Values are stored as `numeric` so that decimals
 | `plan_revisions` | Version, metric, level, field, old value, new value, reason, date |
 | `sub_goals` | Parent level or 12-week plan, title, start date, deadline, optional metric, target, and actual value |
 | `goal_links` | Level, target project, target level, kind |
+| `goal_settings` | One row: the Lv0 and Lv1 start dates and the day the plan was fixed (added in #1268) |
 
-The formulas live in one shared package (#1255), so each app stores inputs and results, not its own math.
+The formulas live in one shared package (#1255), so each app stores inputs and results, not its own math. The tables, the API and the page are one centrally managed module (#1268): the SQL is `backend/src/standard/level-tables.sql`, which each app copies into its own numbered migration, because the migration runner keeps one order per app.
 
 ### 9. The Level menu
 
@@ -162,11 +164,12 @@ The goal values are personal data, for example salary, net worth, body compositi
 | Status stored with each result | Rejected: it goes stale after a revision. It is computed instead |
 | Automatic re-plan after every result | Rejected: the owner chooses when to re-plan, so a bad week does not silently rewrite the plan |
 | Each app computes targets itself | Rejected: the formulas would drift apart across 8 apps. One shared package instead |
+| Each app writes its own API and page (the first version of this ADR) | Replaced on 2026-11-29 (#1268): the code is almost the same in all 8 apps, so it would be written and reviewed 8 times and drift apart. One central module instead |
 | Goal values kept in this repository as seed data | Rejected: personal data in a public repository |
 
 ## Consequences
 
 - **One package for the math:** the same inputs give the same ladder in every app, and the curves are tested once (#1255).
-- **Six new tables per app:** each app adds them with its own migration. The Level menu work is tracked in #1257, and each app repo gets its own issue when its work starts.
+- **One module, seven tables per app:** the API and the page are written and tested once and delivered by sync (#1268, [docs/level-menu.md](../level-menu.md)). Each app adds the tables with its own migration (an unchanged copy of the central SQL, checked by a delivered test), two lines of backend wiring, and its menu item. Adoption is tracked in #1257, and each app repo gets its own issue when its work starts.
 - **More than one curve per goal:** a goal can mix kinds and curves. For example, workout-memo has per-lift 1RM on `log` and running pace on `log`, and health-log keeps body weight as a `hold` while body fat follows `log`.
 - **Changing a default:** a change to the default timeline or the status thresholds is a change to this ADR and the package, not to each app.
