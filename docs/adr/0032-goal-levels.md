@@ -90,10 +90,8 @@ The status comes from the rate:
   - the old and the new value: a target, the final value, the curve, the unit, or the dates;
   - the reason and the date.
 - **Plan versions:** the first plan is version 1, and each revision adds a version. Old versions are never deleted, so the screen can compare the original plan with the current one.
-- **Re-plan:** an action the owner chooses. It is never automatic. It takes the latest actual value at level *k* and recomputes levels *k*+1 to 11 on the same curve shape:
-  - normalized progress: *p'(n)* = (*p(n)* − *p(k)*) / (1 − *p(k)*);
-  - new target(*n*) = actual + (final − actual) × *p'(n)*.
-
+- **Re-plan:** an action the owner chooses. It is never automatic. It takes the latest actual value at level *k* (Lv0 to Lv10; at Lv11 nothing is left to re-plan) and recomputes levels *k*+1 to 11 on the same curve shape:
+  - for `log`, `linear`, and `exponential`: normalized progress *p'(n)* = (*p(n)* − *p(k)*) / (1 − *p(k)*), and new target(*n*) = actual + (final − actual) × *p'(n)*;
   - for `geometric`: new target(*n*) = actual × (final / actual)^((*n* − *k*) / (11 − *k*)). The actual value must be above 0;
   - for `table`: there is no curve to follow, so the owner edits the remaining values by hand, and each edit is a revision.
 
