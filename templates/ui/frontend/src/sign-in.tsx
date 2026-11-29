@@ -1,5 +1,4 @@
 import { createUseUser, signInUrl, signOutUrl, type User } from '@sirloinbh/auth-client';
-import { LogOutIcon } from 'lucide-react';
 import type * as React from 'react';
 import { createContext, useContext, useEffect, useLayoutEffect, useState } from 'react';
 
@@ -8,6 +7,7 @@ import { Button } from './components/ui/button';
 import { Spinner } from './components/ui/spinner';
 import { onUnauthorized } from './lib/api';
 import { ROOT_DOMAIN } from './lib/auth-config';
+import { SignOutIcon } from './lib/icons';
 import { browserStorage, clearRedirectMark, createUnauthorizedHandler } from './session-watch';
 
 // The shared sign-in (sirloinbh/shared-auth, ADR-0015, #550, #551). The API answers 401
@@ -82,7 +82,7 @@ export function AccountActions() {
       </span>
       <Button asChild variant="ghost" size="icon">
         <a href={signOutUrl(origin, window.location.origin)} aria-label="Sign out" title="Sign out">
-          <LogOutIcon aria-hidden />
+          <SignOutIcon aria-hidden />
         </a>
       </Button>
     </div>
