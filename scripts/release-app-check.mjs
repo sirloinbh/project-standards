@@ -47,15 +47,18 @@ const STEPS = [
   ['frontend typecheck', ['npm', ['run', 'typecheck', '-w', 'frontend']]],
   ['frontend tests', ['npm', ['run', 'test', '-w', 'frontend']]],
 ];
-const KNIP_STEP = ['knip', ['npm', ['run', 'knip']]];
+// knip loads the app's Playwright config, which stops without a test database URL; CI sets one, so the check sets a
+// placeholder (knip only reads the config and never connects, #1244).
+export const KNIP_ENV = { E2E_DATABASE_URL: 'postgres://knip:knip@localhost:5432/knip' };
+const KNIP_STEP = ['knip', ['npm', ['run', 'knip']], KNIP_ENV];
 
 /** The steps for one app: knip only where it fails the app's CI (features.knipStrict, #1233). */
 export function appSteps(project) {
   return project?.features?.knipStrict ? [...STEPS, KNIP_STEP] : STEPS;
 }
 
-function defaultRun(command, args, cwd) {
-  const out = spawnSync(command, args, { cwd, encoding: 'utf8', shell: process.platform === 'win32', maxBuffer: 64 * 1024 * 1024 });
+function defaultRun(command, args, cwd, env) {
+  const out = spawnSync(command, args, { cwd, env: env ? { ...process.env, ...env } : process.env, encoding: 'utf8', shell: process.platform === 'win32', maxBuffer: 64 * 1024 * 1024 });
   return { ok: out.status === 0, output: `${out.stdout ?? ''}${out.stderr ?? ''}` };
 }
 
@@ -81,8 +84,8 @@ export function checkApp({ data, app, work, clone = defaultClone, run = defaultR
     fs.writeFileSync(path.join(dir, file.path), file.content);
   }
   const project = data.projects.projects.find((p) => p.name === app);
-  for (const [step, [command, args]] of appSteps(project)) {
-    const result = run(command, args, dir);
+  for (const [step, [command, args], env] of appSteps(project)) {
+    const result = run(command, args, dir, env);
     if (!result.ok) return { app, ok: false, step, tail: result.output.trim().split('\n').slice(-TAIL_LINES).join('\n') };
   }
   return { app, ok: true };
