@@ -142,7 +142,7 @@ test('the dry-run CLI writes every target and plan.json', () => {
     const run = spawnSync(process.execPath, [path.join(root, 'scripts/sync.mjs'), '--dry-run', '--out', out, '--sha', 'cli0001'], { encoding: 'utf8' });
     assert.equal(run.status, 0, run.stderr);
     const plan = JSON.parse(fs.readFileSync(path.join(out, 'plan.json'), 'utf8'));
-    assert.equal(plan.targets.length, 14);
+    assert.equal(plan.targets.length, 15);
     assert.ok(fs.existsSync(path.join(out, 'study-log', 'AGENTS.md')));
     assert.ok(fs.existsSync(path.join(out, 'shared-aws-infrastructure', MANIFEST_PATH)));
     assert.ok(fs.existsSync(path.join(out, 'shared-aws-infrastructure', 'AGENTS.md')), 'the infra profile ships AGENTS.md since #949');

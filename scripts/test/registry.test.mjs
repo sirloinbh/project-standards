@@ -131,7 +131,7 @@ test('local tools share the slot sequence and port formula with apps, and need o
 test('shared-auth holds slot 10 as a shared service at the reserved subdomain auth', () => {
   const [service] = original.data.projects.sharedServices;
   assert.deepEqual([service.name, service.slot, service.subdomain, service.ports], ['shared-auth', 10, 'auth', { web: 8110, api: 3110, db: 15410 }]);
-  assert.equal(original.data.projects.projects.length, 8, 'not counted as an app');
+  assert.equal(original.data.projects.projects.length, 9, 'not counted as an app');
 });
 
 // ADR-0017: the AI service holds slot 11 and the subdomain ai.

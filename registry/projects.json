@@ -518,6 +518,70 @@
         "dev-career-portfolio-testing"
       ],
       "allowedDifferences": []
+    },
+    {
+      "slot": 13,
+      "status": "active",
+      "name": "mock-trading",
+      "icon": "TrendingUp",
+      "title": "Mock Trading",
+      "displayName": "Mock Trading",
+      "domain": "투자",
+      "summary": "A personal service for practicing investment decisions with mock trades, daily picks, news and return comparison, with Kakao alerts. There is one user (me); sign-in is the shared owner-only sign-in. Moved out of money-ledger (#1226).",
+      "tagline": "Practice investing with mock trades, daily picks and return comparison.",
+      "public": false,
+      "repos": {
+        "umbrella": "mock-trading",
+        "frontend": "mock-trading-frontend",
+        "backend": "mock-trading-backend",
+        "db": "mock-trading-db"
+      },
+      "ports": {
+        "web": 8113,
+        "api": 3113,
+        "e2eApi": 3213,
+        "vite": 5213,
+        "e2eWeb": 5313,
+        "db": 15413
+      },
+      "ghcr": {
+        "push": true,
+        "pull": true
+      },
+      "db": {
+        "name": "trading",
+        "testName": "trading_test"
+      },
+      "service": {
+        "domain": null,
+        "subdomain": "mock-trading"
+      },
+      "aws": {
+        "prefix": null
+      },
+      "features": {
+        "e2e": true,
+        "e2eVisual": false,
+        "openapi": true,
+        "contract": false,
+        "ui": true,
+        "vitest": true,
+        "claude": false,
+        "devcontainer": false,
+        "lighthouse": true,
+        "msw": false,
+        "query": true,
+        "knipStrict": true,
+        "darkOnly": false,
+        "jobs": false,
+        "aiShell": true
+      },
+      "skills": [
+        "mock-trading-foundation",
+        "mock-trading-implementation",
+        "mock-trading-testing"
+      ],
+      "allowedDifferences": []
     }
   ],
   "localTools": [

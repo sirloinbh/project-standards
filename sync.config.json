@@ -41,6 +41,7 @@
     { "repo": "sirloinbh/cert-manager", "wave": 2, "profile": "app", "project": "cert-manager" },
     { "repo": "sirloinbh/plan-routine", "wave": 2, "profile": "app", "project": "plan-routine" },
     { "repo": "sirloinbh/dev-career-portfolio", "wave": 2, "profile": "app", "project": "dev-career-portfolio" },
+    { "repo": "sirloinbh/mock-trading", "wave": 2, "profile": "app", "project": "mock-trading" },
     { "repo": "sirloinbh/design-system", "wave": 1, "profile": "design-system", "project": null },
     { "repo": "sirloinbh/shared-aws-infrastructure", "profile": "infra", "project": null, "autoMergeSync": true, "generatedFiles": { "apps.json": "apps-json" } },
     { "repo": "sirloinbh/shared-auth", "profile": "service", "project": null, "autoMergeSync": true },
