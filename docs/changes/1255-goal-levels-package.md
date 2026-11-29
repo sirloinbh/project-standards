@@ -17,6 +17,8 @@ New package `packages/goal-levels` (`@sirloinbh/goal-levels` 1.0.0). Pure functi
 
 Bad input (unknown curve, level outside 0..11, impossible date, non-positive geometric values) throws `TypeError` or `RangeError`.
 
+Review round 1 fixed two edge cases. A float midpoint such as `roundToUnit(0.15, 0.1)` now rounds up. `levelBlocks` accepts only a 364 to 366-day level, and Lv0 has no blocks.
+
 Also changed:
 
 - `scripts/test/packages.test.mjs` expects five packages.
