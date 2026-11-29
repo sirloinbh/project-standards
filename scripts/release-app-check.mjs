@@ -54,8 +54,18 @@ export function appSteps(project) {
   return project?.features?.knipStrict ? [...STEPS, KNIP_STEP] : STEPS;
 }
 
+/**
+ * The environment of one step. An app's own CI gives knip a test database URL, because its `playwright.config.ts` throws without one while knip loads it;
+ * a clean clone has none, so the knip step gets a placeholder (knip only loads the config and never connects). A value already set is kept (#1245).
+ */
+export function stepEnv(args, env = process.env) {
+  if (!args.includes('knip')) return env;
+  const url = env.E2E_DATABASE_URL ?? env.TEST_DATABASE_URL ?? 'postgres://knip:knip@127.0.0.1:5432/knip';
+  return { ...env, E2E_DATABASE_URL: env.E2E_DATABASE_URL ?? url, TEST_DATABASE_URL: env.TEST_DATABASE_URL ?? url };
+}
+
 function defaultRun(command, args, cwd) {
-  const out = spawnSync(command, args, { cwd, encoding: 'utf8', shell: process.platform === 'win32', maxBuffer: 64 * 1024 * 1024 });
+  const out = spawnSync(command, args, { cwd, env: stepEnv(args), encoding: 'utf8', shell: process.platform === 'win32', maxBuffer: 64 * 1024 * 1024 });
   return { ok: out.status === 0, output: `${out.stdout ?? ''}${out.stderr ?? ''}` };
 }
 

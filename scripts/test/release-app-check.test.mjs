@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { appMatrix, appSteps, checkApp, pinChanged, summary, verifyRelease } from '../release-app-check.mjs';
+import { appMatrix, appSteps, checkApp, pinChanged, stepEnv, summary, verifyRelease } from '../release-app-check.mjs';
 import { loadAll } from '../lib/registry.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -134,4 +134,16 @@ test('the workflow runs on pin changes, reports every app, and keeps one always-
   assert.match(text, /fail-fast: false/);
   assert.match(text, /design-system-release-check:\n\s+needs: \[detect, app\]\n\s+if: always\(\)/);
   assert.ok(!text.includes('pull-requests: write'), 'the check never writes to the PR');
+});
+
+test('only the knip step gets a placeholder test database URL, and a value already set is kept (#1245)', () => {
+  const none = { PATH: '/bin' };
+  assert.equal(stepEnv(['run', 'test', '-w', 'frontend'], none), none);
+  const knip = stepEnv(['run', 'knip'], none);
+  assert.match(knip.E2E_DATABASE_URL, /^postgres:\/\//);
+  assert.equal(knip.TEST_DATABASE_URL, knip.E2E_DATABASE_URL);
+  assert.equal(knip.PATH, '/bin');
+  const set = stepEnv(['run', 'knip'], { TEST_DATABASE_URL: 'postgres://real/db' });
+  assert.equal(set.E2E_DATABASE_URL, 'postgres://real/db');
+  assert.equal(set.TEST_DATABASE_URL, 'postgres://real/db');
 });
