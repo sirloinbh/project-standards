@@ -12,9 +12,9 @@ const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8').replace(/\r\
 const json = (rel) => JSON.parse(read(rel));
 const fixture = (name) => fs.readFileSync(path.join(root, 'scripts/test/fixtures/study-log', `${name}.txt`), 'utf8');
 
-test('all four packages pass package-guard', () => {
+test('all five packages pass package-guard', () => {
   assert.deepEqual(checkAll(root), []);
-  assert.deepEqual(fs.readdirSync(path.join(root, 'packages')).sort(), ['auth-client', 'eslint-config', 'prettier-config', 'tsconfig']);
+  assert.deepEqual(fs.readdirSync(path.join(root, 'packages')).sort(), ['auth-client', 'eslint-config', 'goal-levels', 'prettier-config', 'tsconfig']);
 });
 
 test('package-guard rejects dependencies, install scripts, ranges, privacy, and a missing CHANGELOG entry', () => {

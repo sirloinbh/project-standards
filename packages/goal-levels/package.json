@@ -1,0 +1,12 @@
+{
+  "name": "@sirloinbh/goal-levels",
+  "version": "1.0.0",
+  "description": "Goal level math for the sirloinbh apps' Level menu: targets, dates, achievement status, and re-plan (ADR-0032)",
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": { ".": { "types": "./index.d.ts", "default": "./index.mjs" } },
+  "types": "index.d.ts",
+  "files": ["index.mjs", "index.d.ts", "README.md", "CHANGELOG.md"],
+  "repository": { "type": "git", "url": "https://github.com/sirloinbh/project-standards.git", "directory": "packages/goal-levels" },
+  "publishConfig": { "registry": "https://npm.pkg.github.com" }
+}
