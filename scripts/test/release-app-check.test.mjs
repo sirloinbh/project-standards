@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { appMatrix, appSteps, checkApp, pinChanged, summary, verifyRelease } from '../release-app-check.mjs';
+import { appMatrix, appSteps, checkApp, KNIP_ENV, pinChanged, summary, verifyRelease } from '../release-app-check.mjs';
 import { loadAll } from '../lib/registry.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -121,6 +121,23 @@ test('an app that makes knip strict also runs knip last; the others do not (#123
     assert.equal(result.step, 'knip');
     assert.match(result.tail, /ChartTable/);
     assert.equal(calls.at(-1), 'npm run knip');
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test('knip gets a placeholder test database URL so the app Playwright config loads (#1244)', () => {
+  assert.ok(KNIP_ENV.E2E_DATABASE_URL.startsWith('postgres://'));
+  const { work, clone } = fixture();
+  try {
+    const envs = {};
+    const run = (command, args, cwd, env) => {
+      envs[args.join(' ')] = env;
+      return { ok: true, output: '' };
+    };
+    assert.equal(checkApp({ data, app: 'health-log', work, clone, run }).ok, true);
+    assert.deepEqual(envs['run knip'], KNIP_ENV);
+    assert.equal(envs['run lint'], undefined, 'other steps keep the plain environment');
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
   }
