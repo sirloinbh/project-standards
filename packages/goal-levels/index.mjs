@@ -52,7 +52,9 @@ export function roundToUnit(value, unit) {
   if (unit === undefined) return value;
   checkNumber(unit, 'unit');
   if (unit <= 0) throw new RangeError(`unit must be above 0, got ${unit}`);
-  return Number((Math.round(value / unit) * unit).toFixed(decimals(unit)));
+  // Trim the quotient first, so a midpoint such as 0.15 / 0.1 = 1.4999999999999998 still rounds up.
+  const steps = Math.round(Number((value / unit).toFixed(9)));
+  return Number((steps * unit).toFixed(decimals(unit)));
 }
 
 function checkCurveMetric(metric) {
@@ -198,7 +200,8 @@ export function levelDates({ lv0Start, lv1Start } = DEFAULT_SCHEDULE) {
 export function levelBlocks({ start, end }) {
   const from = parseDate(start, 'start');
   const to = parseDate(end, 'end');
-  if (to - from < 364 * DAY_MS) throw new RangeError('a level must be at least 52 weeks long');
+  const days = (to - from) / DAY_MS;
+  if (days < 364 || days > 366) throw new RangeError(`a level is one calendar year (364 to 366 days), got ${days} days; Lv0 has no blocks`);
   const week = (w) => from + (w - 1) * 7 * DAY_MS; // start of week w
   const blocks = [];
   for (let i = 0; i < 4; i++) {

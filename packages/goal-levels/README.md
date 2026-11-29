@@ -58,7 +58,7 @@ levelDates(); // default schedule: Lv0 2026-11-29..2027-01-01, Lv1 2027-01-01..2
 levelDates({ lv0Start: '2030-12-01', lv1Start: '2031-01-01' }); // another schedule; lv1Start must be a Jan 1
 levelBlocks({ start: '2028-01-01', end: '2029-01-01' });
 // plan 1, review 1, ... plan 4, review 4: 12-week plans with a review week after each;
-// the days after week 52 belong to the last review week
+// the days after week 52 belong to the last review week; Lv0 (the measurement weeks) has no blocks
 isLate('2028-01-01', '2028-01-01'); // true: every end date is exclusive
 ```
 

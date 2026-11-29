@@ -51,6 +51,8 @@ test('roundToUnit avoids float noise and rejects a bad unit', () => {
   assert.equal(roundToUnit(0.1 + 0.2, 0.1), 0.3);
   assert.equal(roundToUnit(12_345, 10_000), 10_000);
   assert.equal(roundToUnit(7.25, 0.5), 7.5);
+  assert.equal(roundToUnit(0.15, 0.1), 0.2, 'a float midpoint rounds up like an exact one');
+  assert.equal(roundToUnit(72.5, 5), 75);
   assert.equal(roundToUnit(3.14159), 3.14159, 'no unit means no rounding');
   assert.equal(roundToUnit(1.23456, 1e-7), 1.23456);
   assert.throws(() => roundToUnit(1, 0), RangeError);
@@ -135,6 +137,9 @@ test('levelBlocks splits a year into four 12-week plans and review weeks', () =>
   const days = (b) => (Date.parse(b.end) - Date.parse(b.start)) / 86_400_000;
   assert.deepEqual(blocks.map(days), [84, 7, 84, 7, 84, 7, 84, 9]);
   assert.throws(() => levelBlocks({ start: '2028-01-01', end: '2028-06-01' }), RangeError);
+  assert.throws(() => levelBlocks({ start: '2028-01-01', end: '2030-01-01' }), RangeError, 'two years is not one level');
+  assert.throws(() => levelBlocks(levelDates()[0]), RangeError, 'Lv0 has no blocks');
+  assert.equal(levelBlocks(levelDates()[1]).length, 8);
 });
 
 test('isLate compares with the exclusive end date', () => {
