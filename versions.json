@@ -39,7 +39,7 @@
       "devDependencies": { "@testing-library/user-event": "14.6.8" }
     }
   },
-  "design-system": { "repo": "sirloinbh/design-system", "version": "1.2.0", "sha": "f0bc493937de1a6f58bed5ef32f8daaac191fc94" },
+  "design-system": { "repo": "sirloinbh/design-system", "version": "1.2.1", "sha": "735094dffa3f561db195d8c41fac516f2f461b55" },
   "packages": {
     "@sirloinbh/eslint-config": "1.2.0",
     "@sirloinbh/prettier-config": "1.0.0",
