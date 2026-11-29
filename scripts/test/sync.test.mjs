@@ -67,7 +67,8 @@ test('a plan includes the manifest with central SHA, packages, and the registry 
   assert.equal(manifest.project, 'study-log');
   assert.deepEqual(manifest.registry.ports, original.data.projects.projects.find((p) => p.name === 'study-log').ports);
   // design-tokens (#126) and auth-client (#551) joined once all 8 apps installed them; the check requires every listed package installed.
-  assert.deepEqual(Object.keys(manifest.packages), ['@sirloinbh/eslint-config', '@sirloinbh/prettier-config', '@sirloinbh/tsconfig', '@sirloinbh/design-tokens', '@sirloinbh/auth-client']);
+  // goal-levels (#1262) joins with its dependency fields; each sync PR gets the lockfile commit that installs it.
+  assert.deepEqual(Object.keys(manifest.packages), ['@sirloinbh/eslint-config', '@sirloinbh/prettier-config', '@sirloinbh/tsconfig', '@sirloinbh/design-tokens', '@sirloinbh/auth-client', '@sirloinbh/goal-levels']);
   assert.equal(plan.enabled, true, 'study-log is synced');
   const infra = original.data.sync.targets.find((t) => t.profile === 'infra');
   const infraPlan = planTarget({ root, data: original.data, target: infra, centralSha: 'abc1234' });
