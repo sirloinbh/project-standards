@@ -28,6 +28,15 @@ The design-system components (`frontend/src/components/goal-level/`) and the pac
 4. **API doc.** An app with `docs/api.md` and its `api-contract` test (workout-memo) adds one row per route; the routes are listed in `levelOperations`.
 5. **Page and menu.** Render `<LevelPage goal="..." />` on the `/level` route, and add a "Level" menu item that opens `/level`. The `goal` text names the app's long-term goal in plain words, for example "Strength and running"; it is not a personal value.
 
+6. **Backup.** If the app has its own JSON backup or export, add the Level data as an optional `level` section with the helpers in `standard/level.ts` (#1283). Restore runs inside the app's restore transaction:
+   ```ts
+   import { exportLevel, levelBackup, restoreLevel } from './standard/level.js';
+   data.level = await exportLevel(client);                // in the backup snapshot
+   level: levelBackup.optional(),                         // in the backup schema, so older files still load
+   if (backup.level) await restoreLevel(client, backup.level, mode); // 'replace' or 'merge'
+   ```
+   `replace` deletes the Level rows first. `merge` restores only while the Level tables are empty and otherwise returns `restored: false`, because an app has one goal and two plans are never mixed. Rows keep their ids, and a file without the section leaves the Level tables unchanged. An app that lists its tables for a full backup leaves the 7 Level tables to this section.
+
 ## How it works
 
 - **Setup (Lv0):** `PUT /api/level/setup` saves the dates and metrics while the plan is not fixed. Lv0 results are recorded with `POST /api/level/results` at level 0. `POST /api/level/plan` fixes version 1; a curve metric without a baseline takes its latest Lv0 result.
