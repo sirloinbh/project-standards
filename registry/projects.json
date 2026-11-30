@@ -233,7 +233,8 @@
       },
       "service": {
         "domain": null,
-        "subdomain": "life-journal"
+        "subdomain": "life-journal",
+        "apiBodyMb": 6
       },
       "aws": {
         "prefix": null
