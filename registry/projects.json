@@ -574,7 +574,7 @@
         "query": true,
         "knipStrict": true,
         "darkOnly": false,
-        "jobs": false,
+        "jobs": true,
         "aiShell": true
       },
       "skills": [
