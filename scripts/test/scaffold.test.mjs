@@ -64,6 +64,25 @@ test('includes the standard tree, operations docs, managed files and the manifes
   assert.match(byPath.get('.npmrc'), /^ignore-scripts=true$/m);
 });
 
+test('the first commit passes knip and the e2e check: scripts run their tests, no unused dependency or export (#1271)', () => {
+  const pkg = JSON.parse(byPath.get('package.json'));
+  // knip counts scripts/test/*.test.mjs as used only when a script runs them, like in the other apps.
+  assert.match(pkg.scripts['test:skills'], /scripts\/test\/claude-skills\.test\.mjs/);
+  assert.match(pkg.scripts['contract:check'], /scripts\/test\/contract\.test\.mjs/);
+  assert.match(pkg.scripts.check, /npm run test:skills/);
+  assert.match(pkg.scripts.dev, /^concurrently /);
+  // The workspaces extend @sirloinbh/tsconfig, so a root copy is an unused devDependency.
+  assert.equal(pkg.devDependencies['@sirloinbh/tsconfig'], undefined);
+  for (const ws of ['backend', 'frontend']) assert.ok(JSON.parse(byPath.get(`${ws}/package.json`)).devDependencies['@sirloinbh/tsconfig'], ws);
+  // Every helper routes/shared.ts re-exports is imported by another backend file.
+  const reexported = byPath.get('backend/src/routes/shared.ts').match(/export \{([^}]+)\} from/)[1].split(',').map((name) => name.trim());
+  const importers = files.filter((f) => f.path.startsWith('backend/src/') && f.path !== 'backend/src/routes/shared.ts' && /from '\.{1,2}\/(routes\/)?shared\.js'/.test(f.content));
+  for (const name of reexported) assert.ok(importers.some((f) => new RegExp(`\\b${name}\\b`).test(f.content)), name);
+  // The e2e check reads the status line app.tsx renders.
+  assert.match(byPath.get('frontend/src/app.test.tsx'), /findByText\('Server connected'\)/);
+  assert.match(byPath.get('e2e/overview.spec.ts'), /toHaveText\('Server connected'\)/);
+});
+
 test('the db health check asks over TCP, so the first-run temporary server is not taken as ready (#392)', () => {
   assert.match(byPath.get('compose.yaml'), /test: \['CMD-SHELL', 'pg_isready -h 127\.0\.0\.1 /);
 });
