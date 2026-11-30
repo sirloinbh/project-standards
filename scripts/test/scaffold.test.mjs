@@ -64,6 +64,22 @@ test('includes the standard tree, operations docs, managed files and the manifes
   assert.match(byPath.get('.npmrc'), /^ignore-scripts=true$/m);
 });
 
+test('the first commit passes knip and the e2e check: scripts run their tests, no unused dependency or export (#1271)', () => {
+  const pkg = JSON.parse(byPath.get('package.json'));
+  // knip counts scripts/test/*.test.mjs as used only when a script runs them, like in the other apps.
+  assert.match(pkg.scripts['test:skills'], /scripts\/test\/claude-skills\.test\.mjs/);
+  assert.match(pkg.scripts['contract:check'], /scripts\/test\/contract\.test\.mjs/);
+  assert.match(pkg.scripts.check, /npm run test:skills/);
+  assert.match(pkg.scripts.dev, /^concurrently /);
+  // The workspaces extend @sirloinbh/tsconfig, so a root copy is an unused devDependency.
+  assert.equal(pkg.devDependencies['@sirloinbh/tsconfig'], undefined);
+  for (const ws of ['backend', 'frontend']) assert.ok(JSON.parse(byPath.get(`${ws}/package.json`)).devDependencies['@sirloinbh/tsconfig'], ws);
+  assert.doesNotMatch(byPath.get('backend/src/routes/shared.ts'), /^\s*(HttpError|parseId|sendError|serviceDate),?$/m);
+  // The e2e check reads the status line app.tsx renders.
+  assert.match(byPath.get('frontend/src/app.test.tsx'), /findByText\('Server connected'\)/);
+  assert.match(byPath.get('e2e/overview.spec.ts'), /toHaveText\('Server connected'\)/);
+});
+
 test('the db health check asks over TCP, so the first-run temporary server is not taken as ready (#392)', () => {
   assert.match(byPath.get('compose.yaml'), /test: \['CMD-SHELL', 'pg_isready -h 127\.0\.0\.1 /);
 });
