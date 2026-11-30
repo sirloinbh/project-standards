@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 
 import { levelDates } from '@sirloinbh/goal-levels';
 import express from 'express';
@@ -67,6 +68,38 @@ const books: LevelMetric = {
     { key: 'c', title: 'Book C', level: 2 },
   ],
 };
+// A database of its own for the Level routes. The tests must never connect to TEST_DATABASE_URL itself: it is the
+// template the app's testDatabase() clones with CREATE DATABASE ... TEMPLATE, and PostgreSQL refuses to copy a database
+// while any session is connected to it (#1287). So this makes an empty database on the same server and drops it after.
+// It needs the same CREATEDB right as testDatabase(). Returns undefined when TEST_DATABASE_URL is not set.
+async function scratchDatabase(t: TestContext) {
+  const source = process.env.TEST_DATABASE_URL;
+  if (!source) return undefined;
+  const name = `level_test_${process.pid}_${randomBytes(4).toString('hex')}`;
+  const adminUrl = new URL(source);
+  adminUrl.pathname = '/postgres';
+  const admin = new Pool({ connectionString: adminUrl.toString(), max: 1 });
+  await admin.query(`CREATE DATABASE ${name}`);
+  t.after(async () => {
+    try {
+      // The test's pools may still be closing their backends: a plain DROP first, FORCE only as a last resort.
+      for (let attempt = 0; ; attempt++) {
+        try {
+          await admin.query(`DROP DATABASE IF EXISTS ${name}${attempt >= 25 ? ' WITH (FORCE)' : ''}`);
+          break;
+        } catch (error) {
+          if ((error as { code?: string }).code !== '55006' || attempt >= 25) throw error;
+          await new Promise((resolve) => setTimeout(resolve, 200));
+        }
+      }
+    } finally {
+      await admin.end();
+    }
+  });
+  const url = new URL(source);
+  url.pathname = `/${name}`;
+  return url.toString();
+}
 const result = (
   id: number,
   metricId: number,
@@ -219,18 +252,9 @@ test(
   'the Level routes keep a plan, its results, changes, re-plans, sub-goals and links',
   { skip: !process.env.TEST_DATABASE_URL },
   async (t) => {
-    const schema = `level_test_${process.pid}_${Date.now()}`;
-    const admin = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
-    await admin.query(`CREATE SCHEMA ${schema}`);
-    const pool = new Pool({
-      connectionString: process.env.TEST_DATABASE_URL,
-      options: `-c search_path=${schema}`,
-    });
-    t.after(async () => {
-      await pool.end();
-      await admin.query(`DROP SCHEMA ${schema} CASCADE`);
-      await admin.end();
-    });
+    const url = await scratchDatabase(t);
+    const pool = new Pool({ connectionString: url });
+    t.after(() => pool.end());
     await pool.query(
       readFileSync(join(import.meta.dirname, '../src/standard/level-tables.sql'), 'utf8'),
     );
@@ -446,14 +470,15 @@ test(
   'a Level backup restores the same Level view into an empty database, and merge never mixes two plans',
   { skip: !process.env.TEST_DATABASE_URL },
   async (t) => {
-    const admin = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
-    const tag = `${process.pid}_${Date.now()}`;
+    const url = await scratchDatabase(t);
     const pools: Pool[] = [];
     const schemaPool = async (name: string) => {
-      await admin.query(`CREATE SCHEMA ${name}_${tag}`);
+      const admin = pools[0] ?? new Pool({ connectionString: url, max: 1 });
+      if (!pools.length) pools.push(admin);
+      await admin.query(`CREATE SCHEMA ${name}`);
       const pool = new Pool({
-        connectionString: process.env.TEST_DATABASE_URL,
-        options: `-c search_path=${name}_${tag}`,
+        connectionString: url,
+        options: `-c search_path=${name}`,
       });
       pools.push(pool);
       await pool.query(
@@ -463,9 +488,6 @@ test(
     };
     t.after(async () => {
       for (const pool of pools) await pool.end();
-      for (const name of ['level_from', 'level_to', 'level_empty'])
-        await admin.query(`DROP SCHEMA IF EXISTS ${name}_${tag} CASCADE`);
-      await admin.end();
     });
     const from = await schemaPool('level_from');
     const to = await schemaPool('level_to');
