@@ -43,12 +43,25 @@ async function ownDatabase(t: TestContext) {
   const pools: Pool[] = [];
   t.after(async () => {
     for (const pool of pools) await pool.end();
-    await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
+    // pool.end() returns before the server has closed the sessions, and WITH (FORCE) would kill one that is still
+    // closing, which reaches the test as an error. Wait for them instead: 55006 means a session is still connected.
+    for (let tries = 0; ; tries++) {
+      try {
+        await admin.query(`DROP DATABASE IF EXISTS ${name}`);
+        break;
+      } catch (error) {
+        if ((error as { code?: string }).code !== '55006' || tries >= 50) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+    }
     await admin.end();
   });
   const tables = readFileSync(join(import.meta.dirname, '../src/standard/level-tables.sql'), 'utf8');
   return async (schema: string) => {
     const pool = new Pool({ connectionString: url.toString(), options: `-c search_path=${schema}` });
+    // An idle connection that the server ends (for example another test file stopping sessions) must not crash the
+    // test process; a query on a broken connection still fails the test.
+    pool.on('error', () => undefined);
     pools.push(pool);
     await pool.query(`CREATE SCHEMA ${schema}`);
     await pool.query(tables);
