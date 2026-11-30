@@ -2538,6 +2538,7 @@
     "full backend/src/standard/auth.ts",
     "full backend/src/standard/db.ts",
     "full backend/src/standard/http.ts",
+    "full backend/src/standard/jobs.ts",
     "full backend/src/standard/level-tables.sql",
     "full backend/src/standard/level.ts",
     "full backend/src/standard/migrate.ts",
