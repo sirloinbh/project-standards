@@ -74,7 +74,10 @@ test('the first commit passes knip and the e2e check: scripts run their tests, n
   // The workspaces extend @sirloinbh/tsconfig, so a root copy is an unused devDependency.
   assert.equal(pkg.devDependencies['@sirloinbh/tsconfig'], undefined);
   for (const ws of ['backend', 'frontend']) assert.ok(JSON.parse(byPath.get(`${ws}/package.json`)).devDependencies['@sirloinbh/tsconfig'], ws);
-  assert.doesNotMatch(byPath.get('backend/src/routes/shared.ts'), /^\s*(HttpError|parseId|sendError|serviceDate),?$/m);
+  // Every helper routes/shared.ts re-exports is imported by another backend file.
+  const reexported = byPath.get('backend/src/routes/shared.ts').match(/export \{([^}]+)\} from/)[1].split(',').map((name) => name.trim());
+  const importers = files.filter((f) => f.path.startsWith('backend/src/') && f.path !== 'backend/src/routes/shared.ts' && /from '\.{1,2}\/(routes\/)?shared\.js'/.test(f.content));
+  for (const name of reexported) assert.ok(importers.some((f) => new RegExp(`\\b${name}\\b`).test(f.content)), name);
   // The e2e check reads the status line app.tsx renders.
   assert.match(byPath.get('frontend/src/app.test.tsx'), /findByText\('Server connected'\)/);
   assert.match(byPath.get('e2e/overview.spec.ts'), /toHaveText\('Server connected'\)/);
