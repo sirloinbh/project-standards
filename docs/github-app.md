@@ -12,7 +12,7 @@ This is the procedure for the GitHub App `project-standards-sync`, which opens t
 | Private key storage | Central repo Actions secret `SYNC_APP_PRIVATE_KEY` |
 | App ID storage | Central repo Actions variable `SYNC_APP_ID` |
 
-Repos to install on: `project-standards`, `workout-memo`, `study-log`, `health-log`, `life-journal`, `money-ledger`, `cert-manager`, `plan-routine`, `dev-career-portfolio`, `mock-trading`, `shared-aws-infrastructure`, `shared-auth`, `shared-ai`, `develop-skill`, `file-control` (the last two since #946, ADR-0029)
+Repos to install on: `project-standards`, `workout-memo`, `study-log`, `health-log`, `life-journal`, `money-ledger`, `cert-manager`, `plan-routine`, `dev-career-portfolio`, `mock-trading`, `news-digest`, `shared-aws-infrastructure`, `shared-auth`, `shared-ai`, `develop-skill`, `file-control` (the last two since #946, ADR-0029)
 
 ### Repository permissions
 

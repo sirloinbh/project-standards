@@ -18,14 +18,14 @@ test('shared-ai gets the active apps with their API ports as a TypeScript list',
   assert.match(file.content, /^\/\/ Managed file\./);
   const lines = file.content.split('\n').filter((l) => /^  \['/.test(l));
   const active = data.projects.projects.filter((p) => p.status === 'active');
-  assert.equal(lines.length, 9);
+  assert.equal(lines.length, 10);
   assert.deepEqual(lines, active.map((p) => `  ['${p.name}', ${p.ports.api}],`));
 });
 
 test('the infra repo gets apps.json with the apps, the reserved subdomains, and the apps whose SSM keys the server reads', () => {
   const file = planned('shared-aws-infrastructure').find((f) => f.path === 'apps.json');
   const json = JSON.parse(file.content);
-  assert.equal(json.apps.length, 9);
+  assert.equal(json.apps.length, 10);
   assert.deepEqual(json.sharedServices, ['auth', 'ai']);
   assert.deepEqual(json.secretApps, [...json.apps, 'shared-auth', 'shared-ai']);
 });

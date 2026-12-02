@@ -15,6 +15,7 @@
 | 07 | plan-routine | Plan Routine | Plan · Practice · Routine · Feedback | 루틴 | active | plan / plan_test | plan-routine.daysofme.com | TBD | yes |
 | 08 | dev-career-portfolio | Dev Career | Dev Career Portfolio | 커리어 | active | career / career_test | dev-career-portfolio.daysofme.com | TBD | yes |
 | 13 | mock-trading | Mock Trading | Mock Trading | 투자 | active | trading / trading_test | mock-trading.daysofme.com | TBD | yes |
+| 14 | news-digest | News Digest | News Digest | 뉴스 | active | news / news_test | news-digest.daysofme.com | TBD | yes |
 
 ## Ports
 
@@ -29,6 +30,7 @@
 | plan-routine | 8107 | 3107 | 3207 | 5207 | 5307 | 15407 |
 | dev-career-portfolio | 8108 | 3108 | 3208 | 5208 | 5308 | 15408 |
 | mock-trading | 8113 | 3113 | 3213 | 5213 | 5313 | 15413 |
+| news-digest | 8114 | 3114 | 3214 | 5214 | 5314 | 15414 |
 
 ## Local tools
 
