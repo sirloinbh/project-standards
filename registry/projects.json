@@ -583,6 +583,70 @@
         "mock-trading-testing"
       ],
       "allowedDifferences": []
+    },
+    {
+      "slot": 14,
+      "status": "active",
+      "name": "news-digest",
+      "icon": "Newspaper",
+      "title": "News Digest",
+      "displayName": "News Digest",
+      "domain": "뉴스",
+      "summary": "A personal service that gathers developer community hot topics, new job postings, security news (including vulnerabilities found in my projects) and economy and stock topics in one place. Official APIs and RSS only; it shows titles, links and short summaries. There is one user (me); sign-in is the shared owner-only sign-in.",
+      "tagline": "Developer, jobs, security and economy news in one place.",
+      "public": false,
+      "repos": {
+        "umbrella": "news-digest",
+        "frontend": "news-digest-frontend",
+        "backend": "news-digest-backend",
+        "db": "news-digest-db"
+      },
+      "ports": {
+        "web": 8114,
+        "api": 3114,
+        "e2eApi": 3214,
+        "vite": 5214,
+        "e2eWeb": 5314,
+        "db": 15414
+      },
+      "ghcr": {
+        "push": true,
+        "pull": true
+      },
+      "db": {
+        "name": "news",
+        "testName": "news_test"
+      },
+      "service": {
+        "domain": null,
+        "subdomain": "news-digest"
+      },
+      "aws": {
+        "prefix": null
+      },
+      "features": {
+        "e2e": true,
+        "e2eVisual": false,
+        "openapi": true,
+        "contract": false,
+        "ui": true,
+        "vitest": true,
+        "claude": false,
+        "devcontainer": false,
+        "lighthouse": true,
+        "msw": false,
+        "query": true,
+        "knipStrict": true,
+        "darkOnly": false,
+        "jobs": true,
+        "aiShell": true
+      },
+      "skills": [
+        "news-digest-foundation",
+        "news-digest-implementation",
+        "news-digest-testing"
+      ],
+      "allowedDifferences": []
     }
   ],
   "localTools": [
