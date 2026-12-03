@@ -647,6 +647,70 @@
         "news-digest-testing"
       ],
       "allowedDifferences": []
+    },
+    {
+      "slot": 15,
+      "status": "active",
+      "name": "home",
+      "icon": "House",
+      "title": "Home",
+      "displayName": "Home",
+      "domain": "홈",
+      "summary": "A personal home screen that shows today across all apps (workout, meals and sleep, spending, study, routines) and links into each app. It reads each app's read-only today_summary tool through shared-ai. There is one user (me); sign-in is the shared owner-only sign-in.",
+      "tagline": "Today across all apps at a glance.",
+      "public": false,
+      "repos": {
+        "umbrella": "home",
+        "frontend": "home-frontend",
+        "backend": "home-backend",
+        "db": "home-db"
+      },
+      "ports": {
+        "web": 8115,
+        "api": 3115,
+        "e2eApi": 3215,
+        "vite": 5215,
+        "e2eWeb": 5315,
+        "db": 15415
+      },
+      "ghcr": {
+        "push": true,
+        "pull": true
+      },
+      "db": {
+        "name": "home",
+        "testName": "home_test"
+      },
+      "service": {
+        "domain": null,
+        "subdomain": "home"
+      },
+      "aws": {
+        "prefix": null
+      },
+      "features": {
+        "e2e": true,
+        "e2eVisual": false,
+        "openapi": true,
+        "contract": false,
+        "ui": true,
+        "vitest": true,
+        "claude": false,
+        "devcontainer": false,
+        "lighthouse": true,
+        "msw": false,
+        "query": true,
+        "knipStrict": true,
+        "darkOnly": false,
+        "jobs": false,
+        "aiShell": true
+      },
+      "skills": [
+        "home-foundation",
+        "home-implementation",
+        "home-testing"
+      ],
+      "allowedDifferences": []
     }
   ],
   "localTools": [

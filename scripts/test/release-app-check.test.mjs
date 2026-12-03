@@ -23,9 +23,9 @@ test('only a pin that gets a version and differs from the base starts the check'
   assert.equal(pinChanged('{}', versions(one)), true);
 });
 
-test('the matrix lists the 10 apps with their repositories', () => {
+test('the matrix lists the 11 apps with their repositories', () => {
   const matrix = appMatrix(data);
-  assert.equal(matrix.length, 10);
+  assert.equal(matrix.length, 11);
   assert.deepEqual(matrix[0], { app: 'workout-memo', repo: 'sirloinbh/workout-memo' });
 });
 
