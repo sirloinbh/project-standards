@@ -9,6 +9,8 @@ The central repository that manages, in one place, the shared standards for the 
 
 The design is in [docs/design.md](docs/design.md), the reasons for decisions are in [docs/adr/](docs/adr/), and per-project values are in [docs/projects.md](docs/projects.md). Everything you need to do yourself is collected in [docs/user-steps.md](docs/user-steps.md).
 
+The platform in four diagrams (server, sign-in, AI tool hub, sync) is in [docs/architecture.md](docs/architecture.md).
+
 Rule documents: [Tech stack](docs/stack.md) · [Dependency policy](docs/dependency-policy.md) · [Git conventions](docs/git-conventions.md) · [Issue prompt for other AI tools](docs/issue-prompt.md) · [Directories and routing](docs/directory-rules.md) · [Design system](docs/design-system.md) · [Design tokens](docs/design-tokens.md) · [App README outline](docs/conventions/readme.md) · [Engineering handbook](docs/engineering-handbook.md) · [Environment variables](docs/env-conventions.md) · [DB migrations](docs/conventions/database.md) · [First AI tool of an app](docs/conventions/first-ai-tool.md) · [Shared domain rules](docs/conventions/domain.md) · [Runbook templates](docs/runbooks/README.md) · [Web app install (PWA)](docs/pwa.md) · [Repo settings](docs/repo-settings.md) · [Threat model](docs/security/threat-model.md) · [ASVS level 1 audit](docs/security/asvs-level-1.md) · [Test config](docs/test-config.md)
 
 ## Current status
