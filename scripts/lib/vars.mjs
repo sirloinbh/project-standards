@@ -67,6 +67,8 @@ function targetProject(data, target) {
   return { ...service, repos: { umbrella: service.repo }, features: { claude: false }, deploy: deployVars(service, 'service') };
 }
 
+const MOBILE_PROJECT = "{ name: 'mobile', use: { viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true }, ignoreSnapshots: true },";
+
 export function buildVars(data, target, { centralSha, workflowSha = centralSha } = {}) {
   const project = targetProject(data, target);
   return {
@@ -76,6 +78,8 @@ export function buildVars(data, target, { centralSha, workflowSha = centralSha }
     service: target.project ? { host: serviceHost(project, data.platform), bodyLimit: `${project.service.apiBodyMb ?? 1}m` } : undefined,
     apps: { list: appsList(data) },
     // `true` or `false` as text for templates/app/eslint.config.mjs.tmpl (#1346): the app's features.boundaries, off when unset.
+    // The phone-width Playwright project as text, or an empty string when features.mobileE2e is off (#1424).
+    e2e: { mobileProject: project?.features?.mobileE2e === true ? MOBILE_PROJECT : '' },
     lint: { boundaries: project?.features?.boundaries === true ? 'true' : 'false' },
     target: { repo: target.repo, profile: target.profile },
     central: centralSha ? { sha: centralSha, workflowSha } : undefined,
