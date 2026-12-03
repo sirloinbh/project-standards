@@ -104,6 +104,7 @@ jobs:
         options: --health-cmd "pg_isready -h 127.0.0.1 -U app" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 2 } # the migration check below needs the pull request's base (first parent of the merge commit)
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ inputs.node-version }}
@@ -128,6 +129,16 @@ jobs:
         # Rule: docs/conventions/database.md (#27). The e2e job runs the same vendored script (#697).
         # .standards/ci-migrate.sh applies all files once with psql (Docker init order), then runs db:migrate to record them.
         run: bash .standards/ci-migrate.sh
+      - name: Migration check (warnings only, #1341)
+        # Warns about statements in the migration files this pull request changes that lock a big table or only work on an empty one,
+        # and applies the newest migration to a scratch database that has rows when the app has database/seed.sql.
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            git diff --name-only --diff-filter=AM HEAD^1 HEAD -- 'database/migrations/*.sql' | xargs -r node .standards/migration-lint.mjs
+          fi
+          bash .standards/migration-seeded-check.sh
       - run: npm run check
       - name: Bundle budget (entry chunk and total JavaScript, #1342)
         # npm run check has built frontend/dist. The sizes go to the job summary; a size over its budget fails the job.

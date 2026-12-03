@@ -102,3 +102,21 @@ Proceed through each app repo's issue and PR. Do not push directly to app repos 
 3. On the local DB, view the pending list with `npm run db:migrate -- --status` and record the baseline with `npm run db:migrate`.
 4. For the production DB, the deploy script records it with the same command after making a dump.
 5. Shared CI uses the runner automatically once `db:migrate` exists (section 5). There is no need to change the CI settings separately.
+
+## 9. Safe migration patterns for tables with rows (#1341)
+
+Once an app has real users, a migration runs on a table that has rows while the app is serving. The shared CI warns about the statements below in the migration files a pull request changes (`.standards/migration-lint.mjs`; warnings only, annotated on the file). The warning is a prompt to choose the safe pattern, not a block.
+
+| Statement | Problem | Safe pattern |
+|---|---|---|
+| `CREATE INDEX` on an existing table | Blocks writes while it builds | On a large table, build it by hand with `CREATE INDEX CONCURRENTLY` as its own deploy step (the runner cannot run `CONCURRENTLY`, section 3), then keep a `CREATE INDEX IF NOT EXISTS` in the file |
+| `ADD COLUMN … NOT NULL` without `DEFAULT` | Fails on a table that has rows | Add a constant `DEFAULT`, or add the column nullable, fill it, and `SET NOT NULL` in a later file |
+| `ADD COLUMN` with a volatile `DEFAULT` (`random()`, `gen_random_uuid()`, `nextval`) | Rewrites the whole table | Add the column without it, fill the rows in batches, then set the default for new rows |
+| `ALTER COLUMN … TYPE` | Can rewrite the table and blocks reads and writes | Add a new column, copy, switch the app, drop the old column in a separate file |
+| `ADD CONSTRAINT` (foreign key or check) | Scans the table under a lock | `ADD CONSTRAINT … NOT VALID`, then `VALIDATE CONSTRAINT` in a later file |
+| `ALTER COLUMN … SET NOT NULL` | Scans the whole table under a lock | Add a `CHECK (col IS NOT NULL) NOT VALID`, validate it, then set NOT NULL |
+| `LOCK TABLE` | Blocks other sessions until the transaction ends | Avoid it in a migration |
+
+Statements on a table created in the same file are not flagged: the table is empty.
+
+**The seeded run.** An app may keep `database/seed.sql`: a few rows written for the schema *before* its newest migration. CI then applies every file except the newest to a scratch database, loads the seed, and applies the newest file (`.standards/migration-seeded-check.sh`). A newest file that only works on an empty table produces a warning on that file. Without a seed file the check is skipped, and the normal job (section 5) already runs every file twice on an empty database.
