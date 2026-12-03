@@ -30,8 +30,11 @@ export function globToRegExp(pattern) {
 export const matchesAny = (file, patterns) => patterns.some((p) => globToRegExp(p).test(file));
 
 export const KNIP_CONFIG = 'knip.json';
-/** Sources of the shared UI kit: the feature folder templates/ui, or the same folder of the pinned design-system release. */
-const KIT_SOURCE = /^(?:templates\/ui\/|design-system\/delivery\/ui\/)/;
+/**
+ * Sources of the shared UI kit: the feature folder templates/ui, or the same folder of the pinned design-system release. The shared
+ * Web Push module (templates/web-push) joins them: its frontend file arrives before the app wires it in (#1437).
+ */
+const KIT_SOURCE = /^(?:templates\/(?:ui|web-push)\/|design-system\/delivery\/ui\/)/;
 
 /**
  * knip `ignore` patterns for the kit code files among the rendered files (#1233): one `frontend/src/components/<name>/**`
