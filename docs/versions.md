@@ -59,7 +59,7 @@ External dependencies that the 8 apps and the scaffold use at the same version, 
 | `radix-ui` | 1.7.0 | `frontend/package.json` | dependencies |
 | `react` | 19.3.0 | `frontend/package.json` | dependencies |
 | `react-dom` | 19.3.0 | `frontend/package.json` | dependencies |
-| `react-router` | 8.4.0 | `frontend/package.json` | dependencies |
+| `react-router` | 8.5.1 | `frontend/package.json` | dependencies |
 | `sonner` | 2.0.8 | `frontend/package.json` | dependencies |
 | `tailwind-merge` | 3.7.0 | `frontend/package.json` | dependencies |
 | `tw-animate-css` | 1.4.0 | `frontend/package.json` | dependencies |
