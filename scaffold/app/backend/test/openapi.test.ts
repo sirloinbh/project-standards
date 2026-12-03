@@ -134,20 +134,45 @@ test('a response schema is described as the output type and checked against real
     },
   });
   const schemas = doc.components.schemas as Record<string, { items?: { required?: string[] } }>;
-  assert.deepEqual(schemas.ItemList!.items!.required, ['id', 'note'], 'a default is always present in the output');
+  assert.deepEqual(
+    schemas.ItemList!.items!.required,
+    ['id', 'note'],
+    'a default is always present in the output',
+  );
   const ok = { status: 200, data: [{ id: 1, note: 'a' }] };
   const table = {
     'GET /api/items': {
       summary: 'List',
-      response: ['ItemList', z.array(z.object({ id: z.int(), note: z.string() }))] as [string, z.ZodType],
+      response: ['ItemList', z.array(z.object({ id: z.int(), note: z.string() }))] as [
+        string,
+        z.ZodType,
+      ],
       status: [200, 404],
     },
   };
   assert.deepEqual(responseProblems(table, 'GET /api/items', ok), []);
   // A deliberately wrong answer fails: a wrong type, an extra field, an undocumented status, a bad error shape.
-  assert.match(responseProblems(table, 'GET /api/items', { status: 200, data: [{ id: '1', note: 'a' }] })[0]!, /expected number|invalid/i);
-  assert.match(responseProblems(table, 'GET /api/items', { status: 200, data: [{ id: 1, note: 'a', secret: 'x' }] })[0]!, /does not describe/);
-  assert.match(responseProblems(table, 'GET /api/items', { status: 418, data: {} })[0]!, /not documented/);
-  assert.match(responseProblems(table, 'GET /api/items', { status: 404, data: { message: 'x' } })[0]!, /\{ error: string \}/);
-  assert.deepEqual(responseProblems(table, 'GET /api/items', { status: 404, data: { error: 'Not found' } }), []);
+  assert.match(
+    responseProblems(table, 'GET /api/items', { status: 200, data: [{ id: '1', note: 'a' }] })[0]!,
+    /expected number|invalid/i,
+  );
+  assert.match(
+    responseProblems(table, 'GET /api/items', {
+      status: 200,
+      data: [{ id: 1, note: 'a', secret: 'x' }],
+    })[0]!,
+    /does not describe/,
+  );
+  assert.match(
+    responseProblems(table, 'GET /api/items', { status: 418, data: {} })[0]!,
+    /not documented/,
+  );
+  assert.match(
+    responseProblems(table, 'GET /api/items', { status: 404, data: { message: 'x' } })[0]!,
+    /\{ error: string \}/,
+  );
+  assert.deepEqual(
+    responseProblems(table, 'GET /api/items', { status: 404, data: { error: 'Not found' } }),
+    [],
+  );
 });
