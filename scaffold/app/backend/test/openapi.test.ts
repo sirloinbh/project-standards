@@ -27,7 +27,11 @@ test('docs/openapi.json is up to date with the operation table', async () => {
   const committed = JSON.parse(
     await readFile(new URL('../../docs/openapi.json', import.meta.url), 'utf8'),
   ) as unknown;
-  assert.deepEqual(committed, JSON.parse(JSON.stringify(document)), 'run `npm run openapi -w backend` and commit');
+  assert.deepEqual(
+    committed,
+    JSON.parse(JSON.stringify(document)),
+    'run `npm run openapi -w backend` and commit',
+  );
 });
 
 test('the operation table and the registered routes are the same set', () => {
@@ -43,7 +47,10 @@ test('API paths start with /api and use lowercase words joined by hyphens', () =
 });
 
 test('guarded routes document the sign-in, 401 and 429; the public route does not', () => {
-  const paths = document.paths as Record<string, Record<string, { security?: unknown[]; responses: Record<string, unknown> }>>;
+  const paths = document.paths as Record<
+    string,
+    Record<string, { security?: unknown[]; responses: Record<string, unknown> }>
+  >;
   assert.deepEqual(document.security, [{ session: [] }]);
   assert.equal(document.components.securitySchemes.session.in, 'cookie');
   assert.deepEqual(paths['/api/health']!.get!.security, []);
@@ -80,15 +87,33 @@ test('a request body and a query become components and parameters', () => {
       },
     },
   });
-  const paths = doc.paths as Record<string, Record<string, { parameters?: { name: string; required: boolean; schema: unknown }[]; responses: Record<string, unknown> }>>;
+  const paths = doc.paths as Record<
+    string,
+    Record<
+      string,
+      {
+        parameters?: { name: string; required: boolean; schema: unknown }[];
+        responses: Record<string, unknown>;
+      }
+    >
+  >;
   assert.ok('413' in paths['/api/items']!.post!.responses);
   assert.ok(!('413' in paths['/api/items']!.get!.responses));
   const parameters = paths['/api/items']!.get!.parameters!;
-  assert.deepEqual(parameters.map((p) => [p.name, p.required]), [['q', false], ['page', true]]);
+  assert.deepEqual(
+    parameters.map((p) => [p.name, p.required]),
+    [
+      ['q', false],
+      ['page', true],
+    ],
+  );
   assert.deepEqual(parameters[0]!.schema, { type: 'string' });
   assert.partialDeepStrictEqual(parameters[1]!.schema, { type: 'integer', minimum: 1 });
   assert.equal(paths['/api/items/{id}']!.get!.parameters![0]!.required, true);
-  assert.deepEqual((doc.components.schemas as Record<string, { required: string[] }>).CreateItem!.required, ['name']);
+  assert.deepEqual(
+    (doc.components.schemas as Record<string, { required: string[] }>).CreateItem!.required,
+    ['name'],
+  );
 });
 
 test('a type JSON Schema cannot express fails instead of being skipped', () => {

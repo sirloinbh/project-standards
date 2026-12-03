@@ -6,14 +6,17 @@ import { buildOpenApi, type Operation } from './standard/openapi.js';
 // Every registered route must appear here exactly once (checked in test/openapi.test.ts). Add a request schema with
 // `body: ['CreateItem', createItemSchema]` or `query: querySchema`; guarded routes get 401, 413 and 429 by default.
 export const operations: Record<string, Operation> = {
-  'GET /api/health': { summary: 'Check the server and database connection', status: [200, 500], public: true },
+  'GET /api/health': {
+    summary: 'Check the server and database connection',
+    status: [200, 500],
+    public: true,
+  },
   'GET /api/me': { summary: 'Show the signed-in user', status: [200, 401, 503] },
 };
 
 export const document = buildOpenApi({
   title: '{{project.title}} API',
-  description:
-    'Dates are YYYY-MM-DD (Asia/Seoul). Every error answer is { error: message }.',
+  description: 'Dates are YYYY-MM-DD (Asia/Seoul). Every error answer is { error: message }.',
   errorDescription: 'A short message for the user',
   operations,
   statusText: {

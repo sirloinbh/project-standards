@@ -11,7 +11,9 @@ const port = Number(process.env.PORT ?? {{project.ports.api}});
 // listener on 127.0.0.1 (listenHost) so another machine on the network cannot reach the open API.
 const auth = sharedAuth();
 const host = listenHost(auth !== undefined);
-const server = createApp(pool, { auth }).listen(port, host, () => console.log(`API http://${host}:${port}`));
+const server = createApp(pool, { auth }).listen(port, host, () =>
+  console.log(`API http://${host}:${port}`),
+);
 process.on('SIGTERM', () =>
   server.close(() => {
     void pool.end();

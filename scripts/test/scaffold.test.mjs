@@ -97,7 +97,7 @@ test('the backend follows the API rules: app.ts, routes/, contract copy, OpenAPI
   const spec = JSON.parse(byPath.get('docs/openapi.json'));
   assert.equal(spec.info.title, 'Sample API');
   assert.match(byPath.get('backend/src/openapi.ts'), /title: 'Sample API'/);
-  const operations = [...byPath.get('backend/src/openapi.ts').matchAll(/^ {2}'(GET|POST|PUT|PATCH|DELETE) (\/api\/[^']*)': \{ summary: '([^']+)'/gm)];
+  const operations = [...byPath.get('backend/src/openapi.ts').matchAll(/^ {2}'(GET|POST|PUT|PATCH|DELETE) (\/api\/[^']*)': \{\s*summary: '([^']+)'/gm)];
   assert.deepEqual(operations.map((m) => `${m[1]} ${m[2]}`), ['GET /api/health', 'GET /api/me']);
   assert.deepEqual(Object.keys(spec.paths), ['/api/health', '/api/me']);
   assert.equal(spec.paths['/api/health'].get.summary, operations[0][3]);
@@ -263,3 +263,13 @@ test('the scaffold gives api a healthcheck on /api/health and web waits for it (
   assert.match(compose, /^ {4}depends_on:\n {6}api: \{ condition: service_healthy \}\n/m);
   assert.deepEqual(checkComposeWarnings(compose), []);
 });
+
+// #1389, #1281: a fresh `npm install` hoists the newest playwright-core for @axe-core/playwright, so the scaffold pins it to @playwright/test.
+test('the scaffold pins playwright-core to the @playwright/test version (#1389, #1281)', () => {
+  const pkg = JSON.parse(byPath.get('package.json'));
+  const playwright = pkg.devDependencies['@playwright/test'];
+  assert.match(playwright, /^\d+\.\d+\.\d+$/);
+  assert.equal(pkg.overrides?.['playwright-core'], playwright);
+  assert.equal(playwright, slot99.data.versions.dependencies.root.devDependencies['@playwright/test']);
+});
+

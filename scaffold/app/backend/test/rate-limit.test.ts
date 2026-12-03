@@ -7,7 +7,10 @@ import express from 'express';
 import { apiRateLimit } from '../src/standard/rate-limit.js';
 
 // Behind nginx every request reaches the API from the proxy; the client is the last X-Forwarded-For entry.
-async function withApp(limitPerMinute: number, run: (get: (ip: string, path?: string) => Promise<number>) => Promise<void>) {
+async function withApp(
+  limitPerMinute: number,
+  run: (get: (ip: string, path?: string) => Promise<number>) => Promise<void>,
+) {
   const app = express();
   apiRateLimit(app, { limitPerMinute });
   app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
@@ -16,7 +19,9 @@ async function withApp(limitPerMinute: number, run: (get: (ip: string, path?: st
   try {
     const { port } = server.address() as AddressInfo;
     await run(async (ip, path = '/api/items') => {
-      const res = await fetch(`http://127.0.0.1:${port}${path}`, { headers: { 'X-Forwarded-For': ip } });
+      const res = await fetch(`http://127.0.0.1:${port}${path}`, {
+        headers: { 'X-Forwarded-For': ip },
+      });
       return res.status;
     });
   } finally {

@@ -40,7 +40,7 @@ function makeRepo(edit = () => {}) {
   const lint = { '@sirloinbh/eslint-config': v['@sirloinbh/eslint-config'], '@sirloinbh/prettier-config': v['@sirloinbh/prettier-config'] };
   const tsconfig = { '@sirloinbh/tsconfig': v['@sirloinbh/tsconfig'] };
   const shared = data.versions.dependencies;
-  write('package.json', JSON.stringify({ name: 'study-log', ...pkgFields, scripts: { 'db:migrate': 'npm run db:migrate -w backend --', 'standards:check': 'node .standards/check.mjs', knip: 'knip' }, devDependencies: { ...shared.root.devDependencies, ...lint } }));
+  write('package.json', JSON.stringify({ name: 'study-log', ...pkgFields, scripts: { 'db:migrate': 'npm run db:migrate -w backend --', 'standards:check': 'node .standards/check.mjs', knip: 'knip' }, devDependencies: { ...shared.root.devDependencies, ...lint }, overrides: { 'playwright-core': shared.root.devDependencies['@playwright/test'] } }));
   const tokens = { '@sirloinbh/design-tokens': v['@sirloinbh/design-tokens'] };
   const auth = { '@sirloinbh/auth-client': v['@sirloinbh/auth-client'] };
   const goals = { '@sirloinbh/goal-levels': v['@sirloinbh/goal-levels'] };

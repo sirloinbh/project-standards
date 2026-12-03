@@ -97,5 +97,5 @@ if (isMain) {
   const out = path.resolve(process.argv[flag + 1]);
   writeScaffold(files, out);
   console.log(`${files.length} files written to ${out}`);
-  console.log('Next: README "Add a new project" in sirloinbh/project-standards (git init, first commit, dependency install with user approval).');
+  console.log('Next: README "Add a new project" in sirloinbh/project-standards (git init, first commit, dependency install with user approval, then `npm run format` (it aligns doc tables and wraps long lines in the rendered text) before `npm run check`).');
 }
