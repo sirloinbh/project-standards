@@ -33,7 +33,7 @@ Issues: #1310 (open the apps to every network with rate limits and security head
 | V6 | Encryption at rest for databases and backups | ? | Not documented | #1325 |
 | V7 Errors and logging | No internal detail in error answers | ✓ | `errorHandler` sends `{ error }` only; internals are logged ([directory-rules.md](../directory-rules.md)) | |
 | V7 | Logs have no secrets or request bodies | ✓ | One JSON line per request with the path only and a request id ([logging.md](../logging.md)) | |
-| V7 | Security-relevant events are logged | ✓ | Audit log for changes and AI tool calls ([audit-log.md](../audit-log.md), [ADR-0024](../adr/0024-audit-ai-tools-only.md)); error alerts from logs ([ADR-0021](../adr/0021-error-alerts-from-logs.md)) | |
+| V7 | Security-relevant events are logged | ✓ | Audit log for changes and AI tool calls ([audit-log.md](../audit-log.md), [ADR-0024](../adr/0024-audit-ai-tool-calls-only.md)); error alerts from logs ([ADR-0021](../adr/0021-error-alerts-from-logs.md)) | |
 | V8 Data protection | Personal data is not in URLs or logs | ✓ | The log keeps no query string | |
 | V8 | Backups and a restore check | ✓ (partly) | Per-app backup and restore-check timers; off-server copy and a drill are open | #1325 |
 | V9 Communication | HTTPS for all traffic, HSTS | ✓ | Proxy HSTS with a one-year max-age, certbot renewal ([server-proxy.md](../server-proxy.md)) | |
