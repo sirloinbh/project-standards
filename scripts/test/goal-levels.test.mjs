@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  CURVES, DEFAULT_SCHEDULE, LAST_LEVEL, curveRate, holdRate, isLate, levelBlocks, levelDates, levelRate, levelTargets,
+  CURVES, DEFAULT_SCHEDULE, LAST_LEVEL, baselineOf, curveRate, finalOf, holdRate, isLate, levelBlocks, levelDates, levelRate, levelTargets,
   milestoneRate, progress, reached, replan, roundToUnit, statusOf,
 } from '../../packages/goal-levels/index.mjs';
 
@@ -168,4 +168,22 @@ test('replan keeps the final goal and the curve shape from the actual value', ()
   assert.throws(() => replan(metric, targets, 11, 110), RangeError, 'nothing is left to re-plan at Lv11');
   assert.throws(() => replan({ curve: 'table', direction: 'up', table: targets }, targets, 2, 5), TypeError);
   assert.throws(() => replan(metric, targets.slice(1), 2, 5), TypeError);
+});
+
+// Gaps the mutation pilot found (#1340): each assertion below kills a mutant that the earlier tests let survive.
+test('a geometric metric with a final value of 0 is rejected like one with a baseline of 0', () => {
+  assert.throws(() => levelTargets(up('geometric', 10, 0)), RangeError);
+});
+
+test('holdRate counts both edges of the band as inside', () => {
+  assert.equal(holdRate({ min: 60, max: 62 }, 60), 1);
+  assert.equal(holdRate({ min: 60, max: 62 }, 59.9), 0);
+});
+
+test('baselineOf and finalOf read a curve metric by its fields and a table metric by Lv0 and Lv11', () => {
+  assert.equal(baselineOf(up('linear', 10, 40)), 10);
+  assert.equal(finalOf(up('linear', 10, 40)), 40);
+  const table = { curve: 'table', direction: 'up', table: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] };
+  assert.equal(baselineOf(table), 1);
+  assert.equal(finalOf(table), 12);
 });
