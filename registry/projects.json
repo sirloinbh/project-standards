@@ -454,7 +454,7 @@
         "darkOnly": false,
         "jobs": false,
         "aiShell": true,
-        "webPush": false
+        "webPush": true
       },
       "skills": [
         "plan-routine-foundation",
