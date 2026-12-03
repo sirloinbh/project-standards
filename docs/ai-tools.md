@@ -94,3 +94,31 @@ The client's own token never reaches the app (no token passthrough). A token is 
 ## Audit rows
 
 Every authenticated call writes one `audit_log` row with actor type `ai-tool`, the tool name, the client and the request ID: `ok`, `denied` (missing scope), or `error` (invalid input or a failure). The rows for `denied`, `error` and a read are best effort (#671): if the audit insert fails, the caller still gets the original 403, 400, error, or read answer, and the failure is logged (`log` option of `registerToolRoutes`, default `console.error`). A write's own row is in its transaction, so a write is never done without its row. A failing `ROLLBACK` keeps the original error and destroys the connection instead of returning it to the pool (`withTransaction`). A call with a bad token writes no row; it is in the request log as a 401.
+
+## The `today_summary` tool (#1312)
+
+The home screen at daysofme.com shows today across all apps. It reads one read-only tool from each app, so every app registers `today_summary` and returns the same shape. shared-ai renders the shape without knowing the app.
+
+```ts
+defineTool({
+  name: 'today_summary',
+  description: "Today's figures of this app (Asia/Seoul date): a headline and up to 4 label/value pairs.",
+  input: z.object({ date: z.iso.date().optional() }), // default: today in Asia/Seoul
+  access: 'read',
+  action: 'read',
+  entity: 'summary',
+  run: async ({ date }, { db }: { db: Db }) => ({ result: todaySummary(db, date ?? serviceToday()) }),
+});
+```
+
+The result:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `date` | `YYYY-MM-DD` | The day summarized |
+| `headline` | string, at most 80 characters | One line, for example `2 workouts, 14 sets`. When nothing was recorded: `Nothing recorded today` |
+| `items` | array of `{ label, value }`, at most 4 | Short figures, for example `{ "label": "Volume", "value": "4,200 kg" }`; both strings |
+| `empty` | boolean | `true` when nothing was recorded for the day (the home screen then offers the quick-add link) |
+| `path` | string starting with `/` | Where the app opens for today (the home screen links to `https://<app>.daysofme.com<path>`) |
+
+Rules: the tool reads only (no audit-worthy change), uses at most a few indexed queries, never returns free text a person wrote (titles, memos, notes), and shows no secret. Amounts are formatted for people ("9,000 KRW"), counts as numbers inside the string. The tool is for the owner only; it needs the usual `<app>:read` scope.
