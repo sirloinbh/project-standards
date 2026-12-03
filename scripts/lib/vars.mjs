@@ -3,6 +3,7 @@
 // apps.list (the switcher's app entries, #561),
 // central.sha (the central commit being synced) and central.workflowSha (the last central commit that
 // changed the reusable workflows; CI callers pin to it so unrelated central commits do not touch ci.yml).
+// lint.boundaries is the text true or false (the app's features.boundaries, #1346) for the managed eslint.config.mjs.
 // theme.color is the PWA background and bar colour: the dark background for apps with
 // features.darkOnly (ADR-0011), otherwise the light one (ADR-0008). theme.offlineMeta and theme.offlineStyle
 // are the offline page's colour lines: the renderer has no conditionals, so the variants live here.
@@ -74,6 +75,8 @@ export function buildVars(data, target, { centralSha, workflowSha = centralSha }
     platform: data.platform,
     service: target.project ? { host: serviceHost(project, data.platform), bodyLimit: `${project.service.apiBodyMb ?? 1}m` } : undefined,
     apps: { list: appsList(data) },
+    // `true` or `false` as text for templates/app/eslint.config.mjs.tmpl (#1346): the app's features.boundaries, off when unset.
+    lint: { boundaries: project?.features?.boundaries === true ? 'true' : 'false' },
     target: { repo: target.repo, profile: target.profile },
     central: centralSha ? { sha: centralSha, workflowSha } : undefined,
     theme: { color: project?.features?.darkOnly ? '#0a0a0a' : '#ffffff', ...OFFLINE_THEME[project?.features?.darkOnly ? 'dark' : 'system'] },

@@ -19,6 +19,7 @@ export default createConfig({ js, tseslint, globals, reactHooks, prettier }, { t
   - `frontendFiles`: paths where the React rules apply (default `frontend/src/**/*.{ts,tsx}`)
   - `tsconfigRootDir`: when passed, turns on 5 type-aware rules (1.1.0). Pass `import.meta.dirname` from `eslint.config.mjs`
   - `typedFiles`: paths where the type-aware rules apply (default `frontend/src/**/*.{ts,tsx}`, `backend/src/**/*.ts`)
+  - `boundaries`, `sharedFolders`, `iconImports` (1.3.0): see "Module boundaries" below
 - Optional plugins (1.1.0): if the app installs one and passes it, its rules are turned on. If it is not passed, it is skipped.
 
   | Argument | Package | Rules turned on |
@@ -29,3 +30,15 @@ export default createConfig({ js, tseslint, globals, reactHooks, prettier }, { t
 
 - In every file, only `type` is allowed (no `interface`) and default exports are forbidden. Tool config files (`*.config.*`) use a default export.
 - The versions in peerDependencies are pinned exactly. The app's `devDependencies` must use the same versions.
+
+## Module boundaries (1.3.0, opt-in)
+
+`createConfig(plugins, { boundaries: true })` turns on import rules for the layers in [docs/engineering-handbook.md](https://github.com/sirloinbh/project-standards/blob/main/docs/engineering-handbook.md). Turn it on after the app has made its split; an app without `backend/src/routes/<feature>.ts` or `frontend/src/<feature>/` folders is not affected.
+
+| Rule | Files | Forbids |
+|---|---|---|
+| `boundaries/routes-do-not-import-routes` | `backend/src/routes/**` | `./<other>` except `./shared` |
+| `boundaries/only-the-app-imports-routes` | `backend/src/**` except `routes/`, `app.ts`, `server.ts` | importing a route module (a job, a tool or a script calls a service) |
+| `boundaries/features-share-only-their-index` | `frontend/src/<feature>/**` | `../<other>/<file>` except `index` and the `sharedFolders` (`components`, `lib`, `test`) |
+
+`boundaries: { backendRoutes: true }` or `{ frontendFeatures: true }` turns on one group. ESLint keeps only the last value of `no-restricted-imports` for a file, so pass the entry of `iconImportConfig()` as `iconImports` instead of adding it as a second entry: its icon paths are merged into the boundary rules.

@@ -177,7 +177,8 @@ test('dependencies are exact and match versions.json (shared app dependencies) a
         assert.equal(version, policy.get(name), `${file} ${name}`);
         checked.push(name);
       }
-      if (name.startsWith('@sirloinbh/')) assert.ok(Object.values(own).includes(version), `${file} ${name}`);
+      // A package is at its released version (versions.json) until the tag for a new local version is pushed (two-PR release).
+      if (name.startsWith('@sirloinbh/')) assert.ok([...Object.values(own), ...Object.values(ownVersions)].includes(version), `${file} ${name}`);
     }
     assert.equal(pkg.packageManager, `npm@${slot99.data.versions.npm}`);
   }

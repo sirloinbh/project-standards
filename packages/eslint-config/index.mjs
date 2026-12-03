@@ -13,11 +13,18 @@
 // Optional plugins (1.1.0): reactRefresh (eslint-plugin-react-refresh), jsxA11y (eslint-plugin-jsx-a11y-x) and
 // importSort (eslint-plugin-simple-import-sort). Rules for a plugin the app did not pass are left out, so an app
 // that has not installed it yet keeps working.
+//
+// Module boundaries (1.3.0, docs/engineering-handbook.md): the option `boundaries` turns on import rules that keep the
+// layers apart, once an app has made its split. `iconImports` takes the entry of iconImportConfig() (design-system) so its
+// `no-restricted-imports` paths are merged with the boundary patterns: ESLint keeps only the last value of a rule for a
+// file, so two entries for the same rule would silently cancel each other.
 
 export const DEFAULT_IGNORES = ['**/node_modules/**', '**/dist/**', '.local/**'];
 export const DEFAULT_TYPED_FILES = ['frontend/src/**/*.{ts,tsx}', 'backend/src/**/*.ts'];
 // Tools such as Vite, Vitest, Playwright and ESLint read their config from a default export.
 export const CONFIG_FILES = ['**/*.config.{ts,mts,cts,js,mjs,cjs}'];
+// Folders under frontend/src that every feature may import from; a folder beside them is a feature.
+export const DEFAULT_SHARED_FOLDERS = ['components', 'lib', 'test'];
 
 // Rules that need type information (#244). They catch promises nobody awaits or handles and casts that do nothing.
 export const TYPED_RULES = {
@@ -30,13 +37,64 @@ export const TYPED_RULES = {
 };
 
 /**
+ * The `no-restricted-imports` rule value for a set of boundary patterns, with the paths and patterns the app already restricts
+ * (the icon rule) kept.
+ */
+function restrictedImports(base, patterns) {
+  return ['error', { paths: base.paths ?? [], patterns: [...(base.patterns ?? []), ...patterns] }];
+}
+
+/** The boundary entries for the layers that exist in an app (docs/engineering-handbook.md). */
+export function boundaryConfigs(options, base = {}, sharedFolders = DEFAULT_SHARED_FOLDERS) {
+  const on = options === true ? { backendRoutes: true, frontendFeatures: true } : options || {};
+  const entries = [];
+  if (on.backendRoutes) {
+    entries.push({
+      name: 'boundaries/routes-do-not-import-routes',
+      files: ['backend/src/routes/**/*.ts'],
+      rules: {
+        'no-restricted-imports': restrictedImports(base, [
+          { group: ['./*', '!./shared', '!./shared.js'], message: 'A route module must not import another route module. Move what they share into a service or routes/shared.ts.' },
+        ]),
+      },
+    });
+    entries.push({
+      name: 'boundaries/only-the-app-imports-routes',
+      files: ['backend/src/**/*.ts'],
+      ignores: ['backend/src/routes/**', 'backend/src/app.ts', 'backend/src/server.ts'],
+      rules: {
+        'no-restricted-imports': restrictedImports(base, [
+          { group: ['**/routes', '**/routes/*'], message: 'Only app.ts registers routes. A job, a tool or a script calls a service, never a route module.' },
+        ]),
+      },
+    });
+  }
+  if (on.frontendFeatures) {
+    const shared = sharedFolders.map((name) => `!../${name}/**`);
+    entries.push({
+      name: 'boundaries/features-share-only-their-index',
+      files: ['frontend/src/*/**/*.{ts,tsx}'],
+      ignores: sharedFolders.map((name) => `frontend/src/${name}/**`),
+      rules: {
+        'no-restricted-imports': restrictedImports(base, [
+          { group: ['../*/*', ...shared, '!../*/index', '!../*/index.js', '!../*/index.ts'], message: 'A feature imports another feature only through its index.ts. Shared code belongs in components/ or lib/.' },
+        ]),
+      },
+    });
+  }
+  return entries;
+}
+
+/**
  * @param {{ js: any, tseslint: any, globals: any, reactHooks: any, prettier: any, reactRefresh?: any, jsxA11y?: any, importSort?: any }} plugins
- * @param {{ ignores?: string[], frontendFiles?: string, tsconfigRootDir?: string, typedFiles?: string[] }} [options]
+ * @param {{ ignores?: string[], frontendFiles?: string, tsconfigRootDir?: string, typedFiles?: string[], boundaries?: boolean | { backendRoutes?: boolean, frontendFeatures?: boolean }, sharedFolders?: string[], iconImports?: { files?: string[], ignores?: string[], rules?: any } }} [options]
+ * boundaries: off by default; true turns on both groups of import rules (route modules and features), an object turns on one.
+ *   iconImports is the entry of iconImportConfig(); its restricted paths stay in force next to the boundary rules.
  *   tsconfigRootDir turns on the type-aware rules for typedFiles; pass import.meta.dirname of eslint.config.mjs.
  */
 export function createConfig(
   { js, tseslint, globals, reactHooks, prettier, reactRefresh, jsxA11y, importSort },
-  { ignores = [], frontendFiles = 'frontend/src/**/*.{ts,tsx}', tsconfigRootDir, typedFiles = DEFAULT_TYPED_FILES } = {},
+  { ignores = [], frontendFiles = 'frontend/src/**/*.{ts,tsx}', tsconfigRootDir, typedFiles = DEFAULT_TYPED_FILES, boundaries = false, sharedFolders = DEFAULT_SHARED_FOLDERS, iconImports } = {},
 ) {
   const optional = [];
   if (tsconfigRootDir) {
@@ -52,6 +110,9 @@ export function createConfig(
       rules: { 'simple-import-sort/imports': 'error', 'simple-import-sort/exports': 'error' },
     });
   }
+  // The icon rule goes first and each boundary entry repeats its restricted paths, because the last entry for a rule wins.
+  if (iconImports) optional.push(iconImports);
+  optional.push(...boundaryConfigs(boundaries, iconImports?.rules?.['no-restricted-imports']?.[1], sharedFolders));
   return tseslint.config(
     { ignores: [...DEFAULT_IGNORES, ...ignores] },
     js.configs.recommended,
