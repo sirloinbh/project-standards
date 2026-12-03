@@ -123,7 +123,7 @@ test('the report PR opens once, then only updates when the content (not the time
   const status = repoStatus({ target: studyTarget, project: study, read: (p) => (p === '.env.example' ? legacy : null) });
   const first = await publishReports({ api: central.api, reports: renderReports([status], meta), centralSha: 'abcdef1234567' });
   assert.equal(first.status, 'opened');
-  assert.deepEqual(first.changed, ['docs/compliance.md', 'docs/env-matrix.md']);
+  assert.deepEqual(first.changed, ['docs/compliance.md', 'docs/env-matrix.md', 'docs/metrics.md']);
   central.merge('chore/compliance-report');
   const later = renderReports([status], { ...meta, generatedAt: '2026-10-23 00:00 UTC' });
   assert.equal((await publishReports({ api: central.api, reports: later, centralSha: 'abcdef1234567' })).status, 'unchanged');

@@ -27,6 +27,7 @@ This standard is based on the workout-memo structure. New projects follow it as 
 │  │  ├─ standard/audit.ts                  # centrally managed: audit log helper (#553)
 │  │  ├─ standard/tools.ts                  # centrally managed: AI tool routes for shared-ai (#559)
 │  │  ├─ standard/jobs.ts                   # centrally managed with features.jobs: pg-boss job runner (#556)
+│  │  ├─ standard/web-push.ts               # centrally managed with features.webPush: Web Push routes and send (#1315)
 │  │  ├─ standard/openapi.ts  standard/openapi-cli.ts # centrally managed: OpenAPI builder on z.toJSONSchema and its command (#679)
 │  │  ├─ openapi.ts  openapi-cli.ts         # the app's operation table (exports `document`) and a one-line CLI entry (docs/openapi.json)
 │  │  ├─ domain.ts                          # domain rules and validation

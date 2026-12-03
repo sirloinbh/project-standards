@@ -17,6 +17,7 @@ An npm supply-chain attack (the Shai-Hulud family) is ongoing, so dependencies a
 | zod (frontend) | 4 | the apps with `features.contract` (the frontend copy of `contract.ts` imports it) | In `versions.json` `optionalDependencies`: applied only where the frontend already lists it, so an app without a contract gets none (#783). The backend `zod` stays in `dependencies` |
 | recharts | 3 | study-log | |
 | pg-boss | 12 | money-ledger (`features.jobs`) | backend only; [ADR-0018](adr/0018-job-runner-pg-boss.md), [jobs.md](jobs.md) |
+| web-push | 4 | plan-routine first (`features.webPush`) | backend only, installed by the app and passed into `standard/web-push.ts`; [web-push.md](web-push.md) |
 
 Why each shared dependency's major version was chosen: tailwindcss 4, lucide-react, radix-ui, sonner, vaul, and tw-animate-css follow [ADR-0007](adr/0007-shadcn-ui-icons-emoji.md), and typescript, eslint, and prettier follow the peer range of the `@sirloinbh/*` shared packages. zod uses 4 (#386, [survey](research/zod4.md)).
 

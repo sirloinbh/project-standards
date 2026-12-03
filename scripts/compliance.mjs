@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { renderCompliance, renderEnvMatrix, repoStatus } from './lib/compliance.mjs';
 import { closeFinishedEpics, collectEpicState } from './lib/epics.mjs';
 import { classifyChecks } from './lib/sync-waves.mjs';
+import { collectMetrics, LATENCY_PATH, renderMetrics } from './lib/metrics.mjs';
 import { collectOps, countItems, HISTORY_PATH, updateHistory } from './lib/ops.mjs';
 import { createClient, getInstallationToken, mapLimit } from './lib/github-app.mjs';
 import { koreanStats, scannable } from './lib/korean-text.mjs';
@@ -17,6 +18,7 @@ import { MANIFEST_PATH } from './lib/manifest.mjs';
 import { loadAll } from './lib/registry.mjs';
 import { openRemote } from './lib/remote-repo.mjs';
 import { collectSettings, evaluateSettings } from './lib/repo-settings.mjs';
+import { desiredMetadata, liveMetadata, metadataProblems } from './lib/repo-metadata.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CENTRAL = 'sirloinbh/project-standards';
@@ -34,7 +36,7 @@ export function renderReports(statuses, meta) {
     history = updateHistory(meta.previousHistory, (meta.now ?? new Date()).toISOString().slice(0, 10), countItems(statuses));
     reports[HISTORY_PATH] = history;
   }
-  return { 'docs/compliance.md': renderCompliance(statuses, { ...meta, history }), 'docs/env-matrix.md': renderEnvMatrix(statuses, meta), ...reports };
+  return { 'docs/compliance.md': renderCompliance(statuses, { ...meta, history }), 'docs/env-matrix.md': renderEnvMatrix(statuses, meta), 'docs/metrics.md': renderMetrics(statuses, { generatedAt: meta.generatedAt, latency: meta.latency ?? null }), ...reports };
 }
 
 // A status lost to a GitHub rate limit even after retries says nothing about the repo, so the report is not
@@ -73,6 +75,7 @@ function localStatuses(data, local, now) {
 
 export async function remoteStatuses({ data, getClient, now = new Date() }) {
   const statuses = [];
+  const metadata = desiredMetadata(root, data);
   for (const target of data.sync.targets) {
     try {
       const api = await getClient(target.repo);
@@ -93,6 +96,14 @@ export async function remoteStatuses({ data, getClient, now = new Date() }) {
         status.settingsError = error.message;
         status.rateLimited = RATE_LIMITED.test(error.message);
       }
+      // The GitHub description, homepage, topics and license are compared with registry/repo-metadata.json (#1307); a repo without an entry shows "—".
+      try {
+        const want = metadata[target.repo.split('/')[1]];
+        status.metadata = want ? metadataProblems(want, liveMetadata(await api('GET', `/repos/${target.repo}`))) : null;
+      } catch (error) {
+        status.metadataError = error.message;
+        status.rateLimited ||= RATE_LIMITED.test(error.message);
+      }
       // The backlog structure is judged separately too, so a missing Issues permission only blanks this column (#1065).
       try {
         status.epics = await collectEpicState(api, target.repo);
@@ -111,6 +122,8 @@ export async function remoteStatuses({ data, getClient, now = new Date() }) {
       }
       // Operations values are read one by one inside collectOps, so a missing permission blanks only that value (#1057).
       status.ops = await collectOps(api, target.repo, { pulls, now });
+      // Engineering numbers for docs/metrics.md (#1306); each value is read separately and a missing permission blanks only that value.
+      status.metrics = await collectMetrics(api, target.repo, { now });
       statuses.push(status);
     } catch (error) {
       statuses.push({ repo: target.repo, profile: target.profile, unknown: error.message, rateLimited: RATE_LIMITED.test(error.message) });
@@ -184,7 +197,9 @@ if (isMain) {
   const { data } = loadAll(root);
   const now = new Date();
   const centralSha = process.env.GITHUB_SHA ?? 'local';
-  const meta = { generatedAt: now.toISOString().slice(0, 16).replace('T', ' ') + ' UTC', centralSha, now };
+  const latencyFile = path.join(root, LATENCY_PATH);
+  const latency = fs.existsSync(latencyFile) ? JSON.parse(fs.readFileSync(latencyFile, 'utf8')) : null;
+  const meta = { generatedAt: now.toISOString().slice(0, 16).replace('T', ' ') + ' UTC', centralSha, now, latency };
   const write = (reports) => {
     for (const [rel, text] of Object.entries(reports)) fs.writeFileSync(path.join(root, rel), text);
     console.log(`wrote ${Object.keys(reports).join(', ')}`);

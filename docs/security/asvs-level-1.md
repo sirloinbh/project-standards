@@ -1,0 +1,55 @@
+# OWASP ASVS level 1 self-audit
+
+Written on 2026-12-03 for #1347 (parent #1334), next to the [threat model](threat-model.md). It follows the chapters of ASVS 4.0.3 and checks the level 1 topics of each chapter against what this repository, the ADRs and the managed templates show. It is a self-audit from documents and managed files, not a test of running systems.
+
+How to read the status:
+
+| Status | Meaning |
+|---|---|
+| ✓ | A control exists and its source is named |
+| ✗ | A gap, with an issue |
+| ? | Not verified here: the code that would prove it is in another repo or was not read. An issue says who verifies it |
+| n/a | The topic does not apply to this platform |
+
+Issues: #1310 (open the apps to every network with rate limits and security headers), #1408 (sign-in, cookie, CSRF), #1409 (lint for raw HTML and built SQL), #1325 (off-server backups and restore drill).
+
+| Chapter | Topic (level 1) | Status | Evidence or gap | Issue |
+|---|---|---|---|---|
+| V1 Architecture | Documented trust boundaries and data flow | ✓ | [threat-model.md](threat-model.md) sections 2 and 3 | |
+| V1 | Secure defaults, one place for each shared control (sign-in, error handler, rate limit) | ✓ | Managed `standard/` files and the shared sign-in middleware ([directory-rules.md](../directory-rules.md)) | |
+| V2 Authentication | No passwords stored by the apps; sign-in through one service | ✓ | GitHub and Google sign-in, owner allow list ([ADR-0015](../adr/0015-shared-sign-in.md)) | |
+| V2 | Throttling of sign-in attempts | ✗ | Per-IP limits exist for `/api`; none is documented for the sign-in host | #1310, #1408 |
+| V2 | Recovery and account lifecycle | n/a | One owner, no self-service accounts, no password reset | |
+| V3 Session management | Cookie flags (`Secure`, `HttpOnly`, `SameSite`), expiry, logout | ? | Better Auth in `shared-auth`; attributes not read here | #1408 |
+| V3 | One session valid on every subdomain | ✓ (accepted) | Deliberate ([ADR-0015](../adr/0015-shared-sign-in.md)); no wildcard DNS; recorded as threat H2 | |
+| V4 Access control | Every `/api` route needs a session except the health check | ✓ | Managed middleware; `standards-check` warns when auth is registered after routes | |
+| V4 | The caller sees only their own data | ✓ | One owner; AI tool scopes `<app>:read` and `<app>:write` checked in the app ([ADR-0017](../adr/0017-ai-service-mcp-and-shell.md)) | |
+| V4 | Cross-site request forgery protection | ? | Depends on cookie `SameSite` and any origin check in the middleware | #1408 |
+| V5 Validation | Server-side validation of every body, query and path parameter | ✓ | Zod on the server, `parseId` for path ids, 400 with a short message ([directory-rules.md](../directory-rules.md)) | |
+| V5 | Parameterized SQL | ? | A written rule ([engineering-handbook.md](../engineering-handbook.md)); no automatic check | #1409 |
+| V5 | Output encoding, no raw HTML in the browser | ? | React escapes text; nothing fails on `dangerouslySetInnerHTML` | #1409 |
+| V5 | Array and size limits on input | ✓ | `standards-check` warns on a Zod array without `.max` (zod advisory); body limit 256 kb, 413 | |
+| V6 Stored cryptography | Secrets not in the repository | ✓ | SSM, `.env` ignored, secret scanning and push protection, `secret-scan` in CI ([ADR-0014](../adr/0014-app-secrets-ssm-paths.md)) | |
+| V6 | Encryption at rest for databases and backups | ? | Not documented | #1325 |
+| V7 Errors and logging | No internal detail in error answers | ✓ | `errorHandler` sends `{ error }` only; internals are logged ([directory-rules.md](../directory-rules.md)) | |
+| V7 | Logs have no secrets or request bodies | ✓ | One JSON line per request with the path only and a request id ([logging.md](../logging.md)) | |
+| V7 | Security-relevant events are logged | ✓ | Audit log for changes and AI tool calls ([audit-log.md](../audit-log.md), [ADR-0024](../adr/0024-audit-ai-tool-calls-only.md)); error alerts from logs ([ADR-0021](../adr/0021-error-alerts-from-logs.md)) | |
+| V8 Data protection | Personal data is not in URLs or logs | ✓ | The log keeps no query string | |
+| V8 | Backups and a restore check | ✓ (partly) | Per-app backup and restore-check timers; off-server copy and a drill are open | #1325 |
+| V9 Communication | HTTPS for all traffic, HSTS | ✓ | Proxy HSTS with a one-year max-age, certbot renewal ([server-proxy.md](../server-proxy.md)) | |
+| V9 | Internal service calls | ✓ | Apps and shared services talk over Docker networks, not the internet | |
+| V10 Malicious code | Dependencies pinned and scanned; no install scripts | ✓ | Exact versions, `.npmrc`, `ioc-scan`, Dependabot security updates ([dependency-policy.md](../dependency-policy.md)) | |
+| V10 | CI Actions pinned | ✓ | Pinned to commit SHAs in `versions.json` | |
+| V11 Business logic | Rate limit on the API and on expensive calls | ✓ (partly) | 600 per minute per IP on `/api`; nginx 10 per second; no per-route limits | #1310 |
+| V12 Files | Upload and download handling | n/a / ? | Only some apps import or export files (CSV); size limit applies; type checks are per app | |
+| V13 API | A documented API with schemas | ✓ | OpenAPI document per app, responses described and checked since #1336 | |
+| V13 | JSON content type and a shared error shape | ✓ | Body parser and `errorHandler` ([directory-rules.md](../directory-rules.md)) | |
+| V14 Configuration | Security headers | ✗ | HSTS, `X-Content-Type-Options` and `Referrer-Policy` exist; no CSP and no `frame-ancestors` | #1310 |
+| V14 | Dependency and build integrity | ✓ | Lockfiles, images built in CI from reviewed commits and pulled by the server ([ADR-0023](../adr/0023-build-images-in-ci-pull-from-ghcr.md)) | |
+| V14 | No debug mode or sample credentials in production | ✓ | The API refuses to start without the sign-in unless local mode is explicit (`AUTH_DISABLED`, `NODE_ENV`) | |
+
+## Summary
+
+- 32 rows: 23 pass (one is an accepted deviation, the shared cookie), 2 gaps (sign-in throttling, security headers; both inside #1310), 5 not verified (each with an issue: #1408, #1409, #1325), 2 not applicable.
+- The checklist is a first pass at the chapter level. The sign-in, session and CSRF rows (#1408) are the ones most worth turning into ✓ or ✗ next, because port 443 is open to everyone.
+- Update the date and the rows after a change to any of the boundaries in the threat model.

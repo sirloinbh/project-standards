@@ -1,0 +1,199 @@
+{
+  "$schema": "./repo-metadata.schema.json",
+  "repos": {
+    "project-standards": {
+      "description": "Central standards, templates, registry and automation for a portfolio of personal apps, synced to every repo by pull request.",
+      "topics": [
+        "standards",
+        "monorepo-tooling",
+        "github-actions",
+        "sync",
+        "developer-experience",
+        "nodejs"
+      ]
+    },
+    "workout-memo": {
+      "description": "A personal workout log that tracks training volume and progressive overload by period.",
+      "topics": [
+        "fitness",
+        "workout-tracker",
+        "react",
+        "typescript",
+        "express",
+        "postgresql",
+        "personal-app"
+      ]
+    },
+    "study-log": {
+      "description": "A personal study log that records what and how long you study and shows your progress.",
+      "topics": [
+        "study",
+        "productivity",
+        "react",
+        "typescript",
+        "express",
+        "postgresql",
+        "personal-app"
+      ]
+    },
+    "health-log": {
+      "description": "A personal health log for diet, sleep and condition by date, with charts of how they change.",
+      "topics": [
+        "health",
+        "habit-tracker",
+        "react",
+        "typescript",
+        "express",
+        "postgresql",
+        "personal-app"
+      ]
+    },
+    "life-journal": {
+      "description": "A personal journal for book and film reviews, a diary and notes on plays and concerts.",
+      "topics": [
+        "journal",
+        "notes",
+        "react",
+        "typescript",
+        "express",
+        "postgresql",
+        "personal-app"
+      ]
+    },
+    "money-ledger": {
+      "description": "A personal ledger for income, spending and assets, with a Kakao chatbot entry point.",
+      "topics": [
+        "finance",
+        "personal-finance",
+        "react",
+        "typescript",
+        "express",
+        "postgresql",
+        "personal-app"
+      ]
+    },
+    "cert-manager": {
+      "description": "A personal tracker for certifications, exam dates and study records, plus English study review.",
+      "topics": [
+        "certification",
+        "study",
+        "react",
+        "typescript",
+        "express",
+        "postgresql",
+        "personal-app"
+      ]
+    },
+    "plan-routine": {
+      "description": "A personal planner that records plans, practice and routines and improves them with feedback.",
+      "topics": [
+        "planner",
+        "habit-tracker",
+        "react",
+        "typescript",
+        "express",
+        "postgresql",
+        "personal-app"
+      ]
+    },
+    "dev-career-portfolio": {
+      "description": "A personal portfolio that organizes a development career, projects and technical growth.",
+      "topics": [
+        "portfolio",
+        "career",
+        "react",
+        "typescript",
+        "express",
+        "postgresql",
+        "personal-app"
+      ]
+    },
+    "mock-trading": {
+      "description": "A personal mock-trading app with daily picks and return comparison for practicing investing.",
+      "topics": [
+        "finance",
+        "trading",
+        "react",
+        "typescript",
+        "express",
+        "postgresql",
+        "personal-app"
+      ]
+    },
+    "news-digest": {
+      "description": "A personal news digest that gathers developer, jobs, security and economy news in one place.",
+      "topics": [
+        "news",
+        "rss",
+        "react",
+        "typescript",
+        "express",
+        "postgresql",
+        "personal-app"
+      ]
+    },
+    "design-system": {
+      "description": "Shared design system for the daysofme apps: tokens, React UI kit, guidelines and a Storybook showcase.",
+      "topics": [
+        "design-system",
+        "design-tokens",
+        "react",
+        "typescript",
+        "storybook",
+        "tailwindcss"
+      ]
+    },
+    "shared-aws-infrastructure": {
+      "description": "Terraform for the shared AWS pieces of the daysofme apps: DNS, secrets, backups and alerts.",
+      "topics": [
+        "terraform",
+        "aws",
+        "infrastructure-as-code",
+        "lightsail",
+        "route53"
+      ]
+    },
+    "shared-auth": {
+      "description": "One shared sign-in service (Better Auth) and OAuth server for all daysofme apps and AI clients.",
+      "topics": [
+        "authentication",
+        "oauth",
+        "better-auth",
+        "mcp",
+        "typescript",
+        "express"
+      ]
+    },
+    "shared-ai": {
+      "description": "One AI service for the daysofme apps: a tool hub, an integrated MCP server and the AI shell backend.",
+      "topics": [
+        "mcp",
+        "ai-agents",
+        "claude",
+        "tool-hub",
+        "typescript",
+        "express"
+      ]
+    },
+    "develop-skill": {
+      "description": "A personal wiki and skill collection for agent-assisted development.",
+      "homepage": "https://wiki.daysofme.com/",
+      "topics": [
+        "agent-skills",
+        "claude-code",
+        "wiki",
+        "developer-tools"
+      ]
+    },
+    "file-control": {
+      "description": "A Windows command line tool that automates renaming, extracting, moving and deleting files.",
+      "topics": [
+        "cli",
+        "windows",
+        "file-management",
+        "automation",
+        "nodejs"
+      ]
+    }
+  }
+}
