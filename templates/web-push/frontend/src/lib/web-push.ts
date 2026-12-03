@@ -9,7 +9,13 @@ export type PushConfig = { enabled: boolean; publicKey: string | null };
 
 /** A browser with a service worker, the Push API and notifications (iOS needs the app on the home screen first). */
 export function pushSupported(): boolean {
-  return typeof navigator !== 'undefined' && 'serviceWorker' in navigator && typeof window !== 'undefined' && 'PushManager' in window && 'Notification' in window;
+  return (
+    typeof navigator !== 'undefined' &&
+    'serviceWorker' in navigator &&
+    typeof window !== 'undefined' &&
+    'PushManager' in window &&
+    'Notification' in window
+  );
 }
 
 /** The VAPID public key in base64url as the `applicationServerKey` bytes. */
@@ -51,7 +57,10 @@ export async function enablePush(publicKey: string): Promise<boolean> {
   const registration = await navigator.serviceWorker.ready;
   const subscription =
     (await registration.pushManager.getSubscription()) ??
-    (await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(publicKey) }));
+    (await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(publicKey),
+    }));
   await send('PUT', '/api/push/subscription', subscription.toJSON());
   return true;
 }
