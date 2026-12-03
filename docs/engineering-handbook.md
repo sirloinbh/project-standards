@@ -87,3 +87,16 @@ frontend/src/
 - Use fixed dates and fixed data; never depend on today's date or on rows another test left behind (specs run twice, in two projects).
 - A bug fix starts with a failing test at the lowest layer that can show the bug.
 - `npm run check` must pass before every commit and PR.
+
+## Enforced boundaries (lint)
+
+`@sirloinbh/eslint-config` 1.3.0 can fail lint when a layer rule above is broken (#1346). It is opt-in per app: set `features.boundaries: true` in `registry/projects.json` after the app has made its split, and the next sync PR turns it on in the managed `eslint.config.mjs`.
+
+| Rule | Fails when |
+|---|---|
+| `boundaries/routes-do-not-import-routes` | a file in `backend/src/routes/` imports a sibling route module (only `./shared` is allowed) |
+| `boundaries/only-the-app-imports-routes` | a file in `backend/src/` other than `routes/`, `app.ts` and `server.ts` imports a route module (a job, a tool or a script) |
+| `boundaries/features-share-only-their-index` | a file in `frontend/src/<feature>/` imports `../<other-feature>/<file>`; `../<other-feature>` (its `index`), `components/`, `lib/` and `test/` are allowed |
+
+- The rules read paths only: an app without `routes/<feature>.ts` or feature folders is not affected, so turn the flag on in the PR that finishes the split, with the lint passing.
+- The icon rule of the design system (`iconImportConfig()`) uses the same ESLint rule (`no-restricted-imports`). ESLint keeps only the last value for a file, so the config takes it as the option `iconImports` and merges the two. Never add a second entry that sets `no-restricted-imports`.

@@ -207,3 +207,12 @@ test('the frontend zod field is not recorded for an app without features.contrac
   assert.equal(field({ contract: false }), undefined);
   assert.equal(field({}), undefined);
 });
+
+test('eslint.config.mjs passes the features.boundaries flag as text, off unless the app turns it on (#1346)', () => {
+  assert.match(byPath['eslint.config.mjs'].content, /boundaries: false }/);
+  const target = data.sync.targets.find((t) => t.project === 'study-log');
+  const on = structuredClone(data);
+  on.projects.projects.find((p) => p.name === 'study-log').features.boundaries = true;
+  const files = renderProfile({ root, profile: 'app', folders: ['common', 'deploy', 'app'], vars: buildVars(on, target, { centralSha: 'abcdef1234567' }) });
+  assert.match(files.find((p) => p.path === 'eslint.config.mjs').content, /boundaries: true }/);
+});

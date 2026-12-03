@@ -43,8 +43,8 @@ test('package-guard rejects dependencies, install scripts, ranges, privacy, and 
 });
 
 test('a release tag must match the package version', () => {
-  assert.deepEqual(checkTag(root, 'eslint-config/v1.2.0'), []);
-  assert.deepEqual(checkTag(root, 'eslint-config/v1.0.1'), ['tag eslint-config/v1.0.1: packages/eslint-config is version 1.2.0']);
+  assert.deepEqual(checkTag(root, 'eslint-config/v1.3.0'), []);
+  assert.deepEqual(checkTag(root, 'eslint-config/v1.0.1'), ['tag eslint-config/v1.0.1: packages/eslint-config is version 1.3.0']);
   assert.deepEqual(checkTag(root, 'v1.0.0'), ['tag v1.0.0 must look like <package>/v<x.y.z>']);
 });
 
@@ -151,4 +151,43 @@ test('the tsconfig strictest preset adds exactly five stricter flags on top of b
   assert.ok(pkg.files.includes('strictest.json'));
   // The existing presets do not change (apps on 1.0.0 behave the same on 1.1.0).
   for (const file of ['base', 'react-app', 'node-api']) assert.equal(JSON.stringify(json(`packages/tsconfig/${file}.json`)).includes('noUnchecked'), false, file);
+});
+
+// 1.3.0 (#1346): import boundaries, off by default. The rules were also run through real ESLint against fixture imports (see docs/changes/1346-lint-module-boundaries.md).
+const boundaryNames = (config) => config.filter((c) => c.name?.startsWith('boundaries/')).map((c) => c.name);
+const importRule = (config, name) => config.find((c) => c.name === name).rules['no-restricted-imports'];
+
+test('1.3.0: boundaries are off by default and a plain config has no boundary entry', () => {
+  assert.deepEqual(boundaryNames(createConfig(stub11())), []);
+  assert.deepEqual(boundaryNames(createConfig(stub11(), { boundaries: false })), []);
+});
+
+test('1.3.0: boundaries: true adds the route and feature rules, an object adds one group', () => {
+  const all = createConfig(stub11(), { boundaries: true });
+  assert.deepEqual(boundaryNames(all), ['boundaries/routes-do-not-import-routes', 'boundaries/only-the-app-imports-routes', 'boundaries/features-share-only-their-index']);
+  const routes = all.find((c) => c.name === 'boundaries/routes-do-not-import-routes');
+  assert.deepEqual(routes.files, ['backend/src/routes/**/*.ts']);
+  assert.deepEqual(importRule(all, 'boundaries/routes-do-not-import-routes')[1].patterns[0].group, ['./*', '!./shared', '!./shared.js']);
+  const others = all.find((c) => c.name === 'boundaries/only-the-app-imports-routes');
+  assert.deepEqual(others.ignores, ['backend/src/routes/**', 'backend/src/app.ts', 'backend/src/server.ts']);
+  assert.deepEqual(importRule(all, 'boundaries/only-the-app-imports-routes')[1].patterns[0].group, ['**/routes', '**/routes/*']);
+  const features = importRule(all, 'boundaries/features-share-only-their-index')[1].patterns[0];
+  assert.deepEqual(features.group, ['../*/*', '!../components/**', '!../lib/**', '!../test/**', '!../*/index', '!../*/index.js', '!../*/index.ts']);
+  assert.deepEqual(boundaryNames(createConfig(stub11(), { boundaries: { backendRoutes: true } })), ['boundaries/routes-do-not-import-routes', 'boundaries/only-the-app-imports-routes']);
+  assert.deepEqual(boundaryNames(createConfig(stub11(), { boundaries: { frontendFeatures: true }, sharedFolders: ['ui'] })), ['boundaries/features-share-only-their-index']);
+  const custom = createConfig(stub11(), { boundaries: { frontendFeatures: true }, sharedFolders: ['ui'] });
+  assert.deepEqual(custom.find((c) => c.name === 'boundaries/features-share-only-their-index').ignores, ['frontend/src/ui/**']);
+});
+
+test('1.3.0: the icon rule and the boundary patterns share one no-restricted-imports value, because the last entry for a rule wins', () => {
+  const icons = { files: ['**/*.{ts,tsx}'], ignores: ['**/lib/icons.ts'], rules: { 'no-restricted-imports': ['error', { paths: [{ name: 'lucide-react', importNames: ['Pen'], message: 'Use EditIcon' }] }] } };
+  const config = createConfig(stub11(), { boundaries: true, iconImports: icons });
+  assert.ok(config.includes(icons), 'the icon entry itself is kept for files outside the boundary entries');
+  for (const name of boundaryNames(config)) {
+    const [, options] = importRule(config, name);
+    assert.deepEqual(options.paths, icons.rules['no-restricted-imports'][1].paths, name);
+    assert.equal(options.patterns.length, 1, name);
+  }
+  assert.ok(config.indexOf(icons) < config.findIndex((c) => c.name?.startsWith('boundaries/')), 'boundary entries come after the icon entry');
+  assert.deepEqual(boundaryNames(createConfig(stub11(), { iconImports: icons })), []);
 });
