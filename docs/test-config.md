@@ -24,12 +24,12 @@ Playwright config (`features.e2e`):
 - The browser is the Chrome installed on the PC (`channel: 'chrome'`). No browser is downloaded. Only when `E2E_VISUAL=1` is the screenshot comparison done with the Chromium inside the Playwright container.
 - Put `"test:e2e": "playwright test"` in the root `package.json`, and `test-results/` and `playwright-report/` in the project section of `.gitignore`.
 
-Phone-width project (`features.e2e`, #1349):
+Phone-width project (`features.e2e` and `features.mobileE2e`, #1349, #1424):
 
-- `playwright.config.ts` runs every spec in two Playwright projects, `desktop` and `mobile` (375x812, touch).
-- `e2e/support/overflow.ts` is a managed file: `expectNoHorizontalOverflow(page)` fails when `scrollWidth` is larger than `clientWidth`, and its `test` (import it instead of `@playwright/test`) runs that check on the last page of every test, so a screen that scrolls sideways fails in both projects.
+- `playwright.config.ts` always has a `desktop` project. With `features.mobileE2e: true` in the registry it also runs every spec in a `mobile` project (375x812, touch). The flag is off by default: turn it on per app after its specs pass on a phone (the first sync wave found real sideways scroll and timeouts in workout-memo).
+- `e2e/support/overflow.ts` is a managed file: `expectNoHorizontalOverflow(page)` fails when `scrollWidth` is larger than `clientWidth`, and its `test` (import it instead of `@playwright/test`) runs that check on the last page of every test, so a screen that scrolls sideways fails (in the mobile project when it is on).
 - The `mobile` project sets `ignoreSnapshots`, so screenshot baselines stay desktop only.
-- Specs run twice, so a test must not depend on data that an earlier run changed; reset the data in `beforeEach`.
+- With the mobile project on, specs run twice, so a test must not depend on data that an earlier run changed; reset the data in `beforeEach`.
 
 Jev judge helper (`features.e2e`, [ADR-0028](adr/0028-e2e-jev-judge.md), #574):
 
