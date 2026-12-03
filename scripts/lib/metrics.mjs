@@ -51,7 +51,7 @@ export async function collectMetrics(api, repo, { now = new Date(), branch = 'ma
   return { prs: await safe(() => mergedPrCounts(api, repo, now)), ci: await safe(() => ciDuration(api, repo, branch)) };
 }
 
-const cell = (v) => (v === null || v === undefined ? '-' : String(v).replace(/\|/g, '\\|'));
+const cell = (v) => (v === null || v === undefined ? '-' : String(v).replace(/\\/g, '\\\\').replace(/\|/g, '\\|'));
 const round1 = (n) => Math.round(n * 10) / 10;
 
 /**
