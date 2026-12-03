@@ -185,6 +185,16 @@
             "msw": { "type": "boolean", "description": "Component tests run without a backend, using MSW mocks of the OpenAPI contract (docs/openapi.json). Syncs frontend/src/test/contract-api.ts (templates/msw). Turn on when openapi and vitest are on and msw is installed in frontend (#281)" },
             "query": { "type": "boolean", "description": "The app uses @tanstack/react-query (ADR-0027). Syncs the shared query layer frontend/src/lib/query.ts (templates/query). Turn on in the adoption PR, after @tanstack/react-query is installed in frontend (#788)" },
             "knipStrict": { "type": "boolean", "description": "The CI knip step fails if it reports anything. When off, it only warns. Turn on only for apps whose npm run knip result is 0 (#342)" },
+            "coverageFloor": { "type": "number", "minimum": 0, "maximum": 100, "description": "Lowest line coverage in percent that the CI coverage step accepts for the backend (and the frontend when it measures it); lower fails CI. Missing or 0 only reports the numbers (#1338)" },
+            "bundleBudget": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "entryKb": { "type": "number", "minimum": 0, "description": "Budget for the entry chunk of the built frontend, KiB gzip. 0 only reports (#1342)" },
+                "totalKb": { "type": "number", "minimum": 0, "description": "Budget for all JavaScript of the built frontend, KiB gzip. 0 only reports (#1342)" }
+              },
+              "description": "Bundle size budgets checked in CI (docs/conventions/performance.md). Start at the current size plus 10% (#1342)"
+            },
             "darkOnly": { "type": "boolean", "description": "The app uses dark mode only. It renders dark from the first paint, hides the theme menu, and uses a dark background for PWA colors. When off, users choose light, dark, or system (ADR-0011, #354)" },
             "jobs": { "type": "boolean", "description": "Background jobs on pg-boss in the app's own Postgres, worked inside the api process (ADR-0018). Syncs backend/src/standard/jobs.ts (templates/jobs). The file imports only types, so it can be turned on before the app PR that installs pg-boss in backend (#556)" },
             "aiShell": { "type": "boolean", "description": "Show the AI shell button in the top bar (ADR-0017, #612). Rendered into frontend/src/lib/ai-config.ts. Turn on per app only after shared-ai serves /api/chat" },

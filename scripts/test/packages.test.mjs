@@ -135,3 +135,20 @@ test('prettier and tsconfig packages match the files the apps have today', () =>
   assert.deepEqual({ ...backend, outDir: 'dist' }, backendToday.compilerOptions);
 });
 
+
+test('the tsconfig strictest preset adds exactly five stricter flags on top of base and is exported (#1335)', () => {
+  const preset = json('packages/tsconfig/strictest.json');
+  assert.equal(preset.extends, './base.json');
+  assert.deepEqual(preset.compilerOptions, {
+    noUncheckedIndexedAccess: true,
+    exactOptionalPropertyTypes: true,
+    noImplicitOverride: true,
+    noFallthroughCasesInSwitch: true,
+    noPropertyAccessFromIndexSignature: true,
+  });
+  const pkg = json('packages/tsconfig/package.json');
+  assert.equal(pkg.exports['./strictest.json'], './strictest.json');
+  assert.ok(pkg.files.includes('strictest.json'));
+  // The existing presets do not change (apps on 1.0.0 behave the same on 1.1.0).
+  for (const file of ['base', 'react-app', 'node-api']) assert.equal(JSON.stringify(json(`packages/tsconfig/${file}.json`)).includes('noUnchecked'), false, file);
+});

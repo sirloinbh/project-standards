@@ -30,5 +30,8 @@ jobs:
       e2e-visual: {{project.features.e2eVisual}}
       playwright-image: '{{versions.images.playwright}}'
       knip-strict: {{project.features.knipStrict}}
+      entry-budget-kb: {{project.features.bundleBudget.entryKb}}
+      total-budget-kb: {{project.features.bundleBudget.totalKb}}
+      coverage-floor: {{project.features.coverageFloor}}
       push-images: {{project.deploy.push}}
       image-prefix: 'ghcr.io/sirloinbh/{{project.db.name}}'

@@ -8,6 +8,8 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { entryScript, measure, overBudget, summaryTable } from '../bundle-budget.mjs';
+import { loadAll } from '../lib/registry.mjs';
+import { planTarget } from '../lib/sync-plan.mjs';
 
 const script = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../bundle-budget.mjs');
 
@@ -51,4 +53,17 @@ test('the command line fails a PR that adds a large import to the entry with the
   assert.match(over.stdout, /route-level code splitting/);
   assert.equal(run('500').status, 0);
   assert.equal(run('0').status, 0);
+});
+
+test('the registry budgets and the coverage floor reach the app ci.yml, and are 0 when an app sets none (#1338, #1342)', () => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+  const { data } = loadAll(root);
+  const render = (project) => planTarget({ root, data, target: data.sync.targets.find((t) => t.project === project), centralSha: 'a'.repeat(40) }).files.find((f) => f.path === '.github/workflows/ci.yml').content;
+  assert.match(render('workout-memo'), /COVERAGE_FLOOR: 0\n/);
+  assert.match(render('workout-memo'), /ENTRY_BUDGET_KB: 0\n\s+TOTAL_BUDGET_KB: 0\n/);
+  const set = structuredClone(data);
+  Object.assign(set.projects.projects.find((p) => p.name === 'workout-memo').features, { coverageFloor: 60, bundleBudget: { entryKb: 120, totalKb: 400 } });
+  const withBudgets = planTarget({ root, data: set, target: set.sync.targets.find((t) => t.project === 'workout-memo'), centralSha: 'a'.repeat(40) }).files.find((f) => f.path === '.github/workflows/ci.yml').content;
+  assert.match(withBudgets, /ENTRY_BUDGET_KB: 120\n\s+TOTAL_BUDGET_KB: 400\n/);
+  assert.match(withBudgets, /COVERAGE_FLOOR: 60\n/);
 });

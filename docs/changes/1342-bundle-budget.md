@@ -7,10 +7,12 @@
 - `docs/conventions/performance.md`: the budget and route-level code splitting as the fix.
 - `scripts/test/bundle-budget.test.mjs`: a large import in the entry fails with the budget message.
 
-## Not done here
+## Registry and template (decision A, coordinator)
 
-- Per-app budgets in the registry (current size plus 10%) and their wiring in `ci.yml.tmpl`: waits on the coordinator's answer on editing the registry (asked with #1338). Until then no app sets a budget, so CI only reports the sizes.
-- No Vite manifest is read: the entry chunk comes from `index.html`, which needs no build option in the apps.
+- `registry/projects.schema.json`: optional `features.bundleBudget { entryKb, totalKb }` and `features.coverageFloor` (#1338). Missing means 0, which only reports.
+- `scripts/lib/vars.mjs` fills the defaults; `templates/app/.github/workflows/ci.yml.tmpl` passes them to the reusable workflow, and the expanded `ci.yml` of public apps carries the values.
+- No app sets a budget yet. Budgets (current size plus 10%) come from the sizes the first synced CI runs print in their job summaries; that is a follow-up in the registry, so #1342 stays open until then.
+- No Vite manifest is read: the entry chunk comes from `index.html`.
 
 ## Verification
 

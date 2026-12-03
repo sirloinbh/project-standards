@@ -54,6 +54,10 @@ on:
         description: Budget for all JavaScript of the built frontend, KiB gzip; larger fails CI. 0 only reports (#1342)
         type: number
         default: 0
+      coverage-floor:
+        description: Lowest line coverage in percent for the backend (and the frontend when it has the Vitest v8 provider); lower fails CI. 0 only reports the numbers (#1338)
+        type: number
+        default: 0
 
 permissions:
   contents: read
@@ -131,6 +135,20 @@ jobs:
           ENTRY_BUDGET_KB: ${{ inputs.entry-budget-kb }}
           TOTAL_BUDGET_KB: ${{ inputs.total-budget-kb }}
         run: node .standards/bundle-budget.mjs --dist frontend/dist --entry-kb "$ENTRY_BUDGET_KB" --total-kb "$TOTAL_BUDGET_KB"
+      - name: Test coverage (numbers in the job summary; fails below coverage-floor, #1338)
+        # The backend runs its tests once more with node's built-in coverage. The frontend is measured only when the app has
+        # @vitest/coverage-v8 installed (an app opts in by adding it); the numbers then come from Vitest's json-summary reporter.
+        env:
+          COVERAGE_FLOOR: ${{ inputs.coverage-floor }}
+        run: |
+          npm run test -w backend -- --experimental-test-coverage > "$RUNNER_TEMP/backend-coverage.txt" 2>&1 || true
+          status=0
+          node .standards/coverage-summary.mjs --label backend --format node --floor "$COVERAGE_FLOOR" --input "$RUNNER_TEMP/backend-coverage.txt" || status=1
+          if [ -d node_modules/@vitest/coverage-v8 ]; then
+            npm run test -w frontend -- --coverage --coverage.provider=v8 --coverage.reporter=json-summary --coverage.reportsDirectory=coverage > /dev/null 2>&1 || true
+            node .standards/coverage-summary.mjs --label frontend --format vitest --floor "$COVERAGE_FLOOR" --input frontend/coverage/coverage-summary.json || status=1
+          fi
+          exit $status
       - name: Unused files, exports, and dependencies (knip, warning only)
         # It does not fail at first (#263). Apps whose result reached 0 use the failing step via features.knipStrict (#342).
         if: hashFiles('knip.json') != '' && !inputs.knip-strict
