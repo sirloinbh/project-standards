@@ -38,6 +38,10 @@ Survey of the 8 apps on 2026-11-19:
 
 - Two or more apps duplicate the same enum or schema and a contract would remove real drift. Then enable it for those apps.
 
+## Update 2026-12-03
+
+The revisit condition was checked in [research/shared-contract-default.md](../research/shared-contract-default.md) (#1337). The recommendation keeps this decision (opt-in, for shared domain logic) and proposes generating the frontend payload types from `docs/openapi.json` instead of making the contract the default. It waits for the user's approval of a generator package.
+
 ## Follow-up issues
 
 - #782 the scaffold turns the contract off by default and `idSchema` is tightened.
