@@ -649,7 +649,7 @@
         "darkOnly": false,
         "jobs": true,
         "aiShell": true,
-        "webPush": false
+        "webPush": true
       },
       "skills": [
         "news-digest-foundation",
