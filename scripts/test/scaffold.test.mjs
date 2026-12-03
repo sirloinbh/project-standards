@@ -273,3 +273,17 @@ test('the scaffold pins playwright-core to the @playwright/test version (#1389, 
   assert.equal(playwright, slot99.data.versions.dependencies.root.devDependencies['@playwright/test']);
 });
 
+
+// #1348: the README is a product page; the procedure, commands and ports moved to the managed CONTRIBUTING.md.
+test('the scaffold README follows the product outline and links CONTRIBUTING.md, which holds the baseline (#1348)', () => {
+  const headings = [...byPath.get('README.md').matchAll(/^## (.+)$/gm)].map((m) => m[1]);
+  assert.deepEqual(headings, ['What and why', 'Screenshots', 'Demo', 'Features', 'Architecture', 'Technical highlights', 'Run']);
+  assert.match(byPath.get('README.md'), /\]\(CONTRIBUTING\.md\)/);
+  assert.doesNotMatch(byPath.get('README.md'), /Development baseline|npm run check/);
+  const contributing = byPath.get('CONTRIBUTING.md');
+  assert.ok(contributing, 'CONTRIBUTING.md is rendered');
+  assert.match(contributing, /^## Development baseline$/m);
+  assert.match(contributing, /Node\.js \*\*24\.\d+\.\d+\*\*/);
+  assert.match(contributing, /\| Web \(Docker\) \| 8199 \|/);
+  assert.match(contributing, /\[AGENTS\.md\]\(AGENTS\.md\)/);
+});
