@@ -15,7 +15,7 @@ const conf = files.get('nginx/apps.conf');
 const active = data.projects.projects.filter((p) => p.status === 'active');
 
 test('every active app gets a server block for its subdomain and registry web port', () => {
-  assert.equal(active.length, 10);
+  assert.equal(active.length, 11);
   for (const p of active) {
     const block = conf.split(/\n\n(?=# )/).find((b) => b.includes(`server_name ${p.name}.${domain};`));
     assert.ok(block, p.name);
@@ -23,7 +23,7 @@ test('every active app gets a server block for its subdomain and registry web po
     assert.match(block, /listen 443 ssl;/);
     assert.match(block, /Strict-Transport-Security/);
   }
-  assert.equal(proxyApps(data, domain).length, 12);
+  assert.equal(proxyApps(data, domain).length, 13);
 });
 
 test('study-log waits 300 s for /api/ on the shared proxy and no other app or path changes (#1114)', () => {

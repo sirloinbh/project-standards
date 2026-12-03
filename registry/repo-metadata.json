@@ -132,6 +132,17 @@
         "personal-app"
       ]
     },
+    "home": {
+      "description": "A personal home screen that shows today across all apps and links into each one.",
+      "topics": [
+        "dashboard",
+        "react",
+        "typescript",
+        "express",
+        "postgresql",
+        "personal-app"
+      ]
+    },
     "design-system": {
       "description": "Shared design system for the daysofme apps: tokens, React UI kit, guidelines and a Storybook showcase.",
       "topics": [
