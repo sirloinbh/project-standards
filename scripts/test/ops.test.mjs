@@ -87,7 +87,7 @@ test('the reports carry the new columns, the trend, and the history file when a 
   const status = { repo: 'sirloinbh/a', profile: 'app', synced: true, centralSha: null, problems: [], packages: [], syncPr: null, env: [], envProblems: [], korean: null, ops: { ci: { conclusion: 'success', at: '2026-11-23T00:00:00Z' }, dependabot: { count: 0, more: false }, codeScanning: null, lastMerge: '2026-11-20T00:00:00Z', oldestPr: { number: null, ageDays: 0, held: 0 } } };
   const meta = { generatedAt: 'x', centralSha: 'abcdef1234567', now };
   const plain = renderReports([status], meta);
-  assert.deepEqual(Object.keys(plain), ['docs/compliance.md', 'docs/env-matrix.md']);
+  assert.deepEqual(Object.keys(plain), ['docs/compliance.md', 'docs/env-matrix.md', 'docs/metrics.md']);
   assert.match(plain['docs/compliance.md'], /\| CI on main \| Alerts \(Dependabot \/ code scanning\) \| Last deploy \| Oldest open PR \|/);
   assert.match(plain['docs/compliance.md'], /\| ✓ today \| 0 \/ \? \| 3d ago \(main merge, no deploy record\) \| none \|/);
   assert.doesNotMatch(plain['docs/compliance.md'], /## Trend/);
