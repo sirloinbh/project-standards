@@ -59,7 +59,7 @@ function targetProject(data, target) {
   if (target.project) {
     const app = data.projects.projects.find((p) => p.name === target.project);
     if (!app) throw new Error(`${target.repo}: project "${target.project}" is not in the registry`);
-    return { ...app, deploy: deployVars(app, 'app') };
+    return { ...app, features: { ...app.features, coverageFloor: app.features?.coverageFloor ?? 0, bundleBudget: { entryKb: app.features?.bundleBudget?.entryKb ?? 0, totalKb: app.features?.bundleBudget?.totalKb ?? 0 } }, deploy: deployVars(app, 'app') };
   }
   const service = (data.projects.sharedServices ?? []).find((s) => s.repo === target.repo.split('/').pop());
   if (!service) return undefined;

@@ -9,7 +9,7 @@
 
 ## Not done here
 
-- The per-app `coverageFloor` in the registry and its wiring in `ci.yml.tmpl`: waits on the coordinator's answer about editing the registry.
+- The per-app `coverageFloor` is now in the registry and `ci.yml.tmpl` (added with #1342); no app sets a floor yet.
 - Frontend coverage needs `@vitest/coverage-v8` in an app (a package install under the dependency policy); the CI step picks it up as soon as an app adds it.
 - The numbers in the metrics report (#1306) come with that card.
 
