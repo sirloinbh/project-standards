@@ -66,3 +66,20 @@ test('a non-numeric memory or disk limit in .env falls back to the default (#103
   assert.match(reportRun([], { diskPercent: 95, env: 'REPORT_DISK_PERCENT=high\n' }).notify, /^ping\|report\|fail\|/, 'default 90 still alerts at 95%');
   assert.match(reportRun([], { usedMb: 1800, env: 'REPORT_MEMORY_PERCENT=95\n' }).notify, /^ping\|report\|ok\|/, 'a number still wins');
 });
+
+test('the sent report lists the top queries when pg_stat_statements answers, and nothing when it does not (#1343)', { skip: !has('bash') && 'bash not found' }, () => {
+  const queries = '1200 ms total, 40 calls, 30.0 ms avg: SELECT * FROM workouts\n300 ms total, 9 calls, 33.3 ms avg: SELECT day FROM workouts\n';
+  const withQueries = reportRun([], { queries });
+  assert.equal(withQueries.status, 0, withQueries.stderr);
+  assert.match(withQueries.notify, /^ping\|report\|ok\|memory=45% .* containers: [^\n]*\ntop queries by total time:\n1200 ms total, 40 calls, 30\.0 ms avg: SELECT \* FROM workouts\n300 ms total/);
+  const without = reportRun([]);
+  assert.equal(without.notify, 'ping|report|ok|memory=45% disk=41% deployed=abc123def456 errors=0 containers: study-log-api-1 120.5MiB, study-log-db-1 45MiB|\n', 'a failing or empty query adds nothing');
+  assert.equal(reportRun(['line'], { queries }).stdout.includes('top queries'), false, 'line stays one line');
+});
+
+test('report.sh queries prints the statements, or says pg_stat_statements is not enabled (#1343)', { skip: !has('bash') && 'bash not found' }, () => {
+  const queries = '1200 ms total, 40 calls, 30.0 ms avg: SELECT * FROM workouts\n';
+  assert.equal(reportRun(['queries'], { queries }).stdout, queries);
+  assert.match(reportRun(['queries']).stdout, /^pg_stat_statements not enabled/);
+  assert.equal(reportRun(['queries']).notify, '', 'it sends nothing');
+});

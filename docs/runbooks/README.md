@@ -6,6 +6,7 @@ The format for an app repo's deployment and operations docs. They are based on t
 |---|---|---|
 | [deploy.md](deploy.md) | `docs/deployment.md` | Server values, server `.env` key names, infrastructure apply, deploy and rollback, auto deploy, access, teardown |
 | [backup-restore.md](backup-restore.md) | `docs/backup-restore.md` | Backup types and retention, copying to a PC, restore check, replacing the production DB, full server recovery |
+| [slow-queries.md](slow-queries.md) | `docs/slow-queries.md` | Turning on pg_stat_statements per app, the top queries in the daily report, reading EXPLAIN ANALYZE |
 | [daily.md](daily.md) | `docs/daily/README.md` | Daily log rules and the date file format |
 | [next-steps.md](next-steps.md) | `docs/next-steps/README.md` | Format of the next-steps document |
 

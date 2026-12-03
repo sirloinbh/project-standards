@@ -12,7 +12,7 @@ const templates = readdirSync(dir).filter((f) => f.endsWith('.md') && f !== 'REA
 const { data } = loadAll(root);
 
 test('runbook templates exist', () => {
-  assert.deepEqual(templates.sort(), ['backup-restore.md', 'daily.md', 'deploy.md', 'next-steps.md']);
+  assert.deepEqual(templates.sort(), ['backup-restore.md', 'daily.md', 'deploy.md', 'next-steps.md', 'slow-queries.md']);
 });
 
 test('every runbook template renders for every registered project', () => {
