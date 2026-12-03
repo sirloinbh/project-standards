@@ -120,6 +120,8 @@ test('package.json fields are rendered from versions.json for all three package 
     'scripts.knip': 'knip',
     'devDependencies.@sirloinbh/eslint-config': data.versions.packages['@sirloinbh/eslint-config'],
     'devDependencies.@sirloinbh/prettier-config': '1.0.0',
+    // #1389: playwright-core follows @playwright/test.
+    'overrides.playwright-core': data.versions.dependencies.root.devDependencies['@playwright/test'],
   });
 });
 
