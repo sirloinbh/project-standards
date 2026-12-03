@@ -2,18 +2,33 @@
 
 {{project.summary}}
 
-## Development baseline
+<!-- The sections below are the app README outline (docs/conventions/readme.md in sirloinbh/project-standards).
+     Keep their order. Replace each hint with this app's own text. -->
 
-Node.js **{{versions.node}}**, npm **{{versions.npm}}**. The common rules come from the central repo [sirloinbh/project-standards](https://github.com/sirloinbh/project-standards), and the centrally managed files in this repo change only through sync PRs.
+## What and why
 
-| Command | What it does |
-|---|---|
-| `npm ci` | Install dependencies (`.npmrc` blocks install scripts) |
-| `npm run check` | Format, lint, contract copy, skill copy, types, tests, build |
-| `npm run standards:check` | Check the centrally managed files and the registry values |
-| `npm run test:e2e` | Playwright browser checks (needs a test DB) |
-| `npm run db:migrate` | Apply DB migrations |
-| `npm run openapi` | Regenerate `docs/openapi.json` after changing the API |
+Who uses this app and what problem it solves, in two or three sentences.
+
+## Screenshots
+
+Add one or two screenshots of the main screens, for example `docs/images/overview.png`.
+
+## Demo
+
+Link to the live app, or say how to try it.
+
+## Features
+
+- The first feature
+- The second feature
+
+## Architecture
+
+React + Vite frontend, Express + PostgreSQL backend, one repo, one Docker Compose stack. Add a short diagram or a list of the main parts.
+
+## Technical highlights
+
+The two or three choices that are worth showing: a hard problem solved, a tested rule, an accessibility or performance result.
 
 ## Run
 
@@ -24,23 +39,4 @@ docker compose up --build -d
 
 Open http://localhost:{{project.ports.web}} . Data is stored in the `{{project.db.name}}-data` volume. `docker compose down -v` deletes the data.
 
-## Ports (central registry slot {{project.slot}})
-
-| Use | Port |
-|---|---|
-| Web (Docker) | {{project.ports.web}} |
-| API | {{project.ports.api}} |
-| Vite dev server | {{project.ports.vite}} |
-| DB (host) | {{project.ports.db}} |
-| e2e API / web | {{project.ports.e2eApi}} / {{project.ports.e2eWeb}} |
-
-## Repo layout
-
-The repo `{{project.repos.umbrella}}` is the only source and the only deploy repository (ADR-0022); `main` changes only through PRs.
-
-## Docs
-
-- [Agent instructions](AGENTS.md), [Project-specific instructions](AGENTS.project.md)
-- [Deployment and operations](docs/deployment.md), [Backup and restore](docs/backup-restore.md)
-- [Daily log](docs/daily/README.md), [Next steps](docs/next-steps/README.md)
-- [DB migrations](database/README.md)
+Commands, ports and the work procedure are in [CONTRIBUTING.md](CONTRIBUTING.md).
