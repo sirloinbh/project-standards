@@ -15,11 +15,17 @@ export type PushTarget = { endpoint: string; keys: { p256dh: string; auth: strin
 /** Sends one payload. Rejects with `statusCode` 404 or 410 when the push service says the subscription is gone. */
 export type SendPush = (target: PushTarget, payload: string) => Promise<void>;
 /** What `new Pool()` of `pg` offers, so a test can pass a fake. */
-export type PushDb = { query: (text: string, values?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }> };
+export type PushDb = {
+  query: (text: string, values?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }>;
+};
 /** The part of the `web-push` package this file calls. */
 export type WebPushLib = {
   setVapidDetails: (subject: string, publicKey: string, privateKey: string) => void;
-  sendNotification: (target: PushTarget, payload: string, options?: Record<string, unknown>) => Promise<unknown>;
+  sendNotification: (
+    target: PushTarget,
+    payload: string,
+    options?: Record<string, unknown>,
+  ) => Promise<unknown>;
 };
 export type PushMessage = { title: string; body: string; url?: string; tag?: string };
 
@@ -40,7 +46,9 @@ const MAX_TITLE = 100;
 const MAX_BODY = 300;
 
 /** All three values, or `undefined`: push is then off and nothing else changes. */
-export function vapidFromEnv(env: Record<string, string | undefined> = process.env): VapidConfig | undefined {
+export function vapidFromEnv(
+  env: Record<string, string | undefined> = process.env,
+): VapidConfig | undefined {
   const publicKey = env.VAPID_PUBLIC_KEY?.trim();
   const privateKey = env.VAPID_PRIVATE_KEY?.trim();
   const subject = env.VAPID_SUBJECT?.trim();
@@ -52,13 +60,19 @@ export function vapidFromEnv(env: Record<string, string | undefined> = process.e
 export function createSender(vapid: VapidConfig, lib: WebPushLib): SendPush {
   lib.setVapidDetails(vapid.subject, vapid.publicKey, vapid.privateKey);
   return async (target, payload) => {
-    await lib.sendNotification(target, payload, { TTL: PUSH_TTL_SECONDS, timeout: SEND_TIMEOUT_MS });
+    await lib.sendNotification(target, payload, {
+      TTL: PUSH_TTL_SECONDS,
+      timeout: SEND_TIMEOUT_MS,
+    });
   };
 }
 
 /** The JSON the service worker's `push` handler reads (`{ title, body, url }`). Long text is cut; `url` stays on this origin. */
 export function pushPayload(message: PushMessage): string {
-  const url = typeof message.url === 'string' && message.url.startsWith('/') && !message.url.startsWith('//') ? message.url : '/';
+  const url =
+    typeof message.url === 'string' && message.url.startsWith('/') && !message.url.startsWith('//')
+      ? message.url
+      : '/';
   return JSON.stringify({
     title: message.title.slice(0, MAX_TITLE),
     body: message.body.slice(0, MAX_BODY),
@@ -71,7 +85,8 @@ export function pushPayload(message: PushMessage): string {
 export function parseSubscription(value: unknown): PushTarget | undefined {
   if (typeof value !== 'object' || value === null) return undefined;
   const { endpoint, keys } = value as { endpoint?: unknown; keys?: unknown };
-  if (typeof endpoint !== 'string' || endpoint.length < 1 || endpoint.length > 2048) return undefined;
+  if (typeof endpoint !== 'string' || endpoint.length < 1 || endpoint.length > 2048)
+    return undefined;
   try {
     // Only an https push service URL is stored: the server will send to it later.
     if (new URL(endpoint).protocol !== 'https:') return undefined;
@@ -98,8 +113,13 @@ export async function removeSubscription(db: PushDb, endpoint: string): Promise<
 }
 
 export async function listSubscriptions(db: PushDb): Promise<PushTarget[]> {
-  const { rows } = await db.query('SELECT endpoint, p256dh, auth FROM push_subscriptions ORDER BY created_at');
-  return rows.map((r) => ({ endpoint: String(r.endpoint), keys: { p256dh: String(r.p256dh), auth: String(r.auth) } }));
+  const { rows } = await db.query(
+    'SELECT endpoint, p256dh, auth FROM push_subscriptions ORDER BY created_at',
+  );
+  return rows.map((r) => ({
+    endpoint: String(r.endpoint),
+    keys: { p256dh: String(r.p256dh), auth: String(r.auth) },
+  }));
 }
 
 /** Rejects (with no `statusCode`) when `send` takes longer than `ms`. */
@@ -144,7 +164,9 @@ export async function sendToAll(
         result.removed += 1;
       } else {
         result.failed += 1;
-        options.log?.(`push send failed: ${error instanceof Error ? error.message.slice(0, 200) : 'unknown error'}`);
+        options.log?.(
+          `push send failed: ${error instanceof Error ? error.message.slice(0, 200) : 'unknown error'}`,
+        );
       }
     }
   }
@@ -166,7 +188,8 @@ export type PushRoutesOptions = {
  */
 export function registerPushRoutes(app: Express, options: PushRoutesOptions): void {
   const { db, vapid, send, log } = options;
-  const off = (res: Response) => res.status(503).json({ error: 'Push notifications are not set up on the server' });
+  const off = (res: Response) =>
+    res.status(503).json({ error: 'Push notifications are not set up on the server' });
 
   app.get('/api/push/config', (_req: Request, res: Response) => {
     res.json({ enabled: Boolean(vapid), publicKey: vapid?.publicKey ?? null });
@@ -200,7 +223,14 @@ export function registerPushRoutes(app: Express, options: PushRoutesOptions): vo
   app.post('/api/push/test', async (_req: Request, res: Response, next) => {
     if (!vapid || !send) return off(res);
     try {
-      res.json(await sendToAll(db, send, { title: 'Test notification', body: 'Notifications work on this device.', url: '/' }, { log }));
+      res.json(
+        await sendToAll(
+          db,
+          send,
+          { title: 'Test notification', body: 'Notifications work on this device.', url: '/' },
+          { log },
+        ),
+      );
     } catch (error) {
       next(error);
     }
