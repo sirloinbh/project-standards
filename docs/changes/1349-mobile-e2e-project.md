@@ -23,3 +23,7 @@ Apps are used mostly from a phone (#1314), but e2e ran on a desktop viewport onl
 ## Tests
 
 `npm run check`: 755 pass, 0 fail.
+
+## Update (#1424)
+
+The mobile project is now opt-in with the registry flag `features.mobileE2e` (default off): the first sync wave failed 3 specs in workout-memo#590.
