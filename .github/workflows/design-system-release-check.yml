@@ -42,6 +42,8 @@ jobs:
           echo "matrix=$(node scripts/release-app-check.mjs --matrix)" >> "$GITHUB_OUTPUT"
       - name: The pinned release passed its own checks
         if: steps.pin.outputs.changed == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # authenticated read: the anonymous limit is shared by the runner IP (#1265)
         run: node scripts/release-app-check.mjs --verify-release
 
   app:

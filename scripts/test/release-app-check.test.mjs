@@ -40,6 +40,19 @@ test('the pinned commit needs a green design-system check', async () => {
   assert.match((await verifyRelease({ pin: { ...pin, version: null }, fetchImpl: answer([]) }))[0], /no version/);
 });
 
+test('the check read sends the token as a bearer header only when one is set (#1265)', async () => {
+  const pin = { repo: 'sirloinbh/design-system', version: '1.0.0', sha: SHA };
+  const seen = [];
+  const fetchImpl = async (_url, init) => {
+    seen.push(init.headers);
+    return { ok: true, status: 200, json: async () => ({ check_runs: [{ name: 'check', conclusion: 'success' }] }) };
+  };
+  await verifyRelease({ pin, fetchImpl, token: 'secret-token' });
+  await verifyRelease({ pin, fetchImpl, token: '' });
+  assert.equal(seen[0].authorization, 'Bearer secret-token');
+  assert.equal('authorization' in seen[1], false);
+});
+
 const fixture = () => {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'release-check-'));
   const calls = [];

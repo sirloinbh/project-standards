@@ -29,10 +29,10 @@ export function appMatrix(data) {
   return data.projects.projects.filter((p) => p.status === 'active' && p.features?.ui).map((p) => ({ app: p.name, repo: `sirloinbh/${p.repos.umbrella}` }));
 }
 
-/** Problems with the pinned release itself: the design-system `check` of the pinned commit must be green (its showcase tests run there, #1186). */
-export async function verifyRelease({ pin, fetchImpl = fetch }) {
+/** Problems with the pinned release itself: the design-system `check` of the pinned commit must be green (its showcase tests run there, #1186). The token, when set, lifts the anonymous rate limit that failed one run with 403 (#1265). */
+export async function verifyRelease({ pin, fetchImpl = fetch, token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN }) {
   if (!pin?.version) return ['the design-system pin has no version'];
-  const response = await fetchImpl(`https://api.github.com/repos/${pin.repo}/commits/${pin.sha}/check-runs?per_page=100`, { headers: { accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(30_000) });
+  const response = await fetchImpl(`https://api.github.com/repos/${pin.repo}/commits/${pin.sha}/check-runs?per_page=100`, { headers: { accept: 'application/vnd.github+json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, signal: AbortSignal.timeout(30_000) });
   if (!response.ok) return [`could not read the checks of ${pin.repo}@${pin.sha.slice(0, 7)}: ${response.status}`];
   const { check_runs: runs } = await response.json();
   const check = runs.find((r) => r.name === 'check');
