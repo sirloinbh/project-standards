@@ -24,6 +24,13 @@ Playwright config (`features.e2e`):
 - The browser is the Chrome installed on the PC (`channel: 'chrome'`). No browser is downloaded. Only when `E2E_VISUAL=1` is the screenshot comparison done with the Chromium inside the Playwright container.
 - Put `"test:e2e": "playwright test"` in the root `package.json`, and `test-results/` and `playwright-report/` in the project section of `.gitignore`.
 
+Phone-width project (`features.e2e`, #1349):
+
+- `playwright.config.ts` runs every spec in two Playwright projects, `desktop` and `mobile` (375x812, touch).
+- `e2e/support/overflow.ts` is a managed file: `expectNoHorizontalOverflow(page)` fails when `scrollWidth` is larger than `clientWidth`, and its `test` (import it instead of `@playwright/test`) runs that check on the last page of every test, so a screen that scrolls sideways fails in both projects.
+- The `mobile` project sets `ignoreSnapshots`, so screenshot baselines stay desktop only.
+- Specs run twice, so a test must not depend on data that an earlier run changed; reset the data in `beforeEach`.
+
 Jev judge helper (`features.e2e`, [ADR-0028](adr/0028-e2e-jev-judge.md), #574):
 
 - `e2e/support/jev.ts` (the core) and `e2e/support/judged.ts` (`expectJudged`) are managed files. A test asks typed questions about a page region and states the answers it expects:
