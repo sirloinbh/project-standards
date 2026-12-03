@@ -5,6 +5,8 @@ import test from 'node:test';
 import type { Pool } from 'pg';
 
 import { createApp } from '../src/app.js';
+import { operations } from '../src/openapi.js';
+import { expectResponse } from './standard/response.js';
 
 // A stand-in pool: these tests check routing and error shapes without a database.
 function fakePool(query: () => Promise<unknown>) {
@@ -28,6 +30,7 @@ test('GET /api/health answers ok when the database responds', async () => {
     '/api/health',
   );
   assert.deepEqual(res, { status: 200, body: { status: 'ok' } });
+  expectResponse(operations, 'GET /api/health', { status: res.status, data: res.body });
 });
 
 test('GET /api/health reports an English error when the database is down', async () => {
@@ -39,6 +42,7 @@ test('GET /api/health reports an English error when the database is down', async
   );
   assert.equal(res.status, 500);
   assert.deepEqual(res.body, { error: 'Server error' });
+  expectResponse(operations, 'GET /api/health', { status: res.status, data: res.body });
 });
 
 test('an unknown /api path answers 404 in the shared error shape', async () => {
