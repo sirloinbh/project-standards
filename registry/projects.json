@@ -713,7 +713,8 @@
         "knipStrict": true,
         "darkOnly": false,
         "jobs": false,
-        "aiShell": true
+        "aiShell": true,
+        "webPush": false
       },
       "skills": [
         "home-foundation",
