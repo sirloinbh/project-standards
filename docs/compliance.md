@@ -1,26 +1,46 @@
 # Compliance status
 
-<!-- Generated file (scripts/compliance.mjs). Do not edit by hand. Generated: 2026-11-23 04:51 UTC, central 1d8a0b5 -->
+<!-- Generated file (scripts/compliance.mjs). Do not edit by hand. Generated: 2026-12-03 17:05 UTC, central 3b2d515 -->
 
-| Repo | Synced | Central commit synced from | Managed files | Shared packages | Open sync PR | .env.example | Repo settings | Korean text |
-|---|---|---|---|---|---|---|---|---|
-| sirloinbh/workout-memo | ✓ | `740b5e1` | ✓ match | ✓ | [#469](https://github.com/sirloinbh/workout-memo/pull/469) 0 days old | ✓ | ✓ | △ 46 md, 0 comments (partial scan) |
-| sirloinbh/study-log | ✓ | `e10aa76` | ✓ match | ✓ | [#350](https://github.com/sirloinbh/study-log/pull/350) 0 days old | ✓ | ✓ | △ 32 md, 0 comments (partial scan) |
-| sirloinbh/health-log | ✓ | `28d9e3b` | ✓ match | ✓ | [#319](https://github.com/sirloinbh/health-log/pull/319) 0 days old | ✓ | ✓ | △ 21 md, 0 comments (partial scan) |
-| sirloinbh/life-journal | ✓ | `28d9e3b` | ✓ match | ✓ | [#202](https://github.com/sirloinbh/life-journal/pull/202) 0 days old | ✓ | ✓ | △ 13 md, 0 comments (partial scan) |
-| sirloinbh/money-ledger | ✓ | `23edc98` | ✓ match | ✓ | [#285](https://github.com/sirloinbh/money-ledger/pull/285) 0 days old | ✓ | ✓ | △ 30 md, 0 comments (partial scan) |
-| sirloinbh/cert-manager | ✓ | `28d9e3b` | ✓ match | ✓ | [#206](https://github.com/sirloinbh/cert-manager/pull/206) 0 days old | ✓ | ✓ | △ 18 md, 0 comments (partial scan) |
-| sirloinbh/plan-routine | ✓ | `740b5e1` | ✓ match | ✓ | [#238](https://github.com/sirloinbh/plan-routine/pull/238) 0 days old | ✓ | ✓ | △ 9 md, 0 comments (partial scan) |
-| sirloinbh/dev-career-portfolio | ✓ | `138e626` | ✓ match | ✓ | [#219](https://github.com/sirloinbh/dev-career-portfolio/pull/219) 0 days old | ✓ | ✓ | △ 22 md, 0 comments (partial scan) |
-| sirloinbh/shared-aws-infrastructure | ✓ | `138e626` | ✓ match | — | none | — | ✓ | ✓ |
-| sirloinbh/shared-auth | ✓ | `138e626` | ✓ match | — | [#30](https://github.com/sirloinbh/shared-auth/pull/30) 0 days old | — | ✓ | ✓ |
-| sirloinbh/shared-ai | ✓ | `138e626` | ✓ match | — | [#46](https://github.com/sirloinbh/shared-ai/pull/46) 0 days old | — | ✓ | ✓ |
-| sirloinbh/develop-skill | ✓ | `138e626` | ✓ match | — | none | — | △ 1 | △ 39 md, 0 comments (partial scan) |
-| sirloinbh/file-control | ✓ | `23edc98` | ✓ match | — | none | — | ✓ | △ 4 md, 15 comments (partial scan) |
+| Repo | Synced | Central commit synced from | Managed files | Shared packages | Open sync PR | Sync wave | .env.example | Repo settings | GitHub metadata | Korean text | Work issues without epic | CI on main | Alerts (Dependabot / code scanning) | Last deploy | Oldest open PR |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| sirloinbh/workout-memo | ✓ | `35c84cf` | ✓ match | ✓ | [#590](https://github.com/sirloinbh/workout-memo/pull/590) 0 days old, CI red | 1 | ✓ | ✓ | ✗ 4 | △ 46 md, 0 comments (partial scan) | ✓ | ✓ today | ✗ 3 / 0 | today | [#590](https://github.com/sirloinbh/workout-memo/pull/590) 0d |
+| sirloinbh/study-log | ✓ | `35c84cf` | ✓ match | ✓ | none | 2 (held by wave 1) | ✓ | ✓ | ✗ 4 | △ 32 md, 0 comments (partial scan) | ✓ | ✓ today | ✗ 3 / 0 | today | none |
+| sirloinbh/health-log | ✓ | `35c84cf` | ✓ match | ✓ | none | 2 (held by wave 1) | ✓ | ✓ | ✗ 4 | △ 21 md, 0 comments (partial scan) | ✓ | ✓ today | ✗ 1 / 0 | today | none |
+| sirloinbh/life-journal | ✓ | `8facaa0` | ✓ match | ✓ | none | 2 (held by wave 1) | ✓ | ✓ | ✗ 4 | △ 3 md, 0 comments (partial scan) | ✓ | ✓ today | ✗ 3 / 0 | today | none |
+| sirloinbh/money-ledger | ✓ | `8facaa0` | ✓ match | ✓ | none | 2 (held by wave 1) | ✓ | ✓ | ✗ 4 | △ 17 md, 0 comments (partial scan) | ✓ | ✓ today | ✗ 1 / 1 | today | [#419](https://github.com/sirloinbh/money-ledger/pull/419) 4d |
+| sirloinbh/cert-manager | ✓ | `8facaa0` | ✓ match | ✓ | none | 2 (held by wave 1) | ✓ | ✓ | ✗ 4 | △ 13 md, 0 comments (partial scan) | ✓ | ✓ today | ✗ 3 / 0 | today | none |
+| sirloinbh/plan-routine | ✓ | `8facaa0` | ✓ match | ✓ | none | 2 (held by wave 1) | ✓ | ✓ | ✗ 4 | △ 3 md, 0 comments (partial scan) | ✓ | ✓ today | ✗ 3 / 0 | today | none |
+| sirloinbh/dev-career-portfolio | ✓ | `0a056c6` | ✓ match | ✓ | none | 2 (held by wave 1) | ✓ | ✓ | ✗ 4 | △ 1 md, 0 comments (partial scan) | ✓ | ✓ today | ✗ 3 / 0 | 4d ago | none |
+| sirloinbh/mock-trading | ✓ | `0a056c6` | ✓ match | ✓ | none | 2 (held by wave 1) | ✓ | ✗ 1 | ✗ 4 | △ 0 md, 2 comments (partial scan) | ✓ | ✓ today | ✗ 2 / 7 | today (main merge, no deploy record) | none |
+| sirloinbh/news-digest | ✓ | `0a056c6` | ✓ match | ✓ | none | 2 (held by wave 1) | ✓ | ✓ | ✗ 4 | △ 2 md, 0 comments (partial scan) | ✓ | ✓ today | ✗ 2 / 7 | today (main merge, no deploy record) | none |
+| sirloinbh/home | unknown (the sync App is not installed on sirloinbh/home (docs/github-app.md step 3)) | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
+| sirloinbh/design-system | ✓ | `6983271` | ✓ match | ✓ | [#177](https://github.com/sirloinbh/design-system/pull/177) 0 days old | 1 | — | ✗ 3 △ 2 | ✗ 3 | △ 1 md, 0 comments (partial scan) | ✓ | ✓ today | ? / ? | today (main merge, no deploy record) | [#177](https://github.com/sirloinbh/design-system/pull/177) 0d |
+| sirloinbh/shared-aws-infrastructure | ✓ | `7322543` | ✓ match | — | none | last (held by wave 1) | — | ✓ | ✗ 3 | ✓ | ✗ 4 | ✓ today | 0 / 0 | today (main merge, no deploy record) | [#146](https://github.com/sirloinbh/shared-aws-infrastructure/pull/146) 3d |
+| sirloinbh/shared-auth | ✓ | `8ecfe38` | ✓ match | — | none | last (held by wave 1) | — | ✓ | ✗ 4 | ✓ (partial scan) | ✓ | ✓ 4d ago | 0 / 0 | 4d ago | none |
+| sirloinbh/shared-ai | ✓ | `7322543` | ✓ match | — | none | last (held by wave 1) | — | ✓ | ✗ 4 | ✓ | ✓ | ✓ today | ✗ 0 / 4 | today | none |
+| sirloinbh/develop-skill | ✓ | `6983271` | ✓ match | — | none | 2 (held by wave 1) | — | △ 1 | ✗ 3 | △ 39 md, 0 comments (partial scan) | ✓ | ✓ 5d ago | 0 / ? | 5d ago (main merge, no deploy record) | none |
+| sirloinbh/file-control | ✓ | `276fb8d` | ✓ match | — | none | 1 | — | ✓ | ✗ 2 | △ 4 md, 16 comments (partial scan) | ✓ | ✓ today | ✗ 0 / 1 | today (main merge, no deploy record) | none |
 
 ## Repo settings
 
 The standards and reasons are in [repo-settings.md](repo-settings.md). Secrets and variables are compared by name only.
+
+### sirloinbh/mock-trading
+
+| Status | Item | Current | Expected |
+|---|---|---|---|
+| ✗ | main branch protection | none | on |
+
+### sirloinbh/design-system
+
+| Status | Item | Current | Expected |
+|---|---|---|---|
+| ✗ | CodeQL code scanning (default setup) | not-configured | configured |
+| ✗ | Dependabot vulnerability alerts | off | on |
+| ✗ | Dependabot security updates | off | on |
+| △ recommended | Actions secret names | not in the list: PIN_APP_PRIVATE_KEY | none |
+| △ recommended | Actions variable names | not in the list: PIN_APP_ID | none |
 
 ### sirloinbh/develop-skill
 
@@ -31,6 +51,40 @@ The standards and reasons are in [repo-settings.md](repo-settings.md). Secrets a
 | — plan | push protection (secret blocking) | not available for private repos on the Free plan | enabled |
 | — plan | CodeQL code scanning (default setup) | not available for private repos on the Free plan | configured |
 | △ recommended | Actions variable names | not in the list: WIKI_BUCKET, WIKI_DEPLOY_ROLE_ARN, WIKI_DISTRIBUTION_ID | none |
+
+
+## GitHub metadata
+
+Each repo shows the description, homepage and topics of `registry/repo-metadata.json` and has a detected license (#1307). `node scripts/repo-metadata.mjs --apply` fixes the first three; the license arrives with the sync PR.
+
+- sirloinbh/workout-memo: description differs, homepage is not https://workout-memo.daysofme.com, topics differ, no license detected
+- sirloinbh/study-log: description differs, homepage is not https://study-log.daysofme.com, topics differ, no license detected
+- sirloinbh/health-log: description differs, homepage is not https://health-log.daysofme.com, topics differ, no license detected
+- sirloinbh/life-journal: description differs, homepage is not https://life-journal.daysofme.com, topics differ, no license detected
+- sirloinbh/money-ledger: description differs, homepage is not https://money-ledger.daysofme.com, topics differ, no license detected
+- sirloinbh/cert-manager: description differs, homepage is not https://cert-manager.daysofme.com, topics differ, no license detected
+- sirloinbh/plan-routine: description differs, homepage is not https://plan-routine.daysofme.com, topics differ, no license detected
+- sirloinbh/dev-career-portfolio: description differs, homepage is not https://dev-career-portfolio.daysofme.com, topics differ, no license detected
+- sirloinbh/mock-trading: description differs, homepage is not https://mock-trading.daysofme.com, topics differ, no license detected
+- sirloinbh/news-digest: description differs, homepage is not https://news-digest.daysofme.com, topics differ, no license detected
+- sirloinbh/design-system: description differs, topics differ, no license detected
+- sirloinbh/shared-aws-infrastructure: description differs, topics differ, no license detected
+- sirloinbh/shared-auth: description differs, homepage is not https://auth.daysofme.com, topics differ, no license detected
+- sirloinbh/shared-ai: description differs, homepage is not https://ai.daysofme.com, topics differ, no license detected
+- sirloinbh/develop-skill: description differs, topics differ, no license detected
+- sirloinbh/file-control: description differs, topics differ
+
+
+## Epic structure
+
+Every open work issue belongs under an epic, and an epic whose sub-issues are all closed is closed by this run (#1065, std-backlog section 6). Link each issue below as a sub-issue of a fitting epic.
+
+### sirloinbh/shared-aws-infrastructure
+
+- No epic: [#148](https://github.com/sirloinbh/shared-aws-infrastructure/issues/148) [Manual] Plan and apply Terraform for the news-digest app entry
+- No epic: [#145](https://github.com/sirloinbh/shared-aws-infrastructure/issues/145) Add the life-journal photos bucket and server user
+- No epic: [#140](https://github.com/sirloinbh/shared-aws-infrastructure/issues/140) Add mock-trading DNS and move the Kakao skill edge to it
+- No epic: [#136](https://github.com/sirloinbh/shared-aws-infrastructure/issues/136) [Manual] Add an S3 bucket and a server key for cert-manager certificate files
 
 
 ## Korean text
@@ -73,29 +127,22 @@ Warning only for now (#493). Markdown files and code-comment lines that still co
 - `docs/changes/104-goal-card-refresh.md`
 - `docs/changes/107-sober-week-goal.md`
 - `docs/changes/114-next-steps.md`
+- `docs/changes/118-mfds-lookup.md`
 - `docs/changes/120-label-columns.md`
 - `docs/changes/122-paste-more-shapes.md`
 - `docs/changes/126-card-save-focus.md`
-- `docs/changes/127-list-retry.md`
 - and 11 more
 
 ### sirloinbh/life-journal
 
 - `docs/changes/153-count-reopen-wording.md`
+- `docs/changes/215-item-tags-companions.md`
 - `docs/changes/23-bucket-list.md`
-- `docs/changes/41-item-link.md`
-- `docs/changes/69-terms-screen.md`
-- `docs/changes/70-wine-terms.md`
-- `docs/changes/71-whisky-terms.md`
-- `docs/changes/72-literature-terms.md`
-- `docs/changes/73-stage-screen-terms.md`
-- `docs/changes/74-coffee-category.md`
-- `docs/changes/83-migrate-command.md`
-- and 3 more
 
 ### sirloinbh/money-ledger
 
 - `docs/ai-classification.md`
+- `docs/card-deduction.md`
 - `docs/changes/102-halted-missing-days.md`
 - `docs/changes/110-reserve-uncategorized.md`
 - `docs/changes/123-english-comments.md`
@@ -104,8 +151,7 @@ Warning only for now (#493). Markdown files and code-comment lines that still co
 - `docs/changes/198-entries-reload-filters.md`
 - `docs/changes/199-classify-mixed-kinds.md`
 - `docs/changes/201-fixed-costs-hidden-month.md`
-- `docs/changes/202-chart-guards.md`
-- and 20 more
+- and 7 more
 
 ### sirloinbh/cert-manager
 
@@ -119,33 +165,31 @@ Warning only for now (#493). Markdown files and code-comment lines that still co
 - `docs/changes/32-exam-attempts-expiry.md`
 - `docs/changes/33-study-plans.md`
 - `docs/changes/36-word-list.md`
-- and 8 more
+- and 3 more
 
 ### sirloinbh/plan-routine
 
 - `docs/changes/110-english-records.md`
 - `docs/changes/111-english-docs.md`
 - `docs/changes/15-next-steps-issue-cards.md`
-- `docs/changes/47-request-body-errors.md`
-- `docs/changes/68-zod4-syntax.md`
-- `docs/changes/70-error-message-limit.md`
-- `docs/changes/73-broken-json-routes.md`
-- `docs/changes/75-migration-runner.md`
-- `docs/changes/8-twelve-week-goals.md`
 
 ### sirloinbh/dev-career-portfolio
 
-- `docs/changes/32-career-api.md`
-- `docs/changes/33-project-api.md`
-- `docs/changes/34-skill-api.md`
-- `docs/changes/35-certification-api.md`
-- `docs/changes/36-application-api.md`
-- `docs/changes/37-cover-letter-question-api.md`
-- `docs/changes/38-education-list.md`
-- `docs/changes/39-education-form.md`
-- `docs/changes/40-career-list.md`
-- `docs/changes/41-career-form.md`
-- and 12 more
+- `docs/changes/246-english-screen-text.md`
+
+### sirloinbh/mock-trading
+
+- `backend/src/kakao/commands.ts`
+- `backend/src/kakao/skill.ts`
+
+### sirloinbh/news-digest
+
+- `docs/changes/21-security-news-advisories.md`
+- `docs/sources.md`
+
+### sirloinbh/design-system
+
+- `docs/screen-text-check.md`
 
 ### sirloinbh/develop-skill
 
@@ -171,7 +215,17 @@ Warning only for now (#493). Markdown files and code-comment lines that still co
 - `src/flattenNames.js`
 - `src/product.js`
 - `src/recycle.js`
+- `src/sortPhotos.js`
 - `src/ui/folders.js`
+
+
+## Trend (last 14 days)
+
+Items over time from [compliance-history.csv](compliance-history.csv): ✗ = failing items, △ = recommended items, all repos together.
+
+| Date | ✗ | △ |
+|---|---|---|
+| 2026-12-03 | 23 | 16 |
 
 
 To fix, follow "When standards-check fails in a sub-repo" in the [README](../README.md).
