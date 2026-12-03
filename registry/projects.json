@@ -56,7 +56,8 @@
         "knipStrict": false,
         "darkOnly": true,
         "jobs": false,
-        "aiShell": true
+        "aiShell": true,
+        "webPush": false
       },
       "skills": [
         "workout-foundation",
@@ -125,7 +126,8 @@
         "knipStrict": false,
         "darkOnly": false,
         "jobs": false,
-        "aiShell": true
+        "aiShell": true,
+        "webPush": false
       },
       "skills": [
         "study-log-foundation",
@@ -189,7 +191,8 @@
         "knipStrict": true,
         "darkOnly": false,
         "jobs": false,
-        "aiShell": true
+        "aiShell": true,
+        "webPush": false
       },
       "skills": [
         "health-log-foundation",
@@ -254,7 +257,8 @@
         "knipStrict": true,
         "darkOnly": false,
         "jobs": false,
-        "aiShell": true
+        "aiShell": true,
+        "webPush": false
       },
       "skills": [
         "life-journal-foundation",
@@ -319,7 +323,8 @@
         "knipStrict": true,
         "darkOnly": false,
         "jobs": true,
-        "aiShell": true
+        "aiShell": true,
+        "webPush": false
       },
       "skills": [
         "money-ledger-foundation",
@@ -383,7 +388,8 @@
         "knipStrict": true,
         "darkOnly": false,
         "jobs": false,
-        "aiShell": true
+        "aiShell": true,
+        "webPush": false
       },
       "skills": [
         "cert-manager-foundation",
@@ -447,7 +453,8 @@
         "knipStrict": false,
         "darkOnly": false,
         "jobs": false,
-        "aiShell": true
+        "aiShell": true,
+        "webPush": false
       },
       "skills": [
         "plan-routine-foundation",
@@ -511,7 +518,8 @@
         "knipStrict": true,
         "darkOnly": false,
         "jobs": false,
-        "aiShell": true
+        "aiShell": true,
+        "webPush": false
       },
       "skills": [
         "dev-career-portfolio-foundation",
@@ -575,7 +583,8 @@
         "knipStrict": true,
         "darkOnly": false,
         "jobs": true,
-        "aiShell": true
+        "aiShell": true,
+        "webPush": false
       },
       "skills": [
         "mock-trading-foundation",
@@ -639,7 +648,8 @@
         "knipStrict": true,
         "darkOnly": false,
         "jobs": true,
-        "aiShell": true
+        "aiShell": true,
+        "webPush": false
       },
       "skills": [
         "news-digest-foundation",
