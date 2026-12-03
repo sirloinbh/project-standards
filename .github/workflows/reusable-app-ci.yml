@@ -46,6 +46,14 @@ on:
         description: How many of the newest image versions to keep per image; older ones are deleted after a push
         type: number
         default: 2
+      entry-budget-kb:
+        description: Budget for the entry chunk of the built frontend, KiB gzip; larger fails CI. 0 only reports (#1342)
+        type: number
+        default: 0
+      total-budget-kb:
+        description: Budget for all JavaScript of the built frontend, KiB gzip; larger fails CI. 0 only reports (#1342)
+        type: number
+        default: 0
 
 permissions:
   contents: read
@@ -117,6 +125,12 @@ jobs:
         # .standards/ci-migrate.sh applies all files once with psql (Docker init order), then runs db:migrate to record them.
         run: bash .standards/ci-migrate.sh
       - run: npm run check
+      - name: Bundle budget (entry chunk and total JavaScript, #1342)
+        # npm run check has built frontend/dist. The sizes go to the job summary; a size over its budget fails the job.
+        env:
+          ENTRY_BUDGET_KB: ${{ inputs.entry-budget-kb }}
+          TOTAL_BUDGET_KB: ${{ inputs.total-budget-kb }}
+        run: node .standards/bundle-budget.mjs --dist frontend/dist --entry-kb "$ENTRY_BUDGET_KB" --total-kb "$TOTAL_BUDGET_KB"
       - name: Unused files, exports, and dependencies (knip, warning only)
         # It does not fail at first (#263). Apps whose result reached 0 use the failing step via features.knipStrict (#342).
         if: hashFiles('knip.json') != '' && !inputs.knip-strict

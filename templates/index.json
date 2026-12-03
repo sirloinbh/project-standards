@@ -15,6 +15,7 @@
       ".standards/license-check.mjs": { "from": "scripts/license-check.mjs", "profiles": ["app"] },
       ".standards/blocked-packages.json": "security/blocked-packages.json",
       ".standards/ci-migrate.sh": { "from": "scripts/ci-migrate.sh", "profiles": ["app"] },
+      ".standards/bundle-budget.mjs": { "from": "scripts/bundle-budget.mjs", "profiles": ["app"] },
       "backend/test/standard/tools.ts": { "from": "templates/app/backend/src/standard/tools.ts", "profiles": ["service"], "repos": ["sirloinbh/shared-ai"] },
       "backend/test/standard/audit.ts": { "from": "templates/app/backend/src/standard/audit.ts", "profiles": ["service"], "repos": ["sirloinbh/shared-ai"] },
       "backend/test/standard/db.ts": { "from": "templates/app/backend/src/standard/db.ts", "profiles": ["service"], "repos": ["sirloinbh/shared-ai"] }
