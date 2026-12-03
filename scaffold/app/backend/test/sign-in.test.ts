@@ -6,6 +6,8 @@ import { createAuthMiddleware } from '@sirloinbh/auth-client';
 import type { Pool } from 'pg';
 
 import { createApp } from '../src/app.js';
+import { operations } from '../src/openapi.js';
+import { expectResponse } from './standard/response.js';
 
 // The shared sign-in guards /api (ADR-0015). A fake auth service stands in for sirloinbh/shared-auth
 // and a fake pool for PostgreSQL, so these run without either.
@@ -42,4 +44,7 @@ test('without a session /api answers 401, except /api/health', async () => {
 test('with a session /api/me returns the signed-in user', async () => {
   const res = await get('/api/me', 'sirloinbh.session_token=good');
   assert.deepEqual(res, { status: 200, body: { user } });
+  // The real answer matches the response schema the OpenAPI document describes (#1336).
+  expectResponse(operations, 'GET /api/me', { status: res.status, data: res.body });
+  expectResponse(operations, 'GET /api/me', await get('/api/me').then((r) => ({ status: r.status, data: r.body })));
 });
