@@ -46,5 +46,9 @@ test('with a session /api/me returns the signed-in user', async () => {
   assert.deepEqual(res, { status: 200, body: { user } });
   // The real answer matches the response schema the OpenAPI document describes (#1336).
   expectResponse(operations, 'GET /api/me', { status: res.status, data: res.body });
-  expectResponse(operations, 'GET /api/me', await get('/api/me').then((r) => ({ status: r.status, data: r.body })));
+  expectResponse(
+    operations,
+    'GET /api/me',
+    await get('/api/me').then((r) => ({ status: r.status, data: r.body })),
+  );
 });

@@ -50,6 +50,10 @@ jobs:
       # The scaffold has no lockfile yet, so this is npm install; the rendered .npmrc turns install scripts off.
       - run: npm install --no-audit --no-fund
         working-directory: ${{ runner.temp }}/scaffold
+      # Static scaffold files must already be Prettier-shaped (#1422). Docs and frontend/src/app.tsx hold project values, whose
+      # line breaks depend on their length, so they stay covered by the `npm run format` step of the README "Add a new project".
+      - run: npm run format:check -- '!**/*.md' '!frontend/src/app.tsx'
+        working-directory: ${{ runner.temp }}/scaffold
       - run: npm run test -w backend
         working-directory: ${{ runner.temp }}/scaffold
 
