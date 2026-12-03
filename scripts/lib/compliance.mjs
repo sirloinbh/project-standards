@@ -111,19 +111,26 @@ export function epicsCell(s) {
   return s.epics.orphans.length ? `✗ ${s.epics.orphans.length}` : '✓';
 }
 
+/** One cell for the GitHub metadata column (#1307): description, homepage, topics and license against the registry. */
+export function metadataCell(s) {
+  if (s.metadata === undefined) return s.metadataError ? 'unknown' : '—';
+  if (s.metadata === null) return '—';
+  return s.metadata.length ? `✗ ${s.metadata.length}` : '✓';
+}
+
 export function renderCompliance(statuses, { generatedAt, centralSha, history = null, now = null }) {
   const lines = [
     '# Compliance status',
     '',
     `<!-- Generated file (scripts/compliance.mjs). Do not edit by hand. Generated: ${generatedAt}, central ${centralSha.slice(0, 7)} -->`,
     '',
-    '| Repo | Synced | Central commit synced from | Managed files | Shared packages | Open sync PR | Sync wave | .env.example | Repo settings | Korean text | Work issues without epic | CI on main | Alerts (Dependabot / code scanning) | Last deploy | Oldest open PR |',
-    '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|',
+    '| Repo | Synced | Central commit synced from | Managed files | Shared packages | Open sync PR | Sync wave | .env.example | Repo settings | GitHub metadata | Korean text | Work issues without epic | CI on main | Alerts (Dependabot / code scanning) | Last deploy | Oldest open PR |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|',
   ];
   const held = heldByWave(statuses, centralSha);
   for (const s of statuses) {
     if (s.unknown) {
-      lines.push(`| ${s.repo} | unknown (${s.unknown}) | — | — | — | — | — | — | — | — | — | — | — | — | — |`);
+      lines.push(`| ${s.repo} | unknown (${s.unknown}) | — | — | — | — | — | — | — | — | — | — | — | — | — | — |`);
       continue;
     }
     const files = !s.synced ? '—' : s.problems.length ? `✗ ${s.problems.length} differ` : '✓ match';
@@ -131,7 +138,7 @@ export function renderCompliance(statuses, { generatedAt, centralSha, history = 
     const pr = s.syncPr ? `[#${s.syncPr.number}](${s.syncPr.url}) ${s.syncPr.ageDays} days old${s.syncPr.checks === 'red' ? ', CI red' : ''}` : 'none';
     const env = s.profile !== 'app' ? '—' : s.envProblems.length ? `✗ ${s.envProblems.length} differ` : '✓';
     const ops = opsCells(s.ops, now ?? new Date());
-    lines.push(`| ${s.repo} | ${s.synced ? '✓' : 'not yet'} | ${s.centralSha ? `\`${s.centralSha.slice(0, 7)}\`` : '—'} | ${files} | ${pkgs} | ${pr} | ${waveCell(s, held)} | ${env} | ${settingsCell(s)} | ${koreanCell(s.korean)} | ${epicsCell(s)} | ${ops.ci} | ${ops.alerts} | ${ops.merge} | ${ops.pr} |`);
+    lines.push(`| ${s.repo} | ${s.synced ? '✓' : 'not yet'} | ${s.centralSha ? `\`${s.centralSha.slice(0, 7)}\`` : '—'} | ${files} | ${pkgs} | ${pr} | ${waveCell(s, held)} | ${env} | ${settingsCell(s)} | ${metadataCell(s)} | ${koreanCell(s.korean)} | ${epicsCell(s)} | ${ops.ci} | ${ops.alerts} | ${ops.merge} | ${ops.pr} |`);
   }
   const details = statuses.filter((s) => !s.unknown && (s.problems.length || s.envProblems.length));
   if (details.length) {
@@ -151,6 +158,12 @@ export function renderCompliance(statuses, { generatedAt, centralSha, history = 
       for (const r of s.settings.filter((x) => x.status !== 'ok')) lines.push(`| ${MARK[r.status]} | ${cell(r.label)} | ${cell(r.actual)} | ${cell(r.expected)} |`);
       lines.push('');
     }
+  }
+  const withMetadata = statuses.filter((s) => s.metadata?.length);
+  if (withMetadata.length) {
+    lines.push('', '## GitHub metadata', '', 'Each repo shows the description, homepage and topics of `registry/repo-metadata.json` and has a detected license (#1307). `node scripts/repo-metadata.mjs --apply` fixes the first three; the license arrives with the sync PR.', '');
+    for (const s of withMetadata) lines.push(`- ${s.repo}: ${s.metadata.map(cell).join(', ')}`);
+    lines.push('');
   }
   const withEpics = statuses.filter((s) => s.epics?.orphans.length || s.epics?.closed?.length);
   if (withEpics.length) {

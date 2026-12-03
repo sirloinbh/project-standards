@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GitHub repository metadata (#1307)",
+  "description": "The description, homepage and topics each repo shows on GitHub. The homepage of an app or shared service is derived from its subdomain and the root domain unless `homepage` is set. Applied with scripts/repo-metadata.mjs; the daily compliance run compares it with the live repo.",
+  "type": "object",
+  "required": ["repos"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "repos": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["description", "topics"],
+        "additionalProperties": false,
+        "properties": {
+          "description": { "type": "string", "minLength": 20, "description": "One English sentence" },
+          "homepage": { "type": "string", "pattern": "^https://[^\\s]+$" },
+          "topics": { "type": "array", "minItems": 3, "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,49}$" }, "uniqueItems": true }
+        }
+      }
+    }
+  }
+}

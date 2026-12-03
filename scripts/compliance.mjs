@@ -18,6 +18,7 @@ import { MANIFEST_PATH } from './lib/manifest.mjs';
 import { loadAll } from './lib/registry.mjs';
 import { openRemote } from './lib/remote-repo.mjs';
 import { collectSettings, evaluateSettings } from './lib/repo-settings.mjs';
+import { desiredMetadata, liveMetadata, metadataProblems } from './lib/repo-metadata.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CENTRAL = 'sirloinbh/project-standards';
@@ -74,6 +75,7 @@ function localStatuses(data, local, now) {
 
 export async function remoteStatuses({ data, getClient, now = new Date() }) {
   const statuses = [];
+  const metadata = desiredMetadata(root, data);
   for (const target of data.sync.targets) {
     try {
       const api = await getClient(target.repo);
@@ -93,6 +95,14 @@ export async function remoteStatuses({ data, getClient, now = new Date() }) {
       } catch (error) {
         status.settingsError = error.message;
         status.rateLimited = RATE_LIMITED.test(error.message);
+      }
+      // The GitHub description, homepage, topics and license are compared with registry/repo-metadata.json (#1307); a repo without an entry shows "—".
+      try {
+        const want = metadata[target.repo.split('/')[1]];
+        status.metadata = want ? metadataProblems(want, liveMetadata(await api('GET', `/repos/${target.repo}`))) : null;
+      } catch (error) {
+        status.metadataError = error.message;
+        status.rateLimited ||= RATE_LIMITED.test(error.message);
       }
       // The backlog structure is judged separately too, so a missing Issues permission only blanks this column (#1065).
       try {
