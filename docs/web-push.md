@@ -24,7 +24,7 @@ The service worker already handles `push` and `notificationclick` (`sw.js`, [pwa
    ```
 
    The key pair is shared by every app (the browser ties a subscription to the key, and an app has its own origin and table, so sharing is safe). Creating and storing the pair is a user step: generate it once with `web-push generate-vapid-keys`.
-4. In the backend: `const vapid = vapidFromEnv(); const send = vapid ? createSender(vapid, webpush) : undefined;` then `registerPushRoutes(app, { db: pool, vapid, send })` under `/api` after the auth middleware.
+4. In the backend (`import { sendNotification, setVapidDetails } from 'web-push'`; the package has no default export in ESM): `const vapid = vapidFromEnv(); const send = vapid ? createSender(vapid, { sendNotification, setVapidDetails }) : undefined;` then `registerPushRoutes(app, { db: pool, vapid, send })` under `/api` after the auth middleware.
 5. Send from a job (pg-boss `schedule` with a cron and the `Asia/Seoul` time zone, [jobs.md](jobs.md)), not from `setInterval`: `await sendToAll(pool, send, { title, body, url })`. A job must be safe to run twice ([ADR-0018](adr/0018-job-runner-pg-boss.md)): keep a "last sent" marker per day in `app_settings`.
 6. In the frontend: a settings section with the `lib/web-push.ts` functions (enable, disable, test button). On iOS the app must be on the home screen first.
 
