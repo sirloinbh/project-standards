@@ -12,7 +12,7 @@ const client = pathToFileURL(path.resolve('packages/auth-client/index.mjs')).hre
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'backend-auth-'));
 const file = path.join(dir, 'auth.ts');
 fs.writeFileSync(file, source.replace("'@sirloinbh/auth-client'", `'${client}'`));
-const { listenHost, sharedAuth } = await import(pathToFileURL(file).href);
+const { CROSS_SITE_WRITE_MESSAGE, isCrossSiteWrite, listenHost, sharedAuth } = await import(pathToFileURL(file).href);
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 const quiet = () => {};
@@ -42,4 +42,30 @@ test('listenHost: all interfaces only with the sign-in, 127.0.0.1 without, and H
   assert.equal(listenHost(false, {}), '127.0.0.1');
   assert.equal(listenHost(false, { HOST: '0.0.0.0' }), '0.0.0.0');
   assert.equal(listenHost(true, { HOST: '127.0.0.1' }), '127.0.0.1');
+});
+
+// #1455: fetch metadata keeps a sibling subdomain (same-site, with the shared cookie) from writing.
+test('isCrossSiteWrite refuses a browser write that is not same-origin, and judges only writes', () => {
+  for (const method of ['POST', 'PUT', 'PATCH', 'DELETE', 'post'])
+    for (const site of ['same-site', 'cross-site', 'bogus']) assert.equal(isCrossSiteWrite(method, site), true, `${method} ${site}`);
+  for (const method of ['POST', 'PUT', 'PATCH', 'DELETE'])
+    for (const site of ['same-origin', 'none', undefined]) assert.equal(isCrossSiteWrite(method, site), false, `${method} ${site}`);
+  for (const method of ['GET', 'HEAD', 'OPTIONS']) assert.equal(isCrossSiteWrite(method, 'cross-site'), false, method);
+});
+
+test('the shared sign-in refuses a cross-site write with 403 { error } before it asks for a session, and lets other requests through to the session check', async () => {
+  const middleware = sharedAuth({ AUTH_INTERNAL_URL: 'http://127.0.0.1:1' }, quiet);
+  const call = async (method, headers) => {
+    let status;
+    let body;
+    const res = { status: (code) => ((status = code), { json: (value) => (body = value) }) };
+    let passed = false;
+    await middleware({ method, headers, get: (name) => headers[name.toLowerCase()], cookies: {} }, res, () => (passed = true));
+    return { status, body, passed };
+  };
+  assert.deepEqual(await call('POST', { 'sec-fetch-site': 'same-site' }), { status: 403, body: { error: CROSS_SITE_WRITE_MESSAGE }, passed: false });
+  assert.equal((await call('DELETE', { 'sec-fetch-site': 'cross-site' })).status, 403);
+  // Without the header, or same-origin, the request reaches the session check (unreachable here, so it is not a 403 and does not pass).
+  for (const headers of [{}, { 'sec-fetch-site': 'same-origin' }]) assert.notEqual((await call('POST', headers)).status, 403, JSON.stringify(headers));
+  assert.notEqual((await call('GET', { 'sec-fetch-site': 'cross-site' })).status, 403);
 });

@@ -11,7 +11,7 @@ How to read the status:
 | ? | Not verified here: the code that would prove it is in another repo or was not read. An issue says who verifies it |
 | n/a | The topic does not apply to this platform |
 
-Issues: #1310 (open the apps to every network with rate limits and security headers), #1455 (Origin check on writes), shared-auth#88 (pin the cookie attributes), #1325 (off-server backups and restore drill). #1408 (sign-in, cookie, CSRF) and #1409 (lint for raw HTML and built SQL) are done; their rows were updated on 2026-12-04.
+Issues: #1310 (open the apps to every network with rate limits and security headers), #1325 (off-server backups and restore drill). #1408 (sign-in, cookie, CSRF) and #1409 (lint for raw HTML and built SQL) are done; their rows were updated on 2026-12-04.
 
 | Chapter | Topic (level 1) | Status | Evidence or gap | Issue |
 |---|---|---|---|---|
@@ -20,11 +20,11 @@ Issues: #1310 (open the apps to every network with rate limits and security head
 | V2 Authentication | No passwords stored by the apps; sign-in through one service | ✓ | GitHub and Google sign-in, owner allow list ([ADR-0015](../adr/0015-shared-sign-in.md)) | |
 | V2 | Throttling of sign-in attempts | ✓ | `shared-auth` limits `/sign-in/*`, `/link-social`, `/callback/*` and `/passkey/*` to 10 per minute per client IP (100 per minute for the rest), counted in memory and keyed on the `X-Real-IP` nginx sets (`RATE_LIMIT` in `shared-auth/backend/src/auth.ts`). A restart clears the counts; only the allow-listed owner can finish a sign-in | #1408 |
 | V2 | Recovery and account lifecycle | n/a | One owner, no self-service accounts, no password reset | |
-| V3 Session management | Cookie flags (`Secure`, `HttpOnly`, `SameSite`), expiry, logout | ✓ | Better Auth 1.7.15 builds the session cookie with `HttpOnly`, `SameSite=Lax`, path `/`, `Secure` in production (`useSecureCookies`) and the root `Domain`; the session lasts 30 days with a daily refresh, `/sign-out` ends it, `/account/sessions/revoke` ends other sessions, and removing an email from the allow list deletes its sessions at the next start. `HttpOnly` and `SameSite` are the library defaults, not set in the repo; pinning them is shared-auth#88 | #1408, shared-auth#88 |
+| V3 Session management | Cookie flags (`Secure`, `HttpOnly`, `SameSite`), expiry, logout | ✓ | Better Auth 1.7.15 builds the session cookie with `HttpOnly`, `SameSite=Lax`, path `/`, `Secure` in production (`useSecureCookies`) and the root `Domain`; the session lasts 30 days with a daily refresh, `/sign-out` ends it, `/account/sessions/revoke` ends other sessions, and removing an email from the allow list deletes its sessions at the next start. `HttpOnly` and `SameSite` are the library defaults and are pinned in the repo with a test (shared-auth#89) | #1408 |
 | V3 | One session valid on every subdomain | ✓ (accepted) | Deliberate ([ADR-0015](../adr/0015-shared-sign-in.md)); no wildcard DNS; recorded as threat H2 | |
 | V4 Access control | Every `/api` route needs a session except the health check | ✓ | Managed middleware; `standards-check` warns when auth is registered after routes | |
 | V4 | The caller sees only their own data | ✓ | One owner; AI tool scopes `<app>:read` and `<app>:write` checked in the app ([ADR-0017](../adr/0017-ai-service-mcp-and-shell.md)) | |
-| V4 | Cross-site request forgery protection | ✓ (partly) | The sign-in service checks `Origin` on every cookie request (Better Auth, never disabled) and on its own revoke route. The app APIs have `SameSite=Lax` and read JSON only, with no CORS headers, so a cross-origin write fails its preflight. A sibling subdomain is same-site and nothing checks the `Origin` explicitly in the managed middleware | #1455 |
+| V4 | Cross-site request forgery protection | ✓ | The sign-in service checks `Origin` on every cookie request (Better Auth, never disabled) and on its own revoke route. The managed auth middleware refuses a write whose `Sec-Fetch-Site` is not `same-origin` or `none` (so a sibling subdomain gets 403), on top of `SameSite=Lax`, JSON-only bodies and no CORS headers ([#1455](https://github.com/sirloinbh/project-standards/issues/1455)) | |
 | V5 Validation | Server-side validation of every body, query and path parameter | ✓ | Zod on the server, `parseId` for path ids, 400 with a short message ([directory-rules.md](../directory-rules.md)) | |
 | V5 | Parameterized SQL | ✓ (partly) | A written rule, and lint fails when a `.query()` template literal uses `req` or `request` ([engineering-handbook.md](../engineering-handbook.md), #1409). A value copied out of the request first is not caught | |
 | V5 | Output encoding, no raw HTML in the browser | ✓ | React escapes text; lint fails on `dangerouslySetInnerHTML` (#1409); no app uses it | |
@@ -50,6 +50,6 @@ Issues: #1310 (open the apps to every network with rate limits and security head
 
 ## Summary
 
-- 32 rows: 28 pass (one is an accepted deviation, the shared cookie; four pass partly: CSRF, parameterized SQL, rate limits and backups), 1 gap (security headers, inside #1310), 1 not verified (encryption at rest, #1325), 2 not applicable.
-- The checklist is a first pass at the chapter level. The sign-in, session and CSRF rows were read from `shared-auth` and Better Auth 1.7.15 on 2026-12-04 (#1408). The weakest remaining point is a same-site sibling subdomain (#1455).
+- 32 rows: 28 pass (one is an accepted deviation, the shared cookie; three pass partly: parameterized SQL, rate limits and backups), 1 gap (security headers, inside #1310), 1 not verified (encryption at rest, #1325), 2 not applicable.
+- The checklist is a first pass at the chapter level. The sign-in, session and CSRF rows were read from `shared-auth` and Better Auth 1.7.15 on 2026-12-04 (#1408). The same-site sibling subdomain gap was closed by #1455 (fetch metadata check on writes).
 - Update the date and the rows after a change to any of the boundaries in the threat model.

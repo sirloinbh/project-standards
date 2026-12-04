@@ -7,6 +7,7 @@ import type { Pool } from 'pg';
 
 import { createApp } from '../src/app.js';
 import { operations } from '../src/openapi.js';
+import { sharedAuth } from '../src/standard/auth.js';
 import { expectResponse } from './standard/response.js';
 
 // The shared sign-in guards /api (ADR-0015). A fake auth service stands in for sirloinbh/shared-auth
@@ -51,4 +52,25 @@ test('with a session /api/me returns the signed-in user', async () => {
     'GET /api/me',
     await get('/api/me').then((r) => ({ status: r.status, data: r.body })),
   );
+});
+
+// A browser write from a sibling subdomain or another site is refused before the session check (#1455).
+test('a write that a browser marks cross-site is refused with 403, other writes reach the session check', async () => {
+  const auth = sharedAuth({ AUTH_INTERNAL_URL: 'http://127.0.0.1:1' }, () => {});
+  const pool = { query: async () => ({ rows: [] }) } as unknown as Pool;
+  const server = createApp(pool, { auth }).listen(0);
+  try {
+    const { port } = server.address() as AddressInfo;
+    const post = async (headers: Record<string, string>) => {
+      const res = await fetch(`http://127.0.0.1:${port}/api/anything`, { method: 'POST', headers });
+      return { status: res.status, body: (await res.json()) as unknown };
+    };
+    for (const site of ['same-site', 'cross-site']) {
+      assert.deepEqual(await post({ 'sec-fetch-site': site }), { status: 403, body: { error: 'Requests that change data must come from this app' } });
+    }
+    // Same-origin and header-less requests are not refused here: they get as far as the session check.
+    for (const headers of [{ 'sec-fetch-site': 'same-origin' }, {}]) assert.notEqual((await post(headers)).status, 403);
+  } finally {
+    server.close();
+  }
 });
