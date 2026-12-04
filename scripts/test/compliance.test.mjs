@@ -181,6 +181,25 @@ test('the report shows Korean text as a warning, not a failure (#493)', async ()
   assert.doesNotMatch(report, /✗ 1 md/);
 });
 
+test('the report shows which apps extend the strictest tsconfig preset, and never fails an app that does not (#1443)', async () => {
+  const { strictestCell, strictestStatus } = await import('../lib/compliance.mjs');
+  const extending = JSON.stringify({ extends: ['@sirloinbh/tsconfig/react-app.json', '@sirloinbh/tsconfig/strictest.json'] });
+  const plain = JSON.stringify({ extends: '@sirloinbh/tsconfig/react-app.json' });
+  assert.equal(strictestStatus(() => null), null);
+  assert.deepEqual(strictestStatus((p) => ({ 'frontend/tsconfig.json': extending, 'backend/tsconfig.json': plain })[p] ?? null), { adopted: 1, total: 2 });
+  assert.equal(strictestCell({ strictest: null }), '—');
+  assert.equal(strictestCell({ strictest: { adopted: 0, total: 2 } }), '—');
+  assert.equal(strictestCell({ strictest: { adopted: 1, total: 2 } }), '△ 1/2');
+  assert.equal(strictestCell({ strictest: { adopted: 2, total: 2 } }), '✓');
+  const status = repoStatus({ target: studyTarget, project: study, read: (p) => ({ 'frontend/tsconfig.json': extending })[p] ?? null });
+  const report = renderCompliance([status], meta);
+  assert.match(report, /\| Strict tsconfig \|/);
+  const rows = report.split('\n').filter((l) => l.startsWith('|')).map((l) => l.split(' | '));
+  const column = rows[0].findIndex((h) => h.includes('Strict tsconfig'));
+  assert.ok(column > 0);
+  assert.equal(rows[2][column], '✓', 'the repo row shows the adoption');
+});
+
 test('@ssm= tags are parsed, checked against the app, and shown in the env matrix without values (ADR-0014)', () => {
   const text = `${annotated}\n# @desc Holidays @secret @used=backend @ssm=/sirloinbh/shared/data-go-kr-service-key\nHOLIDAY_API_KEY=\n# @desc Wrong app @secret @ssm=/sirloinbh/money-ledger/tiingo-api-key\nTIINGO_API_KEY=\n`;
   const entries = parseEnvExample(text);

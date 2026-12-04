@@ -22,6 +22,17 @@ export function envMismatches(entries, project) {
   return problems;
 }
 
+/** The tsconfig files of an app repo whose `extends` can name the strictest preset (#1443). */
+export const TSCONFIG_PATHS = ['tsconfig.json', 'frontend/tsconfig.json', 'backend/tsconfig.json'];
+const STRICTEST = '@sirloinbh/tsconfig/strictest.json';
+
+/** Which of the repo's tsconfig files extend the opt-in strictest preset: { adopted, total }, null when there is no tsconfig. */
+export function strictestStatus(read) {
+  const texts = TSCONFIG_PATHS.map((p) => read(p)).filter(Boolean);
+  if (!texts.length) return null;
+  return { adopted: texts.filter((t) => t.includes(STRICTEST)).length, total: texts.length };
+}
+
 /**
  * Collects one repository's status. `read(path)` returns text or null; `pulls` are its open PRs.
  * `korean` is the optional result of koreanStats (#493).
@@ -59,6 +70,7 @@ export function repoStatus({ target, project, read, pulls = [], now = new Date()
     env,
     envProblems: project && envText ? envMismatches(env, project) : [],
     korean,
+    strictest: strictestStatus(read),
   };
 }
 
@@ -118,19 +130,25 @@ export function metadataCell(s) {
   return s.metadata.length ? `✗ ${s.metadata.length}` : '✓';
 }
 
+/** One cell for the strict tsconfig column (#1443): the preset is opt-in, so no adoption is "—", never a failure. */
+export function strictestCell(s) {
+  if (!s.strictest || !s.strictest.adopted) return '—';
+  return s.strictest.adopted === s.strictest.total ? '✓' : `△ ${s.strictest.adopted}/${s.strictest.total}`;
+}
+
 export function renderCompliance(statuses, { generatedAt, centralSha, history = null, now = null }) {
   const lines = [
     '# Compliance status',
     '',
     `<!-- Generated file (scripts/compliance.mjs). Do not edit by hand. Generated: ${generatedAt}, central ${centralSha.slice(0, 7)} -->`,
     '',
-    '| Repo | Synced | Central commit synced from | Managed files | Shared packages | Open sync PR | Sync wave | .env.example | Repo settings | GitHub metadata | Korean text | Work issues without epic | CI on main | Alerts (Dependabot / code scanning) | Last deploy | Oldest open PR |',
-    '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|',
+    '| Repo | Synced | Central commit synced from | Managed files | Shared packages | Open sync PR | Sync wave | .env.example | Repo settings | GitHub metadata | Korean text | Strict tsconfig | Work issues without epic | CI on main | Alerts (Dependabot / code scanning) | Last deploy | Oldest open PR |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|',
   ];
   const held = heldByWave(statuses, centralSha);
   for (const s of statuses) {
     if (s.unknown) {
-      lines.push(`| ${s.repo} | unknown (${s.unknown}) | — | — | — | — | — | — | — | — | — | — | — | — | — | — |`);
+      lines.push(`| ${s.repo} | unknown (${s.unknown}) | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |`);
       continue;
     }
     const files = !s.synced ? '—' : s.problems.length ? `✗ ${s.problems.length} differ` : '✓ match';
@@ -138,7 +156,7 @@ export function renderCompliance(statuses, { generatedAt, centralSha, history = 
     const pr = s.syncPr ? `[#${s.syncPr.number}](${s.syncPr.url}) ${s.syncPr.ageDays} days old${s.syncPr.checks === 'red' ? ', CI red' : ''}` : 'none';
     const env = s.profile !== 'app' ? '—' : s.envProblems.length ? `✗ ${s.envProblems.length} differ` : '✓';
     const ops = opsCells(s.ops, now ?? new Date());
-    lines.push(`| ${s.repo} | ${s.synced ? '✓' : 'not yet'} | ${s.centralSha ? `\`${s.centralSha.slice(0, 7)}\`` : '—'} | ${files} | ${pkgs} | ${pr} | ${waveCell(s, held)} | ${env} | ${settingsCell(s)} | ${metadataCell(s)} | ${koreanCell(s.korean)} | ${epicsCell(s)} | ${ops.ci} | ${ops.alerts} | ${ops.merge} | ${ops.pr} |`);
+    lines.push(`| ${s.repo} | ${s.synced ? '✓' : 'not yet'} | ${s.centralSha ? `\`${s.centralSha.slice(0, 7)}\`` : '—'} | ${files} | ${pkgs} | ${pr} | ${waveCell(s, held)} | ${env} | ${settingsCell(s)} | ${metadataCell(s)} | ${koreanCell(s.korean)} | ${strictestCell(s)} | ${epicsCell(s)} | ${ops.ci} | ${ops.alerts} | ${ops.merge} | ${ops.pr} |`);
   }
   const details = statuses.filter((s) => !s.unknown && (s.problems.length || s.envProblems.length));
   if (details.length) {
