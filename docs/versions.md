@@ -95,3 +95,4 @@ Used by only some apps. The sync writes the version below only into an app whose
 | `@tanstack/react-query` | 5.104.1 | `frontend/package.json` | dependencies |
 | `zod` | 4.6.7 | `frontend/package.json` | dependencies |
 | `@testing-library/user-event` | 14.6.8 | `frontend/package.json` | devDependencies |
+| `@vitest/coverage-v8` | 5.0.3 | `frontend/package.json` | devDependencies |
