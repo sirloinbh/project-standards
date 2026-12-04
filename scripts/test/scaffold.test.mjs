@@ -288,3 +288,16 @@ test('the scaffold README follows the product outline and links CONTRIBUTING.md,
   assert.match(contributing, /\| Web \(Docker\) \| 8199 \|/);
   assert.match(contributing, /\[AGENTS\.md\]\(AGENTS\.md\)/);
 });
+
+// #1432: the managed CONTRIBUTING.md lands in apps that never got the scaffold's deployment docs, so it may link only
+// to files every app has: a relative link must point to a scaffolded file, anything else is a full URL.
+test('every relative link in the managed CONTRIBUTING.md points to a file the scaffold produces (#1432)', () => {
+  const contributing = byPath.get('CONTRIBUTING.md');
+  const targets = [...contributing.matchAll(/\]\(([^)\s]+)\)/g)]
+    .map((m) => m[1])
+    .filter((target) => !/^[a-z]+:/i.test(target) && !target.startsWith('#'))
+    .map((target) => target.split('#')[0]);
+  assert.ok(targets.length > 0, 'the file has relative links to check');
+  for (const target of targets) assert.ok(byPath.has(target), `CONTRIBUTING.md links to ${target}, which the scaffold does not produce`);
+  assert.doesNotMatch(contributing, /\]\(docs\/(deployment|backup-restore)\.md\)/);
+});
