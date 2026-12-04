@@ -22,6 +22,21 @@
 export const DEFAULT_IGNORES = ['**/node_modules/**', '**/dist/**', '.local/**'];
 export const DEFAULT_TYPED_FILES = ['frontend/src/**/*.{ts,tsx}', 'backend/src/**/*.ts'];
 // Tools such as Vite, Vitest, Playwright and ESLint read their config from a default export.
+// Unsafe-injection rules (1.3.0, #1409, docs/engineering-handbook.md). `no-restricted-syntax` keeps only the last value for a
+// file, so each entry repeats the default-export selector and skips the tool config files through `ignores`.
+const DEFAULT_EXPORT = { selector: 'ExportDefaultDeclaration', message: '이름 있는 export를 쓴다. default export는 도구 설정 파일(*.config.*)에만 쓴다.' };
+const REQUEST_NAMES = '/^(req|request)$/';
+export const NO_DANGEROUS_HTML = {
+  selector: 'JSXAttribute[name.name="dangerouslySetInnerHTML"]',
+  message: 'dangerouslySetInnerHTML puts raw HTML in the page, so one hole reaches every app on the shared session cookie. Render text or React elements, or sanitize and ask for a reviewed exception.',
+};
+// A template literal given to `.query()` that uses the request object (`req.query.x`, `req.body.x`, ...). Constant
+// fragments such as a column list or a table name are not flagged: they do not read the request.
+export const NO_REQUEST_IN_SQL = {
+  selector: `CallExpression[callee.property.name="query"][arguments.0.type="TemplateLiteral"] > TemplateLiteral:first-child Identifier[name=${REQUEST_NAMES}]`,
+  message: 'Never put request data in the SQL text. Pass it as a parameter: query("... $1", [value]).',
+};
+
 export const CONFIG_FILES = ['**/*.config.{ts,mts,cts,js,mjs,cjs}'];
 // Folders under frontend/src that every feature may import from; a folder beside them is a feature.
 export const DEFAULT_SHARED_FOLDERS = ['components', 'lib', 'test'];
@@ -97,6 +112,11 @@ export function createConfig(
   { ignores = [], frontendFiles = 'frontend/src/**/*.{ts,tsx}', tsconfigRootDir, typedFiles = DEFAULT_TYPED_FILES, boundaries = false, sharedFolders = DEFAULT_SHARED_FOLDERS, iconImports } = {},
 ) {
   const optional = [];
+  // Safety rules (#1409): on for every app. Tool config files are skipped through `ignores`, like the default-export rule.
+  optional.push(
+    { name: 'safety/no-dangerous-html', files: [frontendFiles], ignores: CONFIG_FILES, rules: { 'no-restricted-syntax': ['error', DEFAULT_EXPORT, NO_DANGEROUS_HTML] } },
+    { name: 'safety/no-request-in-sql', files: ['backend/**/*.ts'], ignores: CONFIG_FILES, rules: { 'no-restricted-syntax': ['error', DEFAULT_EXPORT, NO_REQUEST_IN_SQL] } },
+  );
   if (tsconfigRootDir) {
     optional.push({ files: typedFiles, languageOptions: { parserOptions: { projectService: true, tsconfigRootDir } }, rules: TYPED_RULES });
   }
