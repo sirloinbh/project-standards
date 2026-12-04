@@ -42,6 +42,8 @@ const KIT_SOURCE = /^(?:templates\/(?:ui|web-push)\/|design-system\/delivery\/ui
  */
 export function kitKnipIgnores(files) {
   const patterns = new Set();
+  // The README screenshots spec loads the app's own config by a computed path, so knip cannot see that it is used (#1304).
+  if (files.some((f) => f.source.startsWith('templates/screenshots/'))) patterns.add('e2e/readme-screenshots.config.ts');
   for (const file of files) {
     if (!KIT_SOURCE.test(file.source) || !/^frontend\/src\/.+\.(?:tsx?|mjs|js)$/.test(file.path)) continue;
     const folder = file.path.match(/^frontend\/src\/components\/[^/]+\//)?.[0];
