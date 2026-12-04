@@ -238,8 +238,11 @@ test('features.idempotency delivers the middleware to an app, and an app without
   const { data } = loadAll(root);
   const pathsOf = (set) =>
     planTarget({ root, data: set, target: set.sync.targets.find((t) => t.project === 'plan-routine'), centralSha: 'a'.repeat(40) }).files.map((f) => f.path);
-  assert.ok(!pathsOf(data).includes('backend/src/standard/idempotency.ts'));
-  const on = structuredClone(data);
-  on.projects.projects.find((p) => p.name === 'plan-routine').features.idempotency = true;
-  assert.ok(pathsOf(on).includes('backend/src/standard/idempotency.ts'));
+  const withFlag = (value) => {
+    const set = structuredClone(data);
+    set.projects.projects.find((p) => p.name === 'plan-routine').features.idempotency = value;
+    return set;
+  };
+  assert.ok(!pathsOf(withFlag(false)).includes('backend/src/standard/idempotency.ts'));
+  assert.ok(pathsOf(withFlag(true)).includes('backend/src/standard/idempotency.ts'));
 });
