@@ -13,7 +13,7 @@ The reusable workflow runs the spec in the pinned Playwright container (same fon
 
 ## What the app writes
 
-`e2e/readme-screenshots.config.ts`, default-exporting `{ screens, seed?, schemes? }` (types in the spec). `seed(request)` creates fake data through the app's API; the e2e database is empty, so the screens show nothing else. An app that renders dark only sets `schemes: ['dark']`. Then the README links the images.
+`e2e/readme-screenshots.config.ts`, default-exporting `{ screens, seed?, open?, schemes? }` (types in the spec). Either `seed(request)` creates fake data through the app's API (the e2e database is empty, so the screens show nothing else), or `open(page, path)` opens each screen through the app's existing e2e fixtures (mocked API routes and a fixed clock), as workout-memo does. An app that renders dark only sets `schemes: ['dark']`. Then the README links the images.
 
 ## Turn it on for an app
 
