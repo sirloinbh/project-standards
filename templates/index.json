@@ -16,6 +16,7 @@
       ".standards/blocked-packages.json": "security/blocked-packages.json",
       ".standards/ci-migrate.sh": { "from": "scripts/ci-migrate.sh", "profiles": ["app"] },
       ".standards/migration-lint.mjs": { "from": "scripts/migration-lint.mjs", "profiles": ["app"] },
+      ".standards/migration-order.mjs": { "from": "scripts/migration-order.mjs", "profiles": ["app"] },
       ".standards/migration-seeded-check.sh": { "from": "scripts/migration-seeded-check.sh", "profiles": ["app"] },
       ".standards/bundle-budget.mjs": { "from": "scripts/bundle-budget.mjs", "profiles": ["app"] },
       ".standards/coverage-summary.mjs": { "from": "scripts/coverage-summary.mjs", "profiles": ["app"] },
