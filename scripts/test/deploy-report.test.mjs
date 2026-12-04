@@ -83,3 +83,19 @@ test('report.sh queries prints the statements, or says pg_stat_statements is not
   assert.match(reportRun(['queries']).stdout, /^pg_stat_statements not enabled/);
   assert.equal(reportRun(['queries']).notify, '', 'it sends nothing');
 });
+
+test('the sent report adds the 75th percentile web vitals when the table answers, and nothing when it does not (#1344)', { skip: !has('bash') && 'bash not found' }, () => {
+  const vitals = 'CLS p75 0.040 (12 samples)\nINP p75 180 ms (12 samples)\nLCP p75 2100 ms (12 samples)\n';
+  const withVitals = reportRun([], { vitals });
+  assert.equal(withVitals.status, 0, withVitals.stderr);
+  assert.match(withVitals.notify, /\nweb vitals \(7 days\):\nCLS p75 0\.040 \(12 samples\)\nINP p75 180 ms .*\nLCP p75 2100 ms/);
+  assert.equal(reportRun([]).notify.includes('web vitals'), false, 'a missing table adds nothing');
+  assert.equal(reportRun(['line'], { vitals }).stdout.includes('web vitals'), false, 'line stays one line');
+});
+
+test('report.sh vitals prints the percentiles, or says none were recorded (#1344)', { skip: !has('bash') && 'bash not found' }, () => {
+  const vitals = 'LCP p75 2100 ms (12 samples)\n';
+  assert.equal(reportRun(['vitals'], { vitals }).stdout, vitals);
+  assert.match(reportRun(['vitals']).stdout, /^no web vitals recorded/);
+  assert.equal(reportRun(['vitals']).notify, '', 'it sends nothing');
+});
