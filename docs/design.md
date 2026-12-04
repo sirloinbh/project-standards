@@ -3,6 +3,7 @@
 - Status: implemented and in operation. This is the original design; later changes are in `docs/adr/` and `docs/changes/`. The rollout stages in this document (`maxRollout`, `rollout`) were removed in #701; a sync target is now paused with `enabled: false`.
 - Source of requirements: [bootstrap-prompt.md](bootstrap-prompt.md)
 - Decision records: [docs/adr/](adr/)
+- Diagrams of the platform: [architecture.md](architecture.md); case studies: [case-studies/](case-studies/standards-sync.md)
 
 ## 1. Survey results (2026-10-22, based on local repos)
 
