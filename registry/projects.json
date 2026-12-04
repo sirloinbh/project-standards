@@ -57,7 +57,8 @@
         "darkOnly": true,
         "jobs": false,
         "aiShell": true,
-        "webPush": false
+        "webPush": false,
+        "bundleBudget": { "entryKb": 249, "totalKb": 507 }
       },
       "skills": [
         "workout-foundation",
@@ -128,7 +129,8 @@
         "darkOnly": false,
         "jobs": false,
         "aiShell": true,
-        "webPush": false
+        "webPush": false,
+        "bundleBudget": { "entryKb": 180, "totalKb": 629 }
       },
       "skills": [
         "study-log-foundation",
@@ -193,7 +195,8 @@
         "darkOnly": false,
         "jobs": false,
         "aiShell": true,
-        "webPush": false
+        "webPush": false,
+        "bundleBudget": { "entryKb": 229, "totalKb": 232 }
       },
       "skills": [
         "health-log-foundation",
@@ -259,7 +262,8 @@
         "darkOnly": false,
         "jobs": false,
         "aiShell": true,
-        "webPush": false
+        "webPush": false,
+        "bundleBudget": { "entryKb": 231, "totalKb": 233 }
       },
       "skills": [
         "life-journal-foundation",
@@ -325,7 +329,8 @@
         "darkOnly": false,
         "jobs": true,
         "aiShell": true,
-        "webPush": false
+        "webPush": false,
+        "bundleBudget": { "entryKb": 291, "totalKb": 428 }
       },
       "skills": [
         "money-ledger-foundation",
@@ -390,7 +395,8 @@
         "darkOnly": false,
         "jobs": false,
         "aiShell": true,
-        "webPush": false
+        "webPush": false,
+        "bundleBudget": { "entryKb": 214, "totalKb": 217 }
       },
       "skills": [
         "cert-manager-foundation",
@@ -455,7 +461,8 @@
         "darkOnly": false,
         "jobs": false,
         "aiShell": true,
-        "webPush": true
+        "webPush": true,
+        "bundleBudget": { "entryKb": 228, "totalKb": 230 }
       },
       "skills": [
         "plan-routine-foundation",
@@ -520,7 +527,8 @@
         "darkOnly": false,
         "jobs": false,
         "aiShell": true,
-        "webPush": false
+        "webPush": false,
+        "bundleBudget": { "entryKb": 238, "totalKb": 240 }
       },
       "skills": [
         "dev-career-portfolio-foundation",
@@ -585,7 +593,8 @@
         "darkOnly": false,
         "jobs": true,
         "aiShell": true,
-        "webPush": false
+        "webPush": false,
+        "bundleBudget": { "entryKb": 192, "totalKb": 315 }
       },
       "skills": [
         "mock-trading-foundation",
