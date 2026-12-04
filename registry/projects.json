@@ -331,6 +331,7 @@
         "jobs": true,
         "aiShell": true,
         "webPush": false,
+        "idempotency": true,
         "bundleBudget": { "entryKb": 291, "totalKb": 428 }
       },
       "skills": [
@@ -397,6 +398,7 @@
         "jobs": false,
         "aiShell": true,
         "webPush": false,
+        "idempotency": true,
         "bundleBudget": { "entryKb": 214, "totalKb": 217 }
       },
       "skills": [
@@ -463,6 +465,7 @@
         "jobs": false,
         "aiShell": true,
         "webPush": true,
+        "idempotency": true,
         "bundleBudget": { "entryKb": 228, "totalKb": 230 }
       },
       "skills": [
