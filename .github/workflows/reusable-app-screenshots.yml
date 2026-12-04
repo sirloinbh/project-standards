@@ -1,0 +1,105 @@
+# README screenshots for an app repo (#1304). The app's .github/workflows/screenshots.yml (a centrally managed file, only for apps with
+# registry features.screenshots) calls it. A Playwright container runs e2e/readme-screenshots.spec.ts against a fresh test database
+# seeded with fake data, commits docs/screenshots/ to the branch chore/readme-screenshots, and a second job opens or updates the PR.
+# The PR is made with the repo's GITHUB_TOKEN, so the repo setting "Allow GitHub Actions to create and approve pull requests" must be on
+# (docs/screenshots.md). A PR made that way does not start CI by itself; push a commit to it to run the checks before merging.
+name: reusable-app-screenshots
+
+on:
+  workflow_call:
+    inputs:
+      node-version:
+        type: string
+        required: true
+      npm-version:
+        type: string
+        required: true
+      postgres-image:
+        type: string
+        required: true
+      db-name:
+        description: Test DB name used in CI (must end in _test)
+        type: string
+        required: true
+      playwright-image:
+        description: Playwright image, pinned by digest (versions.json images.playwright)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  BRANCH: chore/readme-screenshots
+
+jobs:
+  shoot:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    outputs:
+      changed: ${{ steps.commit.outputs.changed }}
+    container:
+      image: ${{ inputs.playwright-image }}
+      options: --ipc=host
+    services:
+      postgres:
+        image: ${{ inputs.postgres-image }}
+        env: { POSTGRES_USER: app, POSTGRES_PASSWORD: test, POSTGRES_DB: '${{ inputs.db-name }}' }
+        options: --health-cmd "pg_isready -h 127.0.0.1 -U app" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      CI: 'true'
+      E2E_VISUAL: '1'
+      README_SCREENSHOTS: '1'
+      NPM_VERSION: ${{ inputs.npm-version }}
+      DATABASE_URL: postgres://app:test@postgres:5432/${{ inputs.db-name }}
+      TEST_DATABASE_URL: postgres://app:test@postgres:5432/${{ inputs.db-name }}
+      E2E_DATABASE_URL: postgres://app:test@postgres:5432/${{ inputs.db-name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ inputs.node-version }}
+          cache: npm
+      - run: npm install --global "npm@$NPM_VERSION" --ignore-scripts
+      - run: npm ci --ignore-scripts
+      - name: DB migration
+        run: npm run db:migrate
+      - name: Take the screenshots
+        run: npx playwright test e2e/readme-screenshots.spec.ts --project=desktop --retries=0
+      - name: Commit them to the screenshots branch
+        id: commit
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add --all docs/screenshots
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git switch --create "$BRANCH"
+          git commit --message "docs: update README screenshots"
+          # The branch belongs to this workflow: each run replaces it with fresh screenshots on top of main.
+          git push --force origin "$BRANCH"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+  pull-request:
+    needs: shoot
+    if: needs.shoot.outputs.changed == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Open or update the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if [ -n "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number')" ]; then
+            echo "The screenshots pull request is open already; the branch was updated."
+            exit 0
+          fi
+          gh pr create --base main --head "$BRANCH" --title "docs: update README screenshots" \
+            --body "Screenshots taken by the screenshots workflow from the e2e seed data (project-standards#1304). Only sample data appears in them. Push a commit to this branch to start the CI checks before merging."
