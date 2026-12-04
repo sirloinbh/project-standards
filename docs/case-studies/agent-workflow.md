@@ -24,7 +24,7 @@ The agent reviews its own PR one or two times against a written review standard 
 
 ## Results
 
-From the daily report [metrics.md](../metrics.md) (2026-12-03): the eight apps merged 1,922 PRs in total, 1,527 of them in the last 30 days; the standards repo and its shared packages, services and utilities merged several hundred more. Every merged PR has a template-shaped description, a change record and a check run.
+From the daily report [metrics.md](../metrics.md) (2026-12-03): the eight apps merged 1,922 PRs in total, 1,527 of them in the last 30 days; the standards repo and its shared packages, services and utilities merged several hundred more. PRs follow a template, and each carries a change record and a check run.
 
 ## What was learned
 
