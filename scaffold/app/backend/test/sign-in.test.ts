@@ -66,10 +66,14 @@ test('a write that a browser marks cross-site is refused with 403, other writes 
       return { status: res.status, body: (await res.json()) as unknown };
     };
     for (const site of ['same-site', 'cross-site']) {
-      assert.deepEqual(await post({ 'sec-fetch-site': site }), { status: 403, body: { error: 'Requests that change data must come from this app' } });
+      assert.deepEqual(await post({ 'sec-fetch-site': site }), {
+        status: 403,
+        body: { error: 'Requests that change data must come from this app' },
+      });
     }
     // Same-origin and header-less requests are not refused here: they get as far as the session check.
-    for (const headers of [{ 'sec-fetch-site': 'same-origin' }, {}]) assert.notEqual((await post(headers)).status, 403);
+    for (const headers of [{ 'sec-fetch-site': 'same-origin' }, {}])
+      assert.notEqual((await post(headers)).status, 403);
   } finally {
     server.close();
   }
