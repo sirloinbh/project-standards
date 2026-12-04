@@ -157,7 +157,12 @@ jobs:
         env:
           COVERAGE_FLOOR: ${{ inputs.coverage-floor }}
         run: |
-          npm run test -w backend -- --experimental-test-coverage > "$RUNNER_TEMP/backend-coverage.txt" 2>&1 || true
+          # The flag must come right after --test; after the file globs node:test ignores it and prints no report (#1470).
+          if cmd=$(node .standards/coverage-command.mjs backend/package.json); then
+            (cd backend && PATH="$PWD/../node_modules/.bin:$PWD/node_modules/.bin:$PATH" bash -c "$cmd") > "$RUNNER_TEMP/backend-coverage.txt" 2>&1 || true
+          else
+            npm run test -w backend -- --experimental-test-coverage > "$RUNNER_TEMP/backend-coverage.txt" 2>&1 || true
+          fi
           status=0
           node .standards/coverage-summary.mjs --label backend --format node --floor "$COVERAGE_FLOOR" --input "$RUNNER_TEMP/backend-coverage.txt" || status=1
           if [ -d node_modules/@vitest/coverage-v8 ]; then
