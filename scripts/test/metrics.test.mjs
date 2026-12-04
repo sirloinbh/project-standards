@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { renderReports } from '../compliance.mjs';
-import { ciDuration, collectMetrics, median, mergedPrCounts, renderMetrics, runMinutes } from '../lib/metrics.mjs';
+import { ciDuration, collectMetrics, coverageNumbers, median, parseCoverageNotices, mergedPrCounts, renderMetrics, runMinutes } from '../lib/metrics.mjs';
 import { percentile, probe } from '../load-probe.mjs';
 
 const NOW = new Date('2026-12-03T00:00:00Z');
@@ -31,7 +31,7 @@ test('merged PR counts and the CI median come from the API answers', async () =>
   };
   assert.deepEqual(await mergedPrCounts(api, 'sirloinbh/a', NOW), { total: 120, last30d: 7 });
   assert.deepEqual(await ciDuration(api, 'sirloinbh/a'), { minutes: 15, runs: 3 });
-  assert.deepEqual(await collectMetrics(api, 'sirloinbh/a', { now: NOW }), { prs: { total: 120, last30d: 7 }, ci: { minutes: 15, runs: 3 } });
+  assert.deepEqual(await collectMetrics(api, 'sirloinbh/a', { now: NOW }), { prs: { total: 120, last30d: 7 }, ci: { minutes: 15, runs: 3 }, coverage: null });
 });
 
 test('a value the token cannot read is null and the others still come through', async () => {
@@ -39,14 +39,35 @@ test('a value the token cannot read is null and the others still come through', 
     if (path.startsWith('/search/issues')) throw new Error('403');
     return { workflow_runs: [] };
   };
-  assert.deepEqual(await collectMetrics(api, 'sirloinbh/a', { now: NOW }), { prs: null, ci: { minutes: null, runs: 0 } });
+  assert.deepEqual(await collectMetrics(api, 'sirloinbh/a', { now: NOW }), { prs: null, ci: { minutes: null, runs: 0 }, coverage: null });
+});
+
+test('coverage notices parse into numbers, and the newest main run verify job gives them', async () => {
+  assert.deepEqual(parseCoverageNotices(['backend: lines 96.72%, branches 90.95%, functions 97.29%', 'frontend: lines 95%, branches 88.69%, functions 91.26% (floor 70%)', 'frontend: no coverage numbers found']), {
+    backend: { lines: 96.72, branches: 90.95, functions: 97.29 },
+    frontend: { lines: 95, branches: 88.69, functions: 91.26 },
+  });
+  const paths = [];
+  const api = async (_method, path) => {
+    paths.push(path);
+    if (path.includes('/workflows/ci.yml/runs')) return { workflow_runs: [{ id: 77 }] };
+    if (path.includes('/runs/77/jobs')) return { jobs: [{ id: 5, name: 'ci / changes' }, { id: 6, name: 'ci / verify' }] };
+    if (path.includes('/check-runs/6/annotations')) return [{ title: 'knip', message: 'x' }, { title: 'Test coverage', message: 'backend: lines 50%, branches 40%, functions 30%' }];
+    throw new Error('unexpected ' + path);
+  };
+  assert.deepEqual(await coverageNumbers(api, 'sirloinbh/a'), { backend: { lines: 50, branches: 40, functions: 30 } });
+  assert.ok(paths[0].includes('branch=main'));
+  assert.equal(await coverageNumbers(async () => ({ workflow_runs: [] }), 'sirloinbh/a'), null);
+  assert.equal(await coverageNumbers(async (_m, path) => (path.includes('annotations') ? [] : path.includes('/jobs') ? { jobs: [{ id: 6, name: 'ci / verify' }] } : { workflow_runs: [{ id: 1 }] }), 'sirloinbh/a'), null);
 });
 
 test('docs/metrics.md lists each repo, shows "-" for unread values, and says when no load run exists', () => {
-  const statuses = [{ repo: 'sirloinbh/a', metrics: { prs: { total: 120, last30d: 7 }, ci: { minutes: 15, runs: 3 } } }, { repo: 'sirloinbh/b', metrics: { prs: null, ci: null } }, { repo: 'sirloinbh/c' }];
+  const statuses = [{ repo: 'sirloinbh/a', metrics: { prs: { total: 120, last30d: 7 }, ci: { minutes: 15, runs: 3 }, coverage: { backend: { lines: 96.72, branches: 90, functions: 97 } } } }, { repo: 'sirloinbh/b', metrics: { prs: null, ci: null } }, { repo: 'sirloinbh/c' }];
   const text = renderMetrics(statuses, { generatedAt: '2026-12-03 00:00 UTC' });
   assert.match(text, /\| sirloinbh\/a \| 120 \| 7 \| 15 min \(median of 3\) \|/);
   assert.match(text, /\| sirloinbh\/b \| - \| - \| - \|/);
+  assert.match(text, /15 min \(median of 3\) \| 96\.72% \| - \|/);
+  assert.match(text, /\| sirloinbh\/b \| - \| - \| - \| - \| - \|/);
   assert.doesNotMatch(text, /sirloinbh\/c/);
   assert.match(text, /No load run is recorded yet/);
   const withLatency = renderMetrics(statuses, { generatedAt: 'x', latency: { measuredAt: '2026-12-02', target: 'localhost:8101', requests: 200, concurrency: 8, endpoints: [{ path: '/api/health', p50: 4.2, p95: 11, errors: 0 }] } });
