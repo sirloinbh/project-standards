@@ -11,7 +11,7 @@
     "e2e/support/**"
   ],
   "ignoreBinaries": ["tsc", "tsx"],
-  "ignoreDependencies": ["@lhci/cli", "@sirloinbh/goal-levels", "zod"],
+  "ignoreDependencies": ["@lhci/cli", "@sirloinbh/goal-levels", "@vitest/coverage-v8", "zod"],
   "ignoreIssues": { "e2e/**": ["unlisted"] },
   "workspaces": {
     "backend": { "entry": ["test/**/*.test.ts"] }

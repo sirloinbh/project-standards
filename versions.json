@@ -36,7 +36,7 @@
   "optionalDependencies": {
     "frontend": {
       "dependencies": { "@tanstack/react-query": "5.104.1", "zod": "4.6.7" },
-      "devDependencies": { "@testing-library/user-event": "14.6.8" }
+      "devDependencies": { "@testing-library/user-event": "14.6.8", "@vitest/coverage-v8": "5.0.3" }
     }
   },
   "design-system": { "repo": "sirloinbh/design-system", "version": "1.2.0", "sha": "f0bc493937de1a6f58bed5ef32f8daaac191fc94" },
