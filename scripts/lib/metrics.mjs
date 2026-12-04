@@ -46,9 +46,36 @@ export async function ciDuration(api, repo, branch = 'main') {
   return { minutes: median(minutes), runs: minutes.length };
 }
 
+/** { backend: { lines, branches, functions }, frontend: {...} } from the messages of the coverage step's notices ("backend: lines 96.72%, branches ..."). */
+export function parseCoverageNotices(messages) {
+  const found = {};
+  for (const message of messages) {
+    const m = /^(\w+): lines ([\d.]+)%, branches ([\d.]+)%, functions ([\d.]+)%/.exec(message ?? '');
+    if (m) found[m[1]] = { lines: Number(m[2]), branches: Number(m[3]), functions: Number(m[4]) };
+  }
+  return found;
+}
+
+/** Coverage of the newest successful ci run on main, read from the notice annotations of its verify job: an object, or null when nothing can be read. */
+export async function coverageNumbers(api, repo, branch = 'main') {
+  const runs = await api('GET', `/repos/${repo}/actions/workflows/ci.yml/runs?branch=${encodeURIComponent(branch)}&status=success&per_page=1`);
+  const run = runs?.workflow_runs?.[0];
+  if (!run) return null;
+  const jobs = await api('GET', `/repos/${repo}/actions/runs/${run.id}/jobs?per_page=30`);
+  const verify = (jobs?.jobs ?? []).find((job) => /verify$/.test(job.name));
+  if (!verify) return null;
+  const annotations = await api('GET', `/repos/${repo}/check-runs/${verify.id}/annotations?per_page=50`);
+  const found = parseCoverageNotices((annotations ?? []).filter((a) => a.title === 'Test coverage').map((a) => a.message));
+  return Object.keys(found).length ? found : null;
+}
+
 /** Collects the numbers of one repo. */
 export async function collectMetrics(api, repo, { now = new Date(), branch = 'main' } = {}) {
-  return { prs: await safe(() => mergedPrCounts(api, repo, now)), ci: await safe(() => ciDuration(api, repo, branch)) };
+  return {
+    prs: await safe(() => mergedPrCounts(api, repo, now)),
+    ci: await safe(() => ciDuration(api, repo, branch)),
+    coverage: await safe(() => coverageNumbers(api, repo, branch)),
+  };
 }
 
 const cell = (v) => (v === null || v === undefined ? '-' : String(v).replace(/\\/g, '\\\\').replace(/\|/g, '\\|'));
@@ -62,7 +89,8 @@ export function renderMetrics(statuses, { generatedAt, latency = null }) {
   const rows = statuses.filter((s) => s.metrics).map((s) => {
     const m = s.metrics;
     const ci = m.ci && m.ci.minutes !== null ? `${round1(m.ci.minutes)} min (median of ${m.ci.runs})` : null;
-    return `| ${cell(s.repo)} | ${cell(m.prs?.total)} | ${cell(m.prs?.last30d)} | ${cell(ci)} |`;
+    const pct = (n) => (n === undefined || n === null ? null : `${n}%`);
+    return `| ${cell(s.repo)} | ${cell(m.prs?.total)} | ${cell(m.prs?.last30d)} | ${cell(ci)} | ${cell(pct(m.coverage?.backend?.lines))} | ${cell(pct(m.coverage?.frontend?.lines))} |`;
   });
   const lines = [
     `<!-- Generated file. Do not edit it by hand. Made by scripts/compliance.mjs from the GitHub API, ${generatedAt} -->`,
@@ -72,11 +100,11 @@ export function renderMetrics(statuses, { generatedAt, latency = null }) {
     '',
     '## Repositories',
     '',
-    '| Repo | Merged PRs | Merged in 30 days | CI on main (successful ci runs) |',
-    '|---|---|---|---|',
+    '| Repo | Merged PRs | Merged in 30 days | CI on main (successful ci runs) | Backend line coverage | Frontend line coverage |',
+    '|---|---|---|---|---|---|',
     ...rows,
     '',
-    'Test counts and Lighthouse scores are not collected here: they live in CI logs and artifacts. The Lighthouse step of the reusable CI prints its scores in each run summary, and the coverage step (#1338) prints the test coverage.',
+    'Line coverage comes from the notice the coverage step (#1338) puts on the verify job of the newest successful ci run on main; a repo without that step or without a frontend measurement shows `-`. Test counts and Lighthouse scores are not collected here: they live in CI logs and artifacts, and the Lighthouse step of the reusable CI prints its scores in each run summary.',
     '',
     '## Response times',
     '',
