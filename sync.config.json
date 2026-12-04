@@ -5,7 +5,7 @@
       "templates": ["common", "deploy", "app"],
       "packages": ["@sirloinbh/eslint-config", "@sirloinbh/prettier-config", "@sirloinbh/tsconfig", "@sirloinbh/design-tokens", "@sirloinbh/auth-client", "@sirloinbh/goal-levels"],
       "ci": "reusable-app-ci.yml",
-      "featureTemplates": { "ui": "ui", "e2e": "e2e", "vitest": "vitest", "devcontainer": "devcontainer", "lighthouse": "lighthouse", "msw": "msw", "query": "query", "jobs": "jobs", "webPush": "web-push" },
+      "featureTemplates": { "ui": "ui", "e2e": "e2e", "vitest": "vitest", "devcontainer": "devcontainer", "lighthouse": "lighthouse", "msw": "msw", "query": "query", "jobs": "jobs", "webPush": "web-push", "screenshots": "screenshots" },
       "neverTouch": []
     },
     "infra": {

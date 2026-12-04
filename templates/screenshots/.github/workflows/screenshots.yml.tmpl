@@ -1,0 +1,26 @@
+# Takes the README screenshots from the e2e seed data every week and opens a PR when they changed (#1304). Calls the central
+# reusable-app-screenshots workflow pinned to the central commit that was synced. Only for apps with registry features.screenshots.
+name: screenshots
+
+on:
+  schedule:
+    - cron: '0 18 * * 0' # Sunday 03:00 KST
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: screenshots
+  cancel-in-progress: false
+
+jobs:
+  screenshots:
+    uses: sirloinbh/project-standards/.github/workflows/reusable-app-screenshots.yml@{{central.workflowSha}}
+    with:
+      node-version: '{{versions.node}}'
+      npm-version: '{{versions.npm}}'
+      postgres-image: '{{versions.images.postgres}}'
+      db-name: '{{project.db.testName}}'
+      playwright-image: '{{versions.images.playwright}}'
