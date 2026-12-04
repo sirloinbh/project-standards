@@ -1,6 +1,6 @@
 # Environment variables at a glance
 
-<!-- Generated file (scripts/compliance.mjs). The source is each repo's .env.example. Secret values are not shown. Generated: 2026-12-03 17:05 UTC -->
+<!-- Generated file (scripts/compliance.mjs). The source is each repo's .env.example. Secret values are not shown. Generated: 2026-12-04 22:23 UTC -->
 
 Rules: [env-conventions.md](env-conventions.md)
 
@@ -204,14 +204,19 @@ Rules: [env-conventions.md](env-conventions.md)
 | `NODE_AUTH_TOKEN` | GitHub Packages read token (read:packages). Needed only to install shared packages |  | yes | (secret) | npm |  | central |
 | `AUTH_INTERNAL_URL` | Shared sign-in service the API asks to check each session. Leave empty for local development without sign-in; compose sets http://shared-auth-api:3110 on the server |  |  |  | backend, compose |  | central |
 | `AI_TOOLS_PUBLIC_KEY` | shared-ai's Ed25519 public key (PEM, one line with \\n escapes). Set: the API serves its AI tools at /internal/tools; empty: no tools |  | yes | (secret) | backend, compose | `/sirloinbh/shared/ai-tools-public-key` | central |
-| `SHARED_AI_URL` | shared-ai base URL for the Korean summaries (service caller, #5). Empty: the summary job is off |  |  |  | backend, compose |  | project |
-| `SHARED_AI_SERVICE_TOKEN` | This app's token in shared-ai's AI_SERVICE_TOKENS (a user step). Empty: the summary job is off |  | yes | (secret) | backend, compose |  | project |
+| `NAVER_CLIENT_ID` | Naver Open API client ID for the market news search (#28). Shared with mock-trading and money-ledger. Empty: no Naver collector (the Hankyung and Maeil feeds still run) |  | yes | (secret) | backend, compose | `/sirloinbh/shared/naver-client-id` | project |
+| `NAVER_CLIENT_SECRET` | Naver Open API client secret for the market news search (#28). Empty: no Naver collector |  | yes | (secret) | backend, compose | `/sirloinbh/shared/naver-client-secret` | project |
+| `DART_API_KEY` | DART OpenAPI key for major disclosures of listed companies (#29). Empty: no disclosure collector |  | yes | (secret) | backend, compose | `/sirloinbh/shared/dart-api-key` | project |
+| `ECOS_API_KEY` | Bank of Korea ECOS key for the base rate, exchange rate and consumer prices (#29). Shared with mock-trading. Empty: the indicator job skips |  | yes | (secret) | backend, compose | `/sirloinbh/shared/ecos-api-key` | project |
 | `NEWS_AI_DAILY_TOKENS` | Daily budget for summaries, in estimated tokens (characters / 3) |  |  | `60000` | backend, compose |  | project |
 | `BRIEFING_CRON` | Cron (Asia/Seoul) of the morning briefing. Empty: 07:30 every day |  |  |  | backend, compose |  | project |
-| `AI_SERVICE_URL` | shared-ai's service API the job match run calls (reads my skills). Leave empty to use http://shared-ai-api:3111 on the server |  |  |  | backend, compose |  | project |
-| `AI_SERVICE_TOKEN` | Service token for shared-ai (an entry `news-digest:<token>:dev-career-portfolio` in its AI_SERVICE_TOKENS). Empty: no match scores |  | yes | (secret) | backend, compose |  | project |
+| `AI_SERVICE_URL` | shared-ai's service API: Korean summaries (#5), job match scores (#18) and saving a posting (#19). Leave empty to use http://shared-ai-api:3111 on the server |  |  |  | backend, compose |  | project |
+| `AI_SERVICE_TOKEN` | This app's token in shared-ai's AI_SERVICE_TOKENS (an entry `news-digest:<token>:dev-career-portfolio:dev_career_portfolio__create_application`, a user step). Empty: no summaries, no match scores, no save |  | yes | (secret) | backend, compose |  | project |
 | `GITHUB_SECURITY_TOKEN` | GitHub token that reads my repos' lockfiles (fine-grained, read-only Contents on the sirloinbh repos; #24 adds the alert read permissions). Empty: the dependency check skips |  | yes | (secret) | backend, compose |  | project |
 | `GITHUB_SEARCH_TOKEN` | GitHub token for the rising repositories search (any token, no scopes; raises the search limit from 10 to 30 a minute). Empty: the search runs without a token |  | yes | (secret) | backend, compose |  | project |
+| `VAPID_PUBLIC_KEY` | VAPID public key for Web Push (#42), the pair shared by every app (docs/web-push.md in project-standards). Empty: push is off |  | yes | (secret) | backend, compose | `/sirloinbh/shared/web-push-vapid-public-key` | project |
+| `VAPID_PRIVATE_KEY` | VAPID private key for Web Push (#42). Empty: push is off |  | yes | (secret) | backend, compose | `/sirloinbh/shared/web-push-vapid-private-key` | project |
+| `VAPID_SUBJECT` | Contact for the push service, a mailto: or https: URL (VAPID subject) |  |  |  | backend, compose |  | project |
 | `SECURITY_REPOS` | Comma-separated owner/repo list whose lockfiles are checked. Empty: every app and shared service |  |  |  | backend, compose |  | project |
 
 ## sirloinbh/home
