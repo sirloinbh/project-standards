@@ -103,6 +103,12 @@ Proceed through each app repo's issue and PR. Do not push directly to app repos 
 4. For the production DB, the deploy script records it with the same command after making a dump.
 5. Shared CI uses the runner automatically once `db:migrate` exists (section 5). There is no need to change the CI settings separately.
 
+## 8a. Migration file order (#1468)
+
+The runner applies files in name order and refuses a new file whose name sorts before one already applied ("A new file sorts before the applied 022_application_forms.sql: 020_education_attachments.sql"). The deploy then stops and the app stays on the old build. Two branches that both add the next number cause this: the second one to merge sorts before the first.
+
+The shared CI checks it on every pull request (`.standards/migration-order.mjs`, a failing step): in the merge commit CI builds, each added file must sort after the newest migration on main. If it fails, rename the file to the next free number (after rebasing on main) and keep its content.
+
 ## 9. Safe migration patterns for tables with rows (#1341)
 
 Once an app has real users, a migration runs on a table that has rows while the app is serving. The shared CI warns about the statements below in the migration files a pull request changes (`.standards/migration-lint.mjs`; warnings only, annotated on the file). The warning is a prompt to choose the safe pattern, not a block.
