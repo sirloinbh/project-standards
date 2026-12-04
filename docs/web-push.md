@@ -16,7 +16,7 @@ The service worker already handles `push` and `notificationclick` (`sw.js`, [pwa
 3. Put the three keys in the app's `.env.example`, tagged for SSM ([ADR-0014](adr/0014-app-secrets-ssm-paths.md)):
 
    ```
-   # @desc VAPID public key (Web Push) ... @used=backend,compose @ssm=/sirloinbh/shared/web-push-vapid-public-key
+   # @desc VAPID public key (Web Push) ... @secret @used=backend,compose @ssm=/sirloinbh/shared/web-push-vapid-public-key
    VAPID_PUBLIC_KEY=
    # @desc VAPID private key (Web Push) ... @secret @used=backend,compose @ssm=/sirloinbh/shared/web-push-vapid-private-key
    VAPID_PRIVATE_KEY=
