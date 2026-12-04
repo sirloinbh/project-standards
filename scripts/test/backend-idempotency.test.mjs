@@ -10,6 +10,7 @@ import {
   KEY_MESSAGE,
   MISMATCH_MESSAGE,
   purgeExpiredKeys,
+  schedulePurge,
   RUNNING_MESSAGE,
   STALE_CLAIM_SECONDS,
 } from '../../templates/idempotency/backend/src/standard/idempotency.ts';
@@ -219,6 +220,32 @@ test('an expired answer is claimed again, and purgeExpiredKeys deletes it', asyn
   await purgeExpiredKeys(db);
   assert.equal(db.rows.size, 0);
   assert.equal(DEFAULT_TTL_SECONDS, 86_400);
+});
+
+test('schedulePurge deletes expired rows at start and on every tick, reports a failure, and stops', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const db = fakeDb();
+  const middleware = idempotent(db, { ttlSeconds: 60 });
+  await run(middleware, { key: KEY });
+  db.now += 61_000;
+  const errors = [];
+  const stop = schedulePurge(db, { everyMs: 1000, onError: (error) => errors.push(error) });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(db.rows.size, 0, 'the first purge runs at start');
+  await run(middleware, { key: 'b'.repeat(16) });
+  db.now += 61_000;
+  t.mock.timers.tick(1000);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(db.rows.size, 0, 'the next purge runs on the timer');
+  db.failOn = 'DELETE';
+  t.mock.timers.tick(1000);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(errors.length, 1);
+  stop();
+  db.failOn = undefined;
+  t.mock.timers.tick(5000);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(errors.length, 1, 'a stopped timer runs nothing');
 });
 
 test('a database failure goes to next(error) and the handler does not run', async () => {

@@ -4,7 +4,7 @@ A double tap on Save, a retry after a lost answer, or a write replayed from an o
 
 | File | What it does |
 |---|---|
-| `backend/src/standard/idempotency.ts` | `IDEMPOTENCY_SQL` (the `idempotency_keys` table), `idempotent(db, options)` (the middleware), `purgeExpiredKeys(db)` |
+| `backend/src/standard/idempotency.ts` | `IDEMPOTENCY_SQL` (the `idempotency_keys` table), `idempotent(db, options)` (the middleware), `purgeExpiredKeys(db)`, `schedulePurge(db)` |
 
 ## How it behaves
 
@@ -15,7 +15,7 @@ A double tap on Save, a retry after a lost answer, or a write replayed from an o
 - The same key with a different body is refused with **422**. A repeat while the first request still runs is refused with **409** and `Retry-After: 1`.
 - An answer that is not 2xx is **not kept**, and neither is a connection that closed early: the key is given back, so the client can fix the request and send it again with the same key.
 - A claim that never got an answer (a crashed process) can be claimed again after 60 seconds.
-- Answers are kept one day (`ttlSeconds`). Expired rows are replaced when their key comes back, and `purgeExpiredKeys` deletes the rest; call it from the nightly job so the table stays small.
+- Answers are kept one day (`ttlSeconds`). Expired rows are replaced when their key comes back, and `purgeExpiredKeys` deletes the rest. An app must schedule it (step 5), or the table grows without end.
 - Without the header the route behaves as before, unless the app passes `required: true`. Only `POST` is guarded by default (`methods`); a `PUT` or `DELETE` by id is idempotent already.
 
 ## Adopting it in an app
@@ -37,6 +37,7 @@ A double tap on Save, a retry after a lost answer, or a write replayed from an o
    save.mutate(input, { headers: { 'Idempotency-Key': key.current }, onSuccess: () => { key.current = crypto.randomUUID(); } });
    ```
 
-5. Call `purgeExpiredKeys(pool)` from the app's nightly job, and describe the `Idempotency-Key` header in the route's OpenAPI entry (`headers` in `standard/openapi.ts`).
+5. Call `schedulePurge(pool)` once from `server.ts` after the pool exists. It deletes expired keys at start and every 6 hours, and its timer never keeps the process alive. It is required: without it `idempotency_keys` only grows. Describe the `Idempotency-Key` header in the route's OpenAPI entry (`headers` in `standard/openapi.ts`).
+6. If the app has a backup or export that lists every table (money-ledger's `excludedTables` in `backend/src/backup.ts`), add `idempotency_keys` to the tables it leaves out: the rows are short-lived stored answers, and the backup's "table not in the rules" check fails until they are listed.
 
 The central tests (`scripts/test/backend-idempotency.test.mjs`) run the file against a fake pool and fake Express objects; the SQL was also run against PostgreSQL 17 once. An adopting app should test one create route end to end: the same key twice gives one row and the same answer.
