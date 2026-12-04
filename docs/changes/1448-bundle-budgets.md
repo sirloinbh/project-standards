@@ -17,7 +17,7 @@
 | money-ledger | 264.4 → 291 | 389 → 428 |
 | cert-manager | 194.5 → 214 | 196.5 → 217 |
 | plan-routine | 206.8 → 228 | 208.8 → 230 |
-| dev-career-portfolio | 215.5 → 238 | 217.5 → 240 |
+| dev-career-portfolio | 215.5 → 238 | 217.5 → 240 (reset in #1464 to 186 and 271 after the lazy pages) |
 | mock-trading | 174.4 → 192 | 285.9 → 315 |
 
 The sizes are from the "Bundle budget" step of the latest successful `ci` run on main of each app (2026-12-04).

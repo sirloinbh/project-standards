@@ -529,7 +529,7 @@
         "jobs": false,
         "aiShell": true,
         "webPush": false,
-        "bundleBudget": { "entryKb": 238, "totalKb": 240 }
+        "bundleBudget": { "entryKb": 186, "totalKb": 271 }
       },
       "skills": [
         "dev-career-portfolio-foundation",
