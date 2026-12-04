@@ -67,6 +67,8 @@ test('the ESLint factory builds the same config as the apps use today', () => {
     'files+languageOptions+rules',
     'files+rules',
     'files+languageOptions+plugins+rules',
+    'safety/no-dangerous-html',
+    'safety/no-request-in-sql',
     'prettier',
   ]);
   assert.deepEqual(config[0].ignores, ['**/node_modules/**', '**/dist/**', '.local/**']);
@@ -85,8 +87,8 @@ test('1.1.0: conventions apply everywhere except tool config files, which keep t
   assert.deepEqual(shared.rules['@typescript-eslint/consistent-type-definitions'], ['error', 'type']);
   assert.equal(shared.rules['no-restricted-syntax'][1].selector, 'ExportDefaultDeclaration');
   assert.deepEqual(config[5], { files: ['**/*.config.{ts,mts,cts,js,mjs,cjs}'], rules: { 'no-restricted-syntax': 'off' } });
-  // Without tsconfigRootDir or optional plugins, 1.1.0 adds no type-aware or plugin rules: a 1.0.0 app keeps working.
-  assert.equal(config.length, 8);
+  // Without tsconfigRootDir or optional plugins, 1.1.0 adds no type-aware or plugin rules (1.3.0 adds the two safety entries): a 1.0.0 app keeps working.
+  assert.equal(config.length, 10);
   assert.ok(!config.some((c) => c.languageOptions?.parserOptions?.projectService));
 });
 
@@ -190,4 +192,23 @@ test('1.3.0: the icon rule and the boundary patterns share one no-restricted-imp
   }
   assert.ok(config.indexOf(icons) < config.findIndex((c) => c.name?.startsWith('boundaries/')), 'boundary entries come after the icon entry');
   assert.deepEqual(boundaryNames(createConfig(stub11(), { iconImports: icons })), []);
+});
+
+// 1.3.0 (#1409): unsafe HTML and request data in SQL text. Also run through real ESLint against fixtures (docs/changes/1409-lint-unsafe-html-sql.md).
+const safetyEntry = (config, name) => config.find((c) => c.name === name);
+
+test('1.3.0: the safety rules are on by default and each keeps the default-export selector, because the last no-restricted-syntax value wins', () => {
+  const config = createConfig(stub11());
+  const html = safetyEntry(config, 'safety/no-dangerous-html');
+  const sql = safetyEntry(config, 'safety/no-request-in-sql');
+  assert.deepEqual(html.files, ['frontend/src/**/*.{ts,tsx}']);
+  assert.deepEqual(sql.files, ['backend/**/*.ts']);
+  for (const entry of [html, sql]) assert.equal(entry.rules['no-restricted-syntax'][1].selector, 'ExportDefaultDeclaration');
+  assert.match(html.rules['no-restricted-syntax'][2].selector, /dangerouslySetInnerHTML/);
+  assert.match(sql.rules['no-restricted-syntax'][2].selector, /callee\.property\.name="query".*TemplateLiteral.*Identifier\[name=\/\^\(req\|request\)\$\/\]/);
+  for (const entry of [html, sql]) assert.deepEqual(entry.ignores, ['**/*.config.{ts,mts,cts,js,mjs,cjs}'], 'tool config files stay exempt');
+});
+
+test('1.3.0: frontendFiles moves the HTML rule with it', () => {
+  assert.deepEqual(safetyEntry(createConfig(stub11(), { frontendFiles: 'web/**/*.tsx' }), 'safety/no-dangerous-html').files, ['web/**/*.tsx']);
 });

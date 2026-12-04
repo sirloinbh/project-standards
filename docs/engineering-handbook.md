@@ -100,3 +100,14 @@ frontend/src/
 
 - The rules read paths only: an app without `routes/<feature>.ts` or feature folders is not affected, so turn the flag on in the PR that finishes the split, with the lint passing.
 - The icon rule of the design system (`iconImportConfig()`) uses the same ESLint rule (`no-restricted-imports`). ESLint keeps only the last value for a file, so the config takes it as the option `iconImports` and merges the two. Never add a second entry that sets `no-restricted-imports`.
+
+## Unsafe HTML and SQL (lint)
+
+`@sirloinbh/eslint-config` 1.3.0 fails lint on two forms (#1409). There is no option: they are on for every app, because one cross-site scripting hole is valuable while the session cookie is valid on every subdomain (docs/security/threat-model.md).
+
+| Rule | Fails when |
+|---|---|
+| `safety/no-dangerous-html` | a file in `frontend/src` uses the `dangerouslySetInnerHTML` attribute. Render text or React elements instead |
+| `safety/no-request-in-sql` | a file in `backend/` passes a template literal to `.query()` that uses `req` or `request` (`${req.query.sort}`). Pass the value as a parameter: `query('... WHERE id = $1', [id])` |
+
+- The SQL rule reads syntax only: a constant fragment (`${columns}`, `${table}`) is allowed, and a value copied out of the request first (`const sort = req.query.sort; ... ${sort}`) is not caught, so keep parameterizing every value and allow-list any identifier that comes from a user.

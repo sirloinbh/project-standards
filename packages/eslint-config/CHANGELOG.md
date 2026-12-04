@@ -4,7 +4,8 @@
 
 - Adds the option `boundaries` (off by default; `true`, or `{ backendRoutes, frontendFeatures }`) that keeps the layers apart with `no-restricted-imports` (#1346, docs/engineering-handbook.md): a route module may not import another route module (only `./shared`), only `app.ts` and `server.ts` may import route modules, and a feature folder under `frontend/src` may import another feature only through its `index`. `sharedFolders` (default `components`, `lib`, `test`) are the folders every feature may import from.
 - Adds the option `iconImports` that takes the entry of `iconImportConfig()` (design-system). ESLint keeps only the last value of a rule, so the entry and the boundary rules are merged into one `no-restricted-imports` value; the icon paths stay in force in the boundary entries.
-- Nothing changes for an app that passes neither option.
+- Two rules that are on for every app (no option) (#1409): `dangerouslySetInnerHTML` fails lint in the frontend files, and a template literal given to `.query()` that uses the request object (`req.query.x`, `req.body.x`) fails lint in `backend/**/*.ts`. Each `no-restricted-syntax` entry repeats the default-export selector, because ESLint keeps only the last value. The 8 apps and the shared services have 0 violations; constant fragments such as a column list or a table name are not flagged.
+- Nothing else changes for an app that passes neither option.
 
 ## 1.2.0
 
