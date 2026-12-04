@@ -25,3 +25,7 @@ No product README had an image, and hand-made screenshots go stale after every U
 
 - The spec's config gets an optional `open(page, path)`, so an app whose e2e suite already has fixed fixtures (mocked API routes, fixed clock) opens its screens through them. workout-memo does, and needs no database seed: its screenshots show the same fake data as its visual tests.
 - `registry/projects.json`: `features.screenshots: true` for workout-memo. The next sync PR adds `e2e/readme-screenshots.spec.ts` and `.github/workflows/screenshots.yml` (snapshot updated).
+
+## Knip
+
+The spec loads the app's `e2e/readme-screenshots.config.ts` by a computed path, so knip reported the config as an unused file in workout-memo. `kitKnipIgnores` (scripts/lib/sync-plan.mjs) now adds that path to the synced `knip.json` of every app that receives `templates/screenshots/`.

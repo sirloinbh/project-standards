@@ -73,3 +73,9 @@ test('a UI app gets knip.json with its kit folders after the template entries (#
   assert.ok(ignore.includes('frontend/src/sign-in.tsx'));
   assert.ok(ignore.indexOf('e2e/support/**') < ignore.indexOf('frontend/src/components/layout/**'), 'added after the template entries');
 });
+
+test('an app with the screenshots feature gets its config file in the knip ignore list (#1304)', () => {
+  const files = [{ path: 'e2e/readme-screenshots.spec.ts', source: 'templates/screenshots/e2e/readme-screenshots.spec.ts' }];
+  assert.deepEqual(kitKnipIgnores(files), ['e2e/readme-screenshots.config.ts']);
+  assert.deepEqual(kitKnipIgnores([]), []);
+});
