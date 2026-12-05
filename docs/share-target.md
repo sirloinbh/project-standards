@@ -14,6 +14,7 @@ With the flag off, `sw.js` is byte for byte the same as before and has no fetch 
 
 ## Adopting it in an app
 
+0. Know that knip: the sync adds `frontend/src/lib/share-target.ts` to the app's knip ignore list (#1318), the same as for the UI kit and Web Push, so the file is not reported as unused before the `/share` route imports it. Adopt the route in the same PR as the flag anyway.
 1. Turn on `features.shareTarget` in `registry/projects.json` for the app (money-ledger and life-journal first). The next sync changes the manifest and `sw.js` and adds the page file.
 2. Add a `/share` route to the app's router. It calls `await readShare(window.location.search)` and opens a prefilled entry from `shared.combined` and `shared.files` (money-ledger: the payment form's memo and receipt photo; life-journal: a new item). Show a notice when `failed` or `skipped` is set. Signed-out users sign in first, and the share is still in IndexedDB when they return to `/share?id=...`. Nothing is written before the user confirms.
 3. When quick capture exists (#1313), the route may send `shared.combined` to it instead of a form.
