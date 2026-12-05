@@ -17,6 +17,7 @@ This standard is based on the workout-memo structure. New projects follow it as 
 │     ├─ <feature>.tsx                      # one file per screen
 │     ├─ components/ui/                     # shadcn/ui shared components (centrally managed, #123)
 │     ├─ lib/                               # utilities such as cn()
+│     │  └─ share-target.ts                 # centrally managed with features.shareTarget: reads what the phone share sheet sent to /share (#1318)
 │     └─ test/                              # test helpers
 ├─ backend/
 │  ├─ Dockerfile  package.json  tsconfig.json

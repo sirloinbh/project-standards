@@ -7,6 +7,8 @@
 // theme.color is the PWA background and bar colour: the dark background for apps with
 // features.darkOnly (ADR-0011), otherwise the light one (ADR-0008). theme.offlineMeta and theme.offlineStyle
 // are the offline page's colour lines: the renderer has no conditionals, so the variants live here.
+import fs from 'node:fs';
+import path from 'node:path';
 import { serviceHost } from './registry.mjs';
 
 const OFFLINE_THEME = {
@@ -69,6 +71,12 @@ function targetProject(data, target) {
 
 const MOBILE_PROJECT = "{ name: 'mobile', use: { viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true }, ignoreSnapshots: true },";
 
+// The manifest's share_target member, or an empty string when features.shareTarget is off (#1318). A POST with files: sw.js receives it.
+const SHARE_TARGET =
+  ',\n  "share_target": { "action": "/share", "method": "POST", "enctype": "multipart/form-data", "params": { "title": "title", "text": "text", "url": "url", "files": [{ "name": "files", "accept": ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "image/gif"] }] } }';
+// The service worker part that receives the shared POST, or an empty string when the flag is off: sw.js is then unchanged.
+const SHARE_TARGET_SW = fs.readFileSync(path.join(import.meta.dirname, 'share-target-sw.js'), 'utf8').replace(/\r\n/g, '\n');
+
 export function buildVars(data, target, { centralSha, workflowSha = centralSha } = {}) {
   const project = targetProject(data, target);
   return {
@@ -80,6 +88,8 @@ export function buildVars(data, target, { centralSha, workflowSha = centralSha }
     // `true` or `false` as text for templates/app/eslint.config.mjs.tmpl (#1346): the app's features.boundaries, off when unset.
     // The phone-width Playwright project as text, or an empty string when features.mobileE2e is off (#1424).
     e2e: { mobileProject: project?.features?.mobileE2e === true ? MOBILE_PROJECT : '' },
+    sw: { shareTarget: project?.features?.shareTarget === true ? SHARE_TARGET_SW : '' },
+    manifest: { shareTarget: project?.features?.shareTarget === true ? SHARE_TARGET : '' },
     lint: { boundaries: project?.features?.boundaries === true ? 'true' : 'false' },
     target: { repo: target.repo, profile: target.profile },
     central: centralSha ? { sha: centralSha, workflowSha } : undefined,
