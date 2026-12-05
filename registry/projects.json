@@ -265,6 +265,7 @@
         "jobs": false,
         "aiShell": true,
         "webPush": false,
+        "shareTarget": true,
         "bundleBudget": { "entryKb": 231, "totalKb": 233 }
       },
       "skills": [
