@@ -332,6 +332,7 @@
         "aiShell": true,
         "webPush": false,
         "idempotency": true,
+        "shareTarget": true,
         "bundleBudget": { "entryKb": 291, "totalKb": 428 }
       },
       "skills": [
