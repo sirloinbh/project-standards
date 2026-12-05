@@ -59,6 +59,7 @@
         "aiShell": true,
         "webPush": false,
         "screenshots": true,
+        "vitals": true,
         "bundleBudget": { "entryKb": 249, "totalKb": 507 }
       },
       "skills": [
