@@ -376,7 +376,8 @@
       },
       "service": {
         "domain": null,
-        "subdomain": "cert-manager"
+        "subdomain": "cert-manager",
+        "apiBodyMb": 64
       },
       "aws": {
         "prefix": null
