@@ -335,7 +335,7 @@
         "webPush": false,
         "idempotency": true,
         "shareTarget": true,
-        "bundleBudget": { "entryKb": 291, "totalKb": 428 }
+        "bundleBudget": { "entryKb": 223, "totalKb": 428 }
       },
       "skills": [
         "money-ledger-foundation",
@@ -403,7 +403,7 @@
         "aiShell": true,
         "webPush": false,
         "idempotency": true,
-        "bundleBudget": { "entryKb": 214, "totalKb": 217 }
+        "bundleBudget": { "entryKb": 184, "totalKb": 217 }
       },
       "skills": [
         "cert-manager-foundation",
@@ -470,7 +470,7 @@
         "aiShell": true,
         "webPush": true,
         "idempotency": true,
-        "bundleBudget": { "entryKb": 228, "totalKb": 230 }
+        "bundleBudget": { "entryKb": 186, "totalKb": 230 }
       },
       "skills": [
         "plan-routine-foundation",
