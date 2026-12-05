@@ -3,7 +3,7 @@
 // worker keeps them in IndexedDB (database `share-target`, store `shares`) and redirects to /share?id=<id>, where the app's /share
 // route reads them once with readShare() from lib/share-target.ts. Only text and raster images are kept: at most 3 files of 5 MB,
 // of the types in SHARE_TYPES (never SVG); the rest is dropped and counted in `skipped`. Entries older than an hour are deleted.
-/* global indexedDB, crypto */ // Service worker globals for ESLint.
+/* global indexedDB */ // Service worker globals for ESLint.
 const SHARE_DB = 'share-target';
 const SHARE_STORE = 'shares';
 const SHARE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'image/gif'];
@@ -57,7 +57,7 @@ async function handleShare(request) {
     const form = await request.formData();
     const sent = form.getAll('files').filter((file) => file && typeof file === 'object' && typeof file.size === 'number');
     const kept = sent.filter((file) => SHARE_TYPES.includes(file.type) && file.size > 0 && file.size <= SHARE_MAX_BYTES).slice(0, SHARE_MAX_FILES);
-    const id = crypto.randomUUID();
+    const id = self.crypto.randomUUID();
     await saveShare({
       id,
       createdAt: Date.now(),

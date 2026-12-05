@@ -77,12 +77,13 @@ function loadWorker(source, indexedDB = fakeIdb()) {
   const listeners = {};
   const self = {
     location: { origin: 'https://app.example' },
+    crypto,
     registration: {},
     clients: { claim: async () => {} },
     skipWaiting: async () => {},
     addEventListener: (type, fn) => (listeners[type] ??= []).push(fn),
   };
-  vm.runInNewContext(source, { self, caches: {}, URL, Response, fetch: async () => {}, indexedDB, crypto, Date });
+  vm.runInNewContext(source, { self, caches: {}, URL, Response, fetch: async () => {}, indexedDB, Date });
   const send = async (request) => {
     let answer;
     const event = { request, respondWith: (p) => (answer = p) };
@@ -227,4 +228,11 @@ test('readSharedContent cuts very long text', () => {
   const shared = readSharedContent(`?text=${'a'.repeat(MAX_SHARED_LENGTH + 500)}`);
   assert.equal(shared.text.length, MAX_SHARED_LENGTH);
   assert.ok(shared.combined.length <= MAX_SHARED_LENGTH);
+});
+
+test('the receiver declares only globals the app eslint config does not already know (no-redeclare, money-ledger#493)', () => {
+  const source = fs.readFileSync(path.join(root, 'scripts/lib/share-target-sw.js'), 'utf8');
+  const declared = [...source.matchAll(/\/\* global ([^*]*)\*\//g)].flatMap((m) => m[1].split(',').map((name) => name.trim()));
+  assert.deepEqual(declared, ['indexedDB']);
+  assert.match(source, /self\.crypto\.randomUUID\(\)/);
 });
