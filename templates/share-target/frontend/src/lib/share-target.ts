@@ -70,7 +70,10 @@ function wait<T>(request: IDBRequest<T>): Promise<T> {
 function asFiles(value: unknown): SharedFile[] {
   if (!Array.isArray(value)) return [];
   return value
-    .filter((f): f is SharedFile => !!f && typeof f.name === 'string' && typeof f.type === 'string' && f.blob instanceof Blob)
+    .filter(
+      (f): f is SharedFile =>
+        !!f && typeof f.name === 'string' && typeof f.type === 'string' && f.blob instanceof Blob,
+    )
     .map((f) => ({ name: f.name, type: f.type, blob: f.blob }));
 }
 
@@ -85,11 +88,21 @@ export async function takeShare(id: string, idb: IDBFactory = indexedDB): Promis
     const record = (await wait(store.get(id))) as Record<string, unknown> | undefined;
     if (!record) return null;
     await wait(store.delete(id));
-    const base = readSharedContent(`?${new URLSearchParams({ title: String(record.title ?? ''), text: String(record.text ?? ''), url: String(record.url ?? '') })}`);
+    const base = readSharedContent(
+      `?${new URLSearchParams({ title: String(record.title ?? ''), text: String(record.text ?? ''), url: String(record.url ?? '') })}`,
+    );
     const files = asFiles(record.files);
     if (!base && files.length === 0) return null;
     const skipped = typeof record.skipped === 'number' ? record.skipped : 0;
-    return { title: base?.title ?? '', text: base?.text ?? '', url: base?.url ?? '', combined: base?.combined ?? '', files, skipped, failed: false };
+    return {
+      title: base?.title ?? '',
+      text: base?.text ?? '',
+      url: base?.url ?? '',
+      combined: base?.combined ?? '',
+      files,
+      skipped,
+      failed: false,
+    };
   } finally {
     db.close();
   }
@@ -103,7 +116,8 @@ export async function readShare(search: string, idb?: IDBFactory): Promise<Share
   const params = new URLSearchParams(search);
   const id = params.get('id');
   if (id) return takeShare(id, idb);
-  if (params.get('failed') === '1') return { title: '', text: '', url: '', combined: '', files: [], skipped: 0, failed: true };
+  if (params.get('failed') === '1')
+    return { title: '', text: '', url: '', combined: '', files: [], skipped: 0, failed: true };
   const content = readSharedContent(search);
   return content ? { ...content, files: [], skipped: 0, failed: false } : null;
 }
