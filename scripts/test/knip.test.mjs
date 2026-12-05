@@ -60,7 +60,7 @@ test('knip skips the delivered UI kit code: one pattern per component folder, ex
   assert.deepEqual(ignore.slice(-5), ['frontend/src/components/chart/**', 'frontend/src/lib/icon-rules.mjs', 'frontend/src/lib/share-target.ts', 'frontend/src/lib/web-push.ts', 'frontend/src/sign-in.tsx']);
   assert.equal(ignore.filter((p) => p === 'frontend/src/components/ui/**').length, 1, 'an entry the template has is not repeated');
   // One string per line with the template's indentation, so the apps' Prettier check keeps passing.
-  assert.match(out, /\n    "e2e\/support\/\*\*",\n    "frontend\/src\/components\/chart\/\*\*",\n    "frontend\/src\/lib\/icon-rules\.mjs",\n    "frontend\/src\/lib\/web-push\.ts",\n    "frontend\/src\/sign-in\.tsx"\n  \],/);
+  assert.match(out, /\n    "e2e\/support\/\*\*",\n    "frontend\/src\/components\/chart\/\*\*",\n    "frontend\/src\/lib\/icon-rules\.mjs",\n    "frontend\/src\/lib\/share-target\.ts",\n    "frontend\/src\/lib\/web-push\.ts",\n    "frontend\/src\/sign-in\.tsx"\n  \],/);
   assert.equal(addKnipIgnores(template, ['frontend/src/components/ui/**']), template, 'nothing to add keeps the text');
   assert.throws(() => addKnipIgnores('{ "ignore": [".standards/**"] }', ['a.ts']), /one string per line/);
 });
