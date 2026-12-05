@@ -38,7 +38,8 @@ LCP p75 2100 ms (212 samples)
 
 1. Put `VITALS_SQL` into the app's next migration.
 2. In the backend, under the guarded `/api` router: `registerVitalsRoutes(app, { db: pool })`.
-3. In `frontend/src/main.tsx`: `import { reportWebVitals } from './lib/vitals'` and call `reportWebVitals()` once.
-4. Set `"vitals": true` in the app's `features` in `registry/projects.json`.
+3. `frontend/src/main.tsx` is a managed file, so call the reporter from the app's own code: `import { reportWebVitals } from './lib/vitals'` in `frontend/src/app.tsx` and call it once in a `useEffect(() => { reportWebVitals(); }, [])` of the top component (workout-memo does this).
+4. Add the route to the app's contract documents: a `POST /api/vitals` row in `docs/api.md` and in the OpenAPI operation table, or the contract tests fail.
+5. Set `"vitals": true` in the app's `features` in `registry/projects.json`.
 
 Good values (75th percentile, Google's thresholds): LCP 2500 ms or less, INP 200 ms or less, CLS 0.1 or less. The tests are `scripts/test/vitals.test.mjs` and `scripts/test/deploy-report.test.mjs`.
