@@ -12,7 +12,7 @@
 
 | Piece | State |
 |---|---|
-| Service worker | Pages network-only with the offline notice; `/assets/` cache first; `/api/` and every non-GET request are not touched ([`sw.js`](../../templates/app/frontend/public/sw.js)) |
+| Service worker | Pages network-only with the offline notice; `/assets/` cache first; `/api/` and every non-GET request are not touched ([`sw.js`](../../templates/app/frontend/public/sw.js.tmpl)) |
 | Client writes | `useApiMutation` ([`query.ts`](../../templates/query/frontend/src/lib/query.ts)) sends a write with optional `headers` (#979) |
 | Idempotency keys on create routes | Read by 2 routes in 2 apps: workout-memo's workout save and health-log's meal add. The other create routes (about 46 in money-ledger, 14 in cert-manager, 15 in plan-routine, plus study-log, life-journal and dev-career-portfolio) have none; plan-routine#405 is open for it |
 | Client-side queue | None |
