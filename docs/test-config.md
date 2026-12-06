@@ -75,7 +75,7 @@ These are the versions installed in workout-memo's `package-lock.json` (2026-10-
 | e2e | root devDependencies | `@types/node` | 24.19.2 | `types: ["node"]` in `e2e/tsconfig.json` |
 | e2e | `backend` devDependencies | `tsx` | 4.23.15 | `npx --no-install tsx backend/src/server.ts` in `webServer` |
 
-- workout-memo uses `@testing-library/user-event` (14.6.7), but the templates and common UI tests do not need it. Bring it in only when an app uses it.
+- Every app has `@testing-library/user-event` (14.6.8), because the delivered UI kit tests use it (design-system 1.4.1, #1517).
 - `vite`, `typescript`, and `react`, which are not in the table, are already in every app. Major versions follow the unification table in the [dependency policy](dependency-policy.md).
 - A backend that already has `tsx` is left as is.
 

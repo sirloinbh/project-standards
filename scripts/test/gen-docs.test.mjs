@@ -55,6 +55,6 @@ test('docs/versions.md lists every shared app dependency with its file and secti
   assert.ok(text.split('\n').includes(`| \`vite\` | ${vite} | \`frontend/package.json\` | devDependencies |`));
   assert.match(text, /\| Image playwright \| `mcr\.microsoft\.com\/playwright:v[\d.]+-noble` \(digest pinned\) \|/);
   const count = [data.versions.dependencies, data.versions.optionalDependencies].flatMap((d) => Object.values(d).flatMap((s) => Object.values(s).flatMap(Object.keys))).length;
-  assert.match(text, /## Optional app dependencies[\s\S]*`@testing-library\/user-event`/);
+  assert.match(text, /## Optional app dependencies[\s\S]*`@vitest\/coverage-v8`/);
   assert.equal(text.split('\n').filter((l) => /\| `[^`]+` \| [\d.]+ \| `[a-z/]*package\.json` \|/.test(l)).length, count);
 });
