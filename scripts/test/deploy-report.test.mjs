@@ -99,3 +99,21 @@ test('report.sh vitals prints the percentiles, or says none were recorded (#1344
   assert.match(reportRun(['vitals']).stdout, /^no web vitals recorded/);
   assert.equal(reportRun(['vitals']).notify, '', 'it sends nothing');
 });
+
+test('the sent report adds the new feedback count and the usage counts, and nothing when the tables answer nothing (#1328)', { skip: !has('bash') && 'bash not found' }, () => {
+  const sent = reportRun([], { feedback: '3\n', usage: 'save-workout 12, add-meal 4\n' });
+  assert.equal(sent.status, 0);
+  assert.match(sent.notify, /\nfeedback \(24h\): 3 new\nusage \(2 days\): save-workout 12, add-meal 4\|/);
+  const none = reportRun([], { feedback: '0\n', usage: '\n' });
+  assert.equal(none.notify.includes('feedback'), false, 'no new feedback adds no line');
+  assert.equal(none.notify.includes('usage'), false, 'no usage adds no line');
+  assert.equal(reportRun([]).notify.includes('usage'), false, 'missing tables add nothing');
+  assert.equal(reportRun([], { feedback: 'ERROR: relation does not exist\n' }).notify.includes('feedback'), false, 'text that is not a number is ignored');
+  assert.equal(reportRun(['line'], { feedback: '3\n', usage: 'a 1\n' }).stdout.includes('usage'), false, 'line stays one line');
+});
+
+test('report.sh usage prints the counts, or says none were recorded, and sends nothing (#1328)', { skip: !has('bash') && 'bash not found' }, () => {
+  assert.equal(reportRun(['usage'], { feedback: '2\n', usage: 'save-workout 5\n' }).stdout, 'feedback (24h): 2 new\nusage (2 days): save-workout 5\n');
+  assert.match(reportRun(['usage']).stdout, /^no feedback or usage recorded/);
+  assert.equal(reportRun(['usage']).notify, '', 'it sends nothing');
+});
