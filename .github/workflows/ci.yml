@@ -56,6 +56,11 @@ jobs:
         working-directory: ${{ runner.temp }}/scaffold
       - run: npm run test -w backend
         working-directory: ${{ runner.temp }}/scaffold
+      # The managed lint rules fire in real ESLint (#1346, #1406): the icon map, route and feature boundaries. Boundaries are
+      # off by default, so the step turns them on in the scaffold copy first.
+      - run: |
+          sed -i 's/boundaries: false/boundaries: true/' "$RUNNER_TEMP/scaffold/eslint.config.mjs"
+      - run: node scripts/scaffold-lint-fixtures.mjs "$RUNNER_TEMP/scaffold"
 
   # Comments on the pull request which files each downstream repo would receive, change or lose (#1056).
   # Only this job may write to the PR, and it never runs for a pull request from a fork.
