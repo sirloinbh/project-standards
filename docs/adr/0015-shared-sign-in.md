@@ -60,3 +60,7 @@
 | #566 | The middleware checks the session over the `shared-auth` network and caches the result |
 | #565 | The shared session cookie is the only cross-app cookie |
 | #558 | The MCP authorization server is this service; scopes are `<app>:read` and `<app>:write` |
+
+## Amendment: per-user data (#1350, 2026-12-07)
+
+The decision above settles who signs in. It does not scope an app's data to the user, and no table had a user column. Once more than one user can sign in (#1320), every app table of user data follows [user-data.md](../user-data.md): a `user_id` column backfilled with the owner, queries scoped to `req.user.id`, and Postgres row-level security keyed on `app.user_id` set per transaction as the second guard, proved by one shared cross-user test. The "one owner user" row of the permission model stays true until #1320 ships; this amendment adds no permission or role.
