@@ -31,6 +31,7 @@ This standard is based on the workout-memo structure. New projects follow it as 
 │  │  ├─ standard/web-push.ts               # centrally managed with features.webPush: Web Push routes and send (#1315)
 │  │  ├─ standard/idempotency.ts            # centrally managed with features.idempotency: the Idempotency-Key middleware for create routes (#1466)
 │  │  ├─ standard/user-data.ts              # centrally managed with features.userData: withUser, the user_id migration recipe and the cross-user test (#1350)
+│  │  ├─ standard/user-settings.ts          # centrally managed with features.userSettings: per-user time zone, weight unit and currency (#1327)
 │  │  ├─ standard/openapi.ts  standard/openapi-cli.ts # centrally managed: OpenAPI builder on z.toJSONSchema and its command (#679)
 │  │  ├─ openapi.ts  openapi-cli.ts         # the app's operation table (exports `document`) and a one-line CLI entry (docs/openapi.json)
 │  │  ├─ domain.ts                          # domain rules and validation
