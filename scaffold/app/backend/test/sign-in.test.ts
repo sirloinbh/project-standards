@@ -72,7 +72,7 @@ test('a write that a browser marks cross-site is refused with 403, other writes 
       });
     }
     // Same-origin and header-less requests are not refused here: they get as far as the session check.
-    for (const headers of [{ 'sec-fetch-site': 'same-origin' }, {}])
+    for (const headers of [{ 'sec-fetch-site': 'same-origin' }, {}] as Record<string, string>[])
       assert.notEqual((await post(headers)).status, 403);
   } finally {
     server.close();
