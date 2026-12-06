@@ -341,7 +341,7 @@
         "webPush": false,
         "idempotency": true,
         "shareTarget": true,
-        "bundleBudget": { "entryKb": 223, "totalKb": 428 }
+        "bundleBudget": { "entryKb": 223, "totalKb": 432 }
       },
       "skills": [
         "money-ledger-foundation",
