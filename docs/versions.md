@@ -68,6 +68,7 @@ External dependencies that the 8 apps and the scaffold use at the same version, 
 | `@testing-library/dom` | 10.4.2 | `frontend/package.json` | devDependencies |
 | `@testing-library/jest-dom` | 7.0.1 | `frontend/package.json` | devDependencies |
 | `@testing-library/react` | 16.3.3 | `frontend/package.json` | devDependencies |
+| `@testing-library/user-event` | 14.6.8 | `frontend/package.json` | devDependencies |
 | `@types/react` | 19.3.0 | `frontend/package.json` | devDependencies |
 | `@types/react-dom` | 19.3.0 | `frontend/package.json` | devDependencies |
 | `@vitejs/plugin-react` | 5.2.0 | `frontend/package.json` | devDependencies |
@@ -94,5 +95,4 @@ Used by only some apps. The sync writes the version below only into an app whose
 |---|---|---|---|
 | `@tanstack/react-query` | 5.104.1 | `frontend/package.json` | dependencies |
 | `zod` | 4.6.7 | `frontend/package.json` | dependencies |
-| `@testing-library/user-event` | 14.6.8 | `frontend/package.json` | devDependencies |
 | `@vitest/coverage-v8` | 5.0.3 | `frontend/package.json` | devDependencies |
