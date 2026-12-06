@@ -20,7 +20,7 @@ for (const file of files) {
     const direct = text
       .split(/\r?\n/)
       .map((line, i) => ({ line, n: i + 1 }))
-      .filter(({ line }) => /connectionString:\s*process\.env\.TEST_DATABASE_URL/.test(line));
+      .filter(({ line }) => /connectionString:\s*process\.env(?:\.TEST_DATABASE_URL|\['TEST_DATABASE_URL'\])/.test(line));
     assert.deepEqual(
       direct.map((d) => `${file}:${d.n}`),
       [],

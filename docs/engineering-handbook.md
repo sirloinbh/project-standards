@@ -101,6 +101,12 @@ frontend/src/
 - The rules read paths only: an app without `routes/<feature>.ts` or feature folders is not affected, so turn the flag on in the PR that finishes the split, with the lint passing.
 - The icon rule of the design system (`iconImportConfig()`) uses the same ESLint rule (`no-restricted-imports`). ESLint keeps only the last value for a file, so the config takes it as the option `iconImports` and merges the two. Never add a second entry that sets `no-restricted-imports`.
 
+## Strictest TypeScript (opt-in per app)
+
+`@sirloinbh/tsconfig` 1.1.0 has a `strictest` preset (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`, `noFallthroughCasesInSwitch`, `noPropertyAccessFromIndexSignature`). Set `features.strictestTsconfig: true` in `registry/projects.json` and the managed `backend/tsconfig.json` and `frontend/tsconfig.json` extend it after their entry preset (#1506). The flag is off by default and an app turns it on in its own PR, after its own code compiles under it. The managed backend files, the `standard/` tests and the auth-client types compile under it; the shared UI kit and its `lib/` files follow when design-system releases the same fixes. The compliance report column "Strict tsconfig" shows how many of the app's tsconfig files extend the preset.
+
+Habits the preset asks for: read an environment variable or an index-signature key with brackets (`process.env['HOST']`), handle the `undefined` that an index or `.at()` read returns, and do not assign `undefined` to an optional property (leave the key out, or declare it `?: T | undefined`).
+
 ## Unsafe HTML and SQL (lint)
 
 `@sirloinbh/eslint-config` 1.3.0 fails lint on two forms (#1409). There is no option: they are on for every app, because one cross-site scripting hole is valuable while the session cookie is valid on every subdomain (docs/security/threat-model.md).

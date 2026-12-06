@@ -6,33 +6,33 @@ export type UserState =
   | { status: 'signed-out'; user: null }
   | { status: 'error'; user: null };
 
-type FetchLike = (url: string, init?: Record<string, unknown>) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
+type FetchLike = (url: string, init?: Record<string, unknown> | undefined) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 
-type RequestLike = { originalUrl?: string; url?: string; headers?: { cookie?: string }; user?: User };
+type RequestLike = { originalUrl?: string | undefined; url?: string | undefined; headers?: { cookie?: string | undefined } | undefined; user?: User | undefined };
 type ResponseLike = { status(code: number): ResponseLike; json(body: unknown): unknown };
 
 export type AuthMiddlewareOptions = {
   /** The auth service on the shared-auth Docker network, for example http://shared-auth-api:3110 */
   authUrl: string;
-  fetch?: FetchLike;
+  fetch?: FetchLike | undefined;
   /** How long a successful check is reused, in milliseconds. Default 30000 */
-  cacheMs?: number;
+  cacheMs?: number | undefined;
   /** Timeout of one check, in milliseconds. Default 3000 */
-  timeoutMs?: number;
+  timeoutMs?: number | undefined;
   /** Paths that need no session. Default ['/api/health'] */
-  publicPaths?: string[];
-  maxCached?: number;
-  now?: () => number;
+  publicPaths?: string[] | undefined;
+  maxCached?: number | undefined;
+  now?: (() => number) | undefined;
 };
 
 export const SESSION_COOKIES: readonly string[];
 export function sessionCookies(header: string | undefined): string;
 export function createAuthMiddleware(options: AuthMiddlewareOptions): (req: RequestLike, res: ResponseLike, next: () => void) => Promise<unknown>;
 export function meHandler(req: RequestLike, res: ResponseLike): void;
-export function fetchUser(options?: { meUrl?: string; fetch?: FetchLike }): Promise<Exclude<UserState, { status: 'loading' }>>;
+export function fetchUser(options?: { meUrl?: string | undefined; fetch?: FetchLike | undefined }): Promise<Exclude<UserState, { status: 'loading' }>>;
 export function signInUrl(authOrigin: string, returnTo: string): string;
 export function signOutUrl(authOrigin: string, returnTo: string): string;
 export function createUseUser(react: {
   useState: <S>(initial: S) => [S, (next: S) => void];
   useEffect: (effect: () => void | (() => void), deps: unknown[]) => void;
-}): (options?: { meUrl?: string; fetch?: FetchLike }) => UserState;
+}): (options?: { meUrl?: string | undefined; fetch?: FetchLike | undefined }) => UserState;

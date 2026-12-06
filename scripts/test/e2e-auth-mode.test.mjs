@@ -15,5 +15,5 @@ test('the e2e API webServer sets an explicit local auth mode', () => {
 });
 
 test('the mode the e2e config sets is one that auth.ts accepts as local', () => {
-  assert.match(auth, /env\.AUTH_DISABLED === '1'/);
+  assert.match(auth, /env(?:\.AUTH_DISABLED|\['AUTH_DISABLED'\]) === '1'/);
 });
