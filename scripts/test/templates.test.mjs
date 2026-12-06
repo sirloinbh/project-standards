@@ -209,12 +209,20 @@ test('the frontend zod field is not recorded for an app without features.contrac
 });
 
 test('eslint.config.mjs passes the features.boundaries flag as text, off unless the app turns it on (#1346)', () => {
-  assert.match(byPath['eslint.config.mjs'].content, /boundaries: false }/);
+  assert.match(byPath['eslint.config.mjs'].content, /boundaries: false, iconImports/);
   const target = data.sync.targets.find((t) => t.project === 'study-log');
   const on = structuredClone(data);
   on.projects.projects.find((p) => p.name === 'study-log').features.boundaries = true;
   const files = renderProfile({ root, profile: 'app', folders: ['common', 'deploy', 'app'], vars: buildVars(on, target, { centralSha: 'abcdef1234567' }) });
-  assert.match(files.find((p) => p.path === 'eslint.config.mjs').content, /boundaries: true }/);
+  assert.match(files.find((p) => p.path === 'eslint.config.mjs').content, /boundaries: true, iconImports/);
+});
+
+test('eslint.config.mjs turns on the design-system icon rule through the iconImports option, not a second entry (#1406)', () => {
+  const config = byPath['eslint.config.mjs'].content;
+  assert.match(config, /import \{ iconImportConfig \} from '\.\/frontend\/src\/lib\/icon-rules\.mjs';/);
+  assert.match(config, /iconImports: iconImportConfig\(\{ ignores: \['\*\*\/lib\/icons\.ts', '\*\*\/lib\/apps\.ts'\] \}\) \}/);
+  // A second entry setting no-restricted-imports would cancel the boundary rules (the last value wins).
+  assert.doesNotMatch(config, /\),\s*iconImportConfig\(/);
 });
 
 test('the managed tsconfig.json files extend the strictest preset only when features.strictestTsconfig is on (#1506)', () => {
