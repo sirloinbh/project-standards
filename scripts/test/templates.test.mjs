@@ -216,3 +216,15 @@ test('eslint.config.mjs passes the features.boundaries flag as text, off unless 
   const files = renderProfile({ root, profile: 'app', folders: ['common', 'deploy', 'app'], vars: buildVars(on, target, { centralSha: 'abcdef1234567' }) });
   assert.match(files.find((p) => p.path === 'eslint.config.mjs').content, /boundaries: true }/);
 });
+
+test('the managed tsconfig.json files extend the strictest preset only when features.strictestTsconfig is on (#1506)', () => {
+  const extendsOf = (list, file) => JSON.parse(list.find((p) => p.path === file).content.replace(/^\/\/.*\n/, '')).extends;
+  assert.equal(extendsOf(rendered, 'backend/tsconfig.json'), '@sirloinbh/tsconfig/node-api.json');
+  assert.equal(extendsOf(rendered, 'frontend/tsconfig.json'), '@sirloinbh/tsconfig/react-app.json');
+  const target = data.sync.targets.find((t) => t.project === 'study-log');
+  const on = structuredClone(data);
+  on.projects.projects.find((p) => p.name === 'study-log').features.strictestTsconfig = true;
+  const files = renderProfile({ root, profile: 'app', folders: ['common', 'deploy', 'app'], vars: buildVars(on, target, { centralSha: 'abcdef1234567' }) });
+  assert.deepEqual(extendsOf(files, 'backend/tsconfig.json'), ['@sirloinbh/tsconfig/node-api.json', '@sirloinbh/tsconfig/strictest.json']);
+  assert.deepEqual(extendsOf(files, 'frontend/tsconfig.json'), ['@sirloinbh/tsconfig/react-app.json', '@sirloinbh/tsconfig/strictest.json']);
+});

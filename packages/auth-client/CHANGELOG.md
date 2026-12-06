@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- Types only (#1506): every optional property of the request, the options and `fetchUser` also accepts `undefined`, so an Express `Request` (`headers.cookie: string | undefined`) is assignable to the handlers and callers may pass `undefined` explicitly under `exactOptionalPropertyTypes` (the strictest tsconfig preset). No change at run time.
+
 ## 1.1.0
 
 - `createAuthMiddleware` sends the request's ID (`res.locals.requestId`, set by `requestLog`) to the auth service as `X-Request-Id` when it is a valid ID (`^[\w.-]{1,128}$`), so a failed session check (503) can be matched to the auth service's log (#1082). No header without an ID. No change to the options or the answers.

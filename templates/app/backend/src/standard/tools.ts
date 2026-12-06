@@ -18,8 +18,8 @@ type StandardResult<T> = { value: T; issues?: undefined } | { issues: readonly {
 export type ToolInput<T = unknown> = {
   readonly '~standard': {
     validate: (value: unknown) => StandardResult<T> | Promise<StandardResult<T>>;
-    jsonSchema?: { input: (options: { target: 'draft-2020-12' }) => Record<string, unknown> };
-    types?: { readonly input: unknown; readonly output: T };
+    jsonSchema?: { input: (options: { target: 'draft-2020-12' }) => Record<string, unknown> } | undefined;
+    types?: { readonly input: unknown; readonly output: T } | undefined;
   };
 };
 type Output<S> = S extends ToolInput<infer T> ? T : never;
@@ -31,7 +31,7 @@ export type ToolOutcome = {
   /** The JSON answer for the AI. */
   result: unknown;
   /** For the audit row: the record the tool read or changed, and small before/after summaries. */
-  entityId?: string | number | null;
+  entityId?: string | number | null | undefined;
   before?: unknown;
   after?: unknown;
 };
@@ -48,7 +48,7 @@ export type Tool<S extends ToolInput = ToolInput, D extends AuditDb = AuditDb> =
   action: AuditEntry['action'];
   entity: string;
   /** Marks a tool that deletes or overwrites data; clients ask before running it. */
-  destructive?: boolean;
+  destructive?: boolean | undefined;
   /** `db` is the transaction client for a write tool and the pool for a read tool. */
   run: (input: Output<S>, context: { db: D; caller: ToolCaller }) => Promise<ToolOutcome>;
 };
@@ -255,10 +255,10 @@ export function registerToolRoutes<D extends AuditDb>(
 
   app.post('/internal/tools/:name', async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const who = caller(req, ctx, String(req.params.name));
-      const tool = byName.get(String(req.params.name));
+      const who = caller(req, ctx, String(req.params['name']));
+      const tool = byName.get(String(req.params['name']));
       if (!tool) throw new CallError(404, 'Tool not found');
-      const requestId: unknown = res.locals.requestId;
+      const requestId: unknown = res.locals['requestId'];
       const audit = {
         actor: { type: 'ai-tool', id: who.owner, client: who.client, tool: tool.name },
         action: tool.action,

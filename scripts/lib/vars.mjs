@@ -77,6 +77,12 @@ const SHARE_TARGET =
 // The service worker part that receives the shared POST, or an empty string when the flag is off: sw.js is then unchanged.
 const SHARE_TARGET_SW = fs.readFileSync(path.join(import.meta.dirname, 'share-target-sw.js'), 'utf8').replace(/\r\n/g, '\n');
 
+/** The JSON value of `extends` in a managed tsconfig.json: a string, or an array with the strictest preset last (TypeScript 5.0+). */
+export function tsconfigExtends(entry, project) {
+  const base = `@sirloinbh/tsconfig/${entry}.json`;
+  return project?.features?.strictestTsconfig === true ? JSON.stringify([base, '@sirloinbh/tsconfig/strictest.json']) : JSON.stringify(base);
+}
+
 export function buildVars(data, target, { centralSha, workflowSha = centralSha } = {}) {
   const project = targetProject(data, target);
   return {
@@ -91,6 +97,9 @@ export function buildVars(data, target, { centralSha, workflowSha = centralSha }
     sw: { shareTarget: project?.features?.shareTarget === true ? SHARE_TARGET_SW : '' },
     manifest: { shareTarget: project?.features?.shareTarget === true ? SHARE_TARGET : '' },
     lint: { boundaries: project?.features?.boundaries === true ? 'true' : 'false' },
+    // The `extends` value of the managed tsconfig.json files (#1506): the entry preset alone, or the entry preset and the strictest
+    // preset when features.strictestTsconfig is on.
+    tsconfig: { backendExtends: tsconfigExtends('node-api', project), frontendExtends: tsconfigExtends('react-app', project) },
     target: { repo: target.repo, profile: target.profile },
     central: centralSha ? { sha: centralSha, workflowSha } : undefined,
     theme: { color: project?.features?.darkOnly ? '#0a0a0a' : '#ffffff', ...OFFLINE_THEME[project?.features?.darkOnly ? 'dark' : 'system'] },
