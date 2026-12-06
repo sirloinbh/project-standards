@@ -320,6 +320,7 @@
         "prefix": null
       },
       "features": {
+        "strictestTsconfig": "backend",
         "e2e": true,
         "e2eVisual": false,
         "mobileE2e": true,
@@ -390,6 +391,7 @@
         "prefix": null
       },
       "features": {
+        "strictestTsconfig": "backend",
         "e2e": true,
         "e2eVisual": false,
         "mobileE2e": true,
@@ -458,6 +460,7 @@
         "prefix": null
       },
       "features": {
+        "strictestTsconfig": "backend",
         "e2e": true,
         "e2eVisual": false,
         "mobileE2e": true,
@@ -526,6 +529,7 @@
         "prefix": null
       },
       "features": {
+        "strictestTsconfig": "backend",
         "e2e": true,
         "e2eVisual": false,
         "mobileE2e": true,
