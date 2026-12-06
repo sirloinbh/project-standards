@@ -744,9 +744,9 @@
         "query": true,
         "knipStrict": true,
         "darkOnly": false,
-        "jobs": false,
+        "jobs": true,
         "aiShell": true,
-        "webPush": false
+        "webPush": true
       },
       "skills": [
         "home-foundation",
