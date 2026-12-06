@@ -23,10 +23,10 @@ const byPath = Object.fromEntries(rendered.map((f) => [f.path, f]));
 
 test('an optional dependency is written only into a package.json that already lists it (#704)', () => {
   const index = loadIndex(root);
-  const versions = { ...data.versions, optionalDependencies: { frontend: { devDependencies: { '@testing-library/user-event': '14.6.8' } } } };
-  const has = { devDependencies: { '@testing-library/user-event': '14.6.7' } };
-  const key = 'devDependencies.@testing-library/user-event';
-  assert.equal(sharedDependencyFields(index, 'app', versions, (t) => (t === 'frontend/package.json' ? has : null))['frontend/package.json'][key], '14.6.8');
+  const versions = { ...data.versions, optionalDependencies: { frontend: { devDependencies: { '@vitest/coverage-v8': '5.0.3' } } } };
+  const has = { devDependencies: { '@vitest/coverage-v8': '5.0.2' } };
+  const key = 'devDependencies.@vitest/coverage-v8';
+  assert.equal(sharedDependencyFields(index, 'app', versions, (t) => (t === 'frontend/package.json' ? has : null))['frontend/package.json'][key], '5.0.3');
   assert.equal(sharedDependencyFields(index, 'app', versions, () => null)['frontend/package.json'][key], undefined, 'an app without the package gets nothing');
   assert.equal(sharedDependencyFields(index, 'app', versions, () => ({ dependencies: {} }))['frontend/package.json'][key], undefined);
   const both = { ...data.versions, optionalDependencies: { frontend: { devDependencies: { vite: '6.4.5' } } } };
