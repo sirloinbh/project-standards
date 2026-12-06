@@ -104,7 +104,7 @@ test('section files keep what the project added below the marker', () => {
 
 test('package.json fields are rendered from versions.json for all three package files', () => {
   const expected = { packageManager: 'npm@11.19.0', 'engines.node': '24.21.0', 'engines.npm': '11.19.0' };
-  const tsconfig = { 'devDependencies.@sirloinbh/tsconfig': '1.0.0' };
+  const tsconfig = { 'devDependencies.@sirloinbh/tsconfig': '1.1.0' };
   const shared = sharedDependencyFields(loadIndex(root), 'app', data.versions);
   assert.deepEqual(byPath['backend/package.json'], { path: 'backend/package.json', source: 'templates/index.json', mode: 'fields', fields: { ...expected, 'dependencies.@sirloinbh/auth-client': data.versions.packages['@sirloinbh/auth-client'], 'dependencies.@sirloinbh/goal-levels': data.versions.packages['@sirloinbh/goal-levels'], ...tsconfig, ...shared['backend/package.json'] } });
   assert.deepEqual(byPath['frontend/package.json'], {
