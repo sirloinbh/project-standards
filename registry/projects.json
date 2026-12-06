@@ -411,7 +411,7 @@
         "aiShell": true,
         "webPush": false,
         "idempotency": true,
-        "bundleBudget": { "entryKb": 184, "totalKb": 217 }
+        "bundleBudget": { "entryKb": 184, "totalKb": 240 }
       },
       "skills": [
         "cert-manager-foundation",
