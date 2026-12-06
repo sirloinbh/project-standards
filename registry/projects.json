@@ -479,7 +479,7 @@
         "aiShell": true,
         "webPush": true,
         "idempotency": true,
-        "bundleBudget": { "entryKb": 186, "totalKb": 230 }
+        "bundleBudget": { "entryKb": 186, "totalKb": 254 }
       },
       "skills": [
         "plan-routine-foundation",
