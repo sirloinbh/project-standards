@@ -23,6 +23,12 @@ test('fails on missing or non-scalar variables and names the file', () => {
   });
 });
 
+test('keeps a JSX object literal such as style={{ height }} as code, not a variable (#1510)', () => {
+  const tsx = '<div style={{ height }} /><span style={{ height: 1 }} />';
+  assert.equal(renderText(tsx, vars), tsx);
+  assert.throws(() => renderText('x {{ports}}', vars, 'f'), /undefined template variable\(s\): ports/);
+});
+
 test('picks a comment style per file type', () => {
   assert.equal(commentStyle('.editorconfig'), 'hash');
   assert.equal(commentStyle('frontend/Dockerfile'), 'hash');
