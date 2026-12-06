@@ -44,6 +44,7 @@
       "features": {
         "e2e": true,
         "e2eVisual": true,
+        "mobileE2e": true,
         "openapi": true,
         "contract": true,
         "ui": true,
@@ -184,6 +185,7 @@
       "features": {
         "e2e": true,
         "e2eVisual": false,
+        "mobileE2e": true,
         "openapi": true,
         "contract": true,
         "ui": true,
@@ -251,6 +253,7 @@
       "features": {
         "e2e": true,
         "e2eVisual": false,
+        "mobileE2e": true,
         "openapi": true,
         "contract": false,
         "ui": true,
@@ -319,6 +322,7 @@
       "features": {
         "e2e": true,
         "e2eVisual": false,
+        "mobileE2e": true,
         "openapi": true,
         "contract": true,
         "ui": true,
@@ -388,6 +392,7 @@
       "features": {
         "e2e": true,
         "e2eVisual": false,
+        "mobileE2e": true,
         "openapi": true,
         "contract": false,
         "ui": true,
@@ -455,6 +460,7 @@
       "features": {
         "e2e": true,
         "e2eVisual": false,
+        "mobileE2e": true,
         "openapi": true,
         "contract": false,
         "ui": true,
@@ -522,6 +528,7 @@
       "features": {
         "e2e": true,
         "e2eVisual": false,
+        "mobileE2e": true,
         "openapi": true,
         "contract": false,
         "ui": true,
@@ -588,6 +595,7 @@
       "features": {
         "e2e": true,
         "e2eVisual": false,
+        "mobileE2e": true,
         "openapi": true,
         "contract": false,
         "ui": true,
@@ -655,6 +663,7 @@
       "features": {
         "e2e": true,
         "e2eVisual": false,
+        "mobileE2e": true,
         "openapi": true,
         "contract": false,
         "ui": true,
