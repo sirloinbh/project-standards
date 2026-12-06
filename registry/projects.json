@@ -270,7 +270,7 @@
         "aiShell": true,
         "webPush": false,
         "shareTarget": true,
-        "bundleBudget": { "entryKb": 231, "totalKb": 233 }
+        "bundleBudget": { "entryKb": 186, "totalKb": 257 }
       },
       "skills": [
         "life-journal-foundation",
