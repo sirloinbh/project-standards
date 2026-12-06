@@ -80,7 +80,10 @@ const SHARE_TARGET_SW = fs.readFileSync(path.join(import.meta.dirname, 'share-ta
 /** The JSON value of `extends` in a managed tsconfig.json: a string, or an array with the strictest preset last (TypeScript 5.0+). */
 export function tsconfigExtends(entry, project) {
   const base = `@sirloinbh/tsconfig/${entry}.json`;
-  return project?.features?.strictestTsconfig === true ? JSON.stringify([base, '@sirloinbh/tsconfig/strictest.json']) : JSON.stringify(base);
+  const flag = project?.features?.strictestTsconfig;
+  // `true` is both sides; `"backend"` is the backend only, for an app whose frontend waits for the design-system kit (#1513).
+  const on = flag === true || (flag === 'backend' && entry === 'node-api');
+  return on ? JSON.stringify([base, '@sirloinbh/tsconfig/strictest.json']) : JSON.stringify(base);
 }
 
 export function buildVars(data, target, { centralSha, workflowSha = centralSha } = {}) {

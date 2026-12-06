@@ -227,4 +227,9 @@ test('the managed tsconfig.json files extend the strictest preset only when feat
   const files = renderProfile({ root, profile: 'app', folders: ['common', 'deploy', 'app'], vars: buildVars(on, target, { centralSha: 'abcdef1234567' }) });
   assert.deepEqual(extendsOf(files, 'backend/tsconfig.json'), ['@sirloinbh/tsconfig/node-api.json', '@sirloinbh/tsconfig/strictest.json']);
   assert.deepEqual(extendsOf(files, 'frontend/tsconfig.json'), ['@sirloinbh/tsconfig/react-app.json', '@sirloinbh/tsconfig/strictest.json']);
+  // "backend" turns it on for the backend only (#1513).
+  on.projects.projects.find((p) => p.name === 'study-log').features.strictestTsconfig = 'backend';
+  const half = renderProfile({ root, profile: 'app', folders: ['common', 'deploy', 'app'], vars: buildVars(on, target, { centralSha: 'abcdef1234567' }) });
+  assert.deepEqual(extendsOf(half, 'backend/tsconfig.json'), ['@sirloinbh/tsconfig/node-api.json', '@sirloinbh/tsconfig/strictest.json']);
+  assert.equal(extendsOf(half, 'frontend/tsconfig.json'), '@sirloinbh/tsconfig/react-app.json');
 });
