@@ -5,3 +5,7 @@ app stylesheet, so every app's `prettier --check` and the release check failed o
 
 - `templates/app/.prettierignore.tmpl` now lists both files (the kit is central code, like the other managed files).
 - Remove the two lines when a design-system release formats them under the app theme.
+
+## user-event is now a shared frontend devDependency
+
+The 1.4.1 kit tests (form-errors, inline-edit, type-to-confirm, unsaved-changes) import `@testing-library/user-event`, so an app without it failed `tsc --noEmit`. `versions.json` moves it from `optionalDependencies` to `dependencies.frontend.devDependencies`; the sync PRs add it to each app (lockfile-align commit where needed). The two tests that used it as the optional example now use `@vitest/coverage-v8`.
