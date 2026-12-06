@@ -1,0 +1,56 @@
+# Per-user data pattern (#1350)
+
+Every app table gets a `user_id`, every query is scoped to the signed-in user, and Postgres row-level security (RLS) is a second guard when a query forgets the scope. The shared parts are one centrally managed file, synced only to apps with `features.userData` (templates/user-data). It builds on the multi-user sign-in (#1320) and the user scope epic (#1321); ADR-0015 records the decision.
+
+| File | What it does |
+|---|---|
+| `backend/src/standard/user-data.ts` | `userDataSql(table, { owner })` (the migration recipe), `withUser(pool, userId, work)` (runs `work` in a transaction with `app.user_id` set), `userIdOf(req)`, `crossUserProblems(pool, case)` (the shared cross-user test) |
+
+## The rules
+
+1. **Every row has an owner.** A table of user data has `user_id text NOT NULL`, indexed. It holds the id of the shared sign-in user (`req.user.id`).
+2. **Every query is scoped twice.** The query itself says `WHERE user_id = $1` (or inserts the id), and RLS enforces the same. Neither replaces the other: the query rule keeps plans and errors clear, RLS stops a forgotten `WHERE`.
+3. **The user is set per request, per transaction.** A route runs its queries in `withUser(pool, userIdOf(req), ...)`, which does `set_config('app.user_id', ..., true)`. The setting lasts for that transaction only, so a pooled connection never carries a user into the next request. A query outside `withUser` sees no rows.
+4. **The app role skips nothing.** The app connects as a role that is not a superuser and does not own the tables (the migration also uses `FORCE ROW LEVEL SECURITY`, which covers the owner). Migrations and jobs that need every row run as the owner role, on purpose.
+5. **A shared table stays shared.** Reference data that is the same for everyone (a security list, exchange rates) has no `user_id` and no policy.
+
+## Migration recipe
+
+`userDataSql('entries', { owner })` returns the statements, in order. Put them in the app's next migration (safe to run twice):
+
+1. `ADD COLUMN IF NOT EXISTS user_id text`
+2. `UPDATE ... SET user_id = <owner> WHERE user_id IS NULL`: the existing rows belong to the one user that exists today. `owner` is that user's id in the shared sign-in service.
+3. `ALTER COLUMN user_id SET NOT NULL`
+4. `CREATE INDEX IF NOT EXISTS <table>_user_id_idx`
+5. `ENABLE` and `FORCE ROW LEVEL SECURITY`, and one policy `<table>_user_isolation` with `USING` and `WITH CHECK` on `user_id = current_setting('app.user_id', true)`. With the setting unset, `current_setting` gives NULL and no row matches.
+
+Unique constraints and foreign keys that mean "one per person" must include `user_id` (for example `UNIQUE (user_id, name)`). Do that in the same migration; the recipe does not guess it.
+
+## The cross-user test
+
+Each app adds one test against its test Postgres (the CI one), as a role without superuser rights:
+
+```ts
+import assert from 'node:assert/strict';
+import { crossUserProblems } from '../src/standard/user-data.js';
+
+test('one user cannot reach another user\'s entries', async () => {
+  const problems = await crossUserProblems(pool, {
+    table: 'entries',
+    userA: 'user-a',
+    userB: 'user-b',
+    insert: async (db, userId) =>
+      (await db.query('INSERT INTO entries (user_id, name) VALUES ($1, $2) RETURNING id', [userId, 'x'])).rows[0]?.id,
+  });
+  assert.deepEqual(problems, []);
+});
+```
+
+It checks that user B cannot read, update or delete user A's row, cannot insert a row for user A, that user A still reads their own row, and that a request with no user sees nothing. Add one case per table of user data. The central test `scripts/test/backend-user-data.test.mjs` runs the same file against a fake pool that follows the policy.
+
+## Adopting it in an app
+
+1. Wait for the shared sign-in (#1320) to set `req.user`; turn `features.userData` on for the app in `registry/projects.json`. The next sync PR delivers the file. It imports only types, so no package is added.
+2. Create the app's login role without superuser and without table ownership; grant it the table rights.
+3. Add the migration (above), then move the routes to `withUser`, one table at a time, with the cross-user test for that table.
+4. Backups and restores run as the owner role, so they still see every row.
