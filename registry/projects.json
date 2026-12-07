@@ -202,7 +202,7 @@
         "jobs": false,
         "aiShell": true,
         "webPush": false,
-        "strictestTsconfig": "backend",
+        "strictestTsconfig": true,
         "bundleBudget": { "entryKb": 229, "totalKb": 255 }
       },
       "skills": [
