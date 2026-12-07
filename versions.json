@@ -39,7 +39,7 @@
       "devDependencies": { "@vitest/coverage-v8": "5.0.3" }
     }
   },
-  "design-system": { "repo": "sirloinbh/design-system", "version": "1.5.0", "sha": "1be941087720849e23ba2069313b3e223f909179" },
+  "design-system": { "repo": "sirloinbh/design-system", "version": "1.7.0", "sha": "758392d16db47dc68554651194fb5bc8856e8193" },
   "packages": {
     "@sirloinbh/eslint-config": "1.3.0",
     "@sirloinbh/prettier-config": "1.0.0",
