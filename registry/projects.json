@@ -273,6 +273,7 @@
         "webPush": false,
         "shareTarget": true,
         "feedback": true,
+        "strictestTsconfig": true,
         "bundleBudget": { "entryKb": 186, "totalKb": 322 }
       },
       "skills": [
