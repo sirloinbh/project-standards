@@ -61,6 +61,7 @@
         "webPush": false,
         "screenshots": true,
         "vitals": true,
+        "strictestTsconfig": true,
         "bundleBudget": { "entryKb": 249, "totalKb": 507 }
       },
       "skills": [
