@@ -271,6 +271,7 @@
         "aiShell": true,
         "webPush": false,
         "shareTarget": true,
+        "feedback": true,
         "bundleBudget": { "entryKb": 186, "totalKb": 257 }
       },
       "skills": [
