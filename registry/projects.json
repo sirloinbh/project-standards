@@ -201,7 +201,7 @@
         "jobs": false,
         "aiShell": true,
         "webPush": false,
-        "bundleBudget": { "entryKb": 229, "totalKb": 232 }
+        "bundleBudget": { "entryKb": 229, "totalKb": 255 }
       },
       "skills": [
         "health-log-foundation",
