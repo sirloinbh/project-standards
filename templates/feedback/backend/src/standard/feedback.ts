@@ -49,7 +49,7 @@ export const ACTION_PATTERN = /^[a-z0-9][a-z0-9-]{0,39}$/;
 /** The path of the screen without a query or fragment (they can hold personal text) and with numbers as `:id`. */
 export function normalizePath(raw: unknown): string | undefined {
   if (typeof raw !== 'string' || !raw.startsWith('/')) return undefined;
-  const path = raw.split(/[?#]/)[0].replace(/\/\d+(?=\/|$)/g, '/:id');
+  const path = (raw.split(/[?#]/)[0] ?? '').replace(/\/\d+(?=\/|$)/g, '/:id');
   return path.length > 0 && path.length <= MAX_PATH ? path : undefined;
 }
 
@@ -74,7 +74,7 @@ export function parseAction(body: unknown): string | undefined {
 /** Stores one message and returns its id. */
 export async function saveFeedback(db: FeedbackDb, input: FeedbackInput): Promise<number> {
   const { rows } = await db.query('INSERT INTO feedback (category, message, path) VALUES ($1, $2, $3) RETURNING id', [input.category, input.message, input.path]);
-  return Number(rows[0]?.id);
+  return Number(rows[0]?.['id']);
 }
 
 /** Counts one use of an action for today (Asia/Seoul). A new action name past the daily limit is not stored. */
@@ -151,7 +151,7 @@ export function registerFeedbackRoutes(app: Express, deps: { db: FeedbackDb; now
         `SELECT id, category, message, path, created_at FROM feedback ORDER BY created_at DESC, id DESC LIMIT ${LIST_LIMIT}`,
       );
       res.json({
-        feedback: rows.map((row) => ({ id: Number(row.id), category: row.category, message: row.message, path: row.path, createdAt: row.created_at })),
+        feedback: rows.map((row) => ({ id: Number(row['id']), category: row['category'], message: row['message'], path: row['path'], createdAt: row['created_at'] })),
       });
     } catch (error) {
       console.error(JSON.stringify({ level: 'error', event: 'feedback_list_failed', message: error instanceof Error ? error.message : 'unknown' }));
