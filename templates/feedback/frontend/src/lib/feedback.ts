@@ -6,7 +6,8 @@
 export type FeedbackCategory = 'bug' | 'idea' | 'other';
 
 /** The page the user is on, without the query and fragment (they can hold personal text). The server also cleans it. */
-export const currentPath = (loc: Pick<Location, 'pathname'> = window.location) => loc.pathname || '/';
+export const currentPath = (loc: Pick<Location, 'pathname'> = window.location) =>
+  loc.pathname || '/';
 
 /** Sends one message. Rejects with an Error whose message is safe to show. */
 export async function sendFeedback(
@@ -19,14 +20,22 @@ export async function sendFeedback(
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ category: input.category, message: input.message, path: input.path ?? currentPath() }),
+      body: JSON.stringify({
+        category: input.category,
+        message: input.message,
+        path: input.path ?? currentPath(),
+      }),
     });
   } catch {
     throw new Error('Could not reach the server. Try again.');
   }
   if (!response.ok) {
     const data = (await response.json().catch(() => null)) as { error?: unknown } | null;
-    throw new Error(typeof data?.error === 'string' && data.error ? data.error : 'The feedback could not be sent.');
+    throw new Error(
+      typeof data?.error === 'string' && data.error
+        ? data.error
+        : 'The feedback could not be sent.',
+    );
   }
   return (await response.json()) as { id: number };
 }
