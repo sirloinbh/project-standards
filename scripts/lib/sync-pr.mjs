@@ -127,6 +127,8 @@ export async function syncTarget({ root, data, target, centralSha, workflowSha =
   const baseSha = baseRef.object.sha;
   const baseCommit = await api('GET', `${repoPath}/git/commits/${baseSha}`);
   const tree = await api('GET', `${repoPath}/git/trees/${baseCommit.tree.sha}?recursive=1`);
+  // GitHub cuts a recursive listing at about 100,000 entries; planning from it would call existing files new (#1567).
+  if (tree.truncated) throw new Error(`${target.repo}: GitHub truncated the file listing of the default branch, so the sync cannot tell which files exist`);
   const blobs = new Map(tree.tree.filter((e) => e.type === 'blob').map((e) => [e.path, e.sha]));
 
   const cache = new Map();
