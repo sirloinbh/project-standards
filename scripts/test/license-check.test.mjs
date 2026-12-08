@@ -80,3 +80,9 @@ test('reusable app CI runs the license check and keeps the SBOM artifact', () =>
   assert.match(ci, /npm sbom [^\n]*--sbom-format cyclonedx/);
   assert.match(ci, /name: sbom/);
 });
+
+test('the SBOM step gives the root package a version for the run, because npm sbom fails without one (#1569)', () => {
+  const ci = read('.github/workflows/reusable-app-ci.yml');
+  assert.ok(ci.includes('npm pkg set version=0.0.0'));
+  assert.ok(ci.includes('cp "$RUNNER_TEMP/package.json.sbom-backup" package.json'));
+});
