@@ -4,6 +4,7 @@ Progress across several repos is written into `YYYY-MM-DD.md` for each working d
 
 ## By date
 
+- [2026-12-07](2026-12-07.md)
 - [2026-11-30](2026-11-30.md)
 - [2026-11-29](2026-11-29.md)
 - [2026-11-19](2026-11-19.md)
