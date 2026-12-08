@@ -1,0 +1,3 @@
+# #1566 Stop the forbidden-command hook from blocking release-style branch names
+
+The hook treated every push target shaped like `<word>/v1.2.3` as a package tag push, so `git push origin release/v1.2.0` or `fix/v2.0.0` was blocked. A target whose first segment is a branch type from std-git-writing (`feat`, `fix`, `chore`, `docs`, `refactor`, `test`, `ci`, `perf`, `build`, `release`, `hotfix`) is now a branch, unless it is written as `refs/tags/...`. Package tags such as `design-tokens/v1.2.0` and every `refs/tags/...` push stay blocked (user OK, relayed by the coordinator). The hook is a managed file, so apps receive it by sync; the `.claude/hooks/` copy here is updated in the same PR.
