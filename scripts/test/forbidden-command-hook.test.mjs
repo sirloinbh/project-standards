@@ -48,6 +48,7 @@ const BLOCKED = {
   // Package tags are a user step: pushing one publishes the package.
   'git push origin design-tokens/v1.2.0': 'tag push',
   'git push origin refs/tags/ui/v0.3.1': 'tag push',
+  'git push origin refs/tags/release/v1.0.0': 'tag push',
   'git push --tags': 'tag push',
   'git push --follow-tags origin feat/1': 'tag push',
   // Secret files.
@@ -83,6 +84,8 @@ const ALLOWED = [
   'git push origin feat/1-x',
   'git push -u origin feat/450-forbidden-command-hook',
   'git push origin docs/12-v2-notes',
+  'git push origin release/v1.2.0',
+  'git push -u origin fix/v2.0.0-hotfix',
   'git push',
   'git push origin HEAD',
   'git add .env.example docs/x.md',
