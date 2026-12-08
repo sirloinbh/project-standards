@@ -93,6 +93,17 @@ test('a central commit leaves a sync branch with a direct commit untouched and s
   assert.match(repo.pulls[0].comments[0], /`sync` workflow/);
 });
 
+test('a truncated file listing stops the sync before anything is written (#1567)', async () => {
+  const repo = studyRepo();
+  const api = async (method, path, body) => {
+    const answer = await repo.api(method, path, body);
+    return method === 'GET' && path.includes('/git/trees/') ? { ...answer, truncated: true } : answer;
+  };
+  await assert.rejects(syncTarget({ root, data, target: studyTarget, centralSha: SHA1, api }), /truncated the file listing/);
+  assert.equal(repo.pulls.length, 0);
+  assert.ok(!repo.calls.some((c) => c.startsWith('POST')));
+});
+
 test('a sync branch whose commits cannot be listed is not overwritten (#367)', async () => {
   const repo = studyRepo();
   const { branch } = await syncTarget({ root, data, target: studyTarget, centralSha: SHA1, api: repo.api });
