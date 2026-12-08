@@ -15,6 +15,15 @@ test('comments, strings and dollar-quoted bodies do not count as statements', ()
   assert.deepEqual(statements("-- CREATE INDEX x ON t(a);\nSELECT 'a;b'; DO $$ BEGIN PERFORM 1; END $$;"), ["SELECT ''", "DO ''"]);
 });
 
+test('an apostrophe in a comment does not hide the next statement, and a comment marker in a string or a quoted name is not a comment (#1570)', () => {
+  const risky = 'ALTER TABLE users ADD COLUMN age int NOT NULL;';
+  assert.match(messages(`-- it's a note\n${risky}\n-- that's all\n`)[0], /fails on a table that has rows/);
+  assert.match(messages(`/* it's a note */\n${risky}\n/* that's all */`)[0], /fails on a table that has rows/);
+  assert.deepEqual(statements("SELECT '-- not a comment'; SELECT 1"), ["SELECT ''", 'SELECT 1']);
+  assert.deepEqual(statements('SELECT "a--b" FROM t; SELECT 2'), ['SELECT "a--b" FROM t', 'SELECT 2']);
+  assert.deepEqual(statements("SELECT 1; -- it's\nSELECT 2; -- don't"), ['SELECT 1', 'SELECT 2']);
+});
+
 test('an index on an existing table warns, and an index on a table created in the same file does not', () => {
   assert.match(messages('CREATE INDEX IF NOT EXISTS idx_a ON workouts (day);')[0], /blocks writes/);
   assert.deepEqual(messages('CREATE TABLE IF NOT EXISTS t (a int);\nCREATE INDEX IF NOT EXISTS idx_t ON t (a);'), []);
