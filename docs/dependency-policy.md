@@ -50,7 +50,7 @@ An app may depend on a package only when its license is on this allow list (#106
 - An SPDX expression passes when it is covered: `A OR B` needs one allowed side, `A AND B` needs both, `X WITH exception` counts as `X`.
 - App CI runs `node .standards/license-check.mjs` after `npm ci`. For now it only **warns** (a `::warning` line per package) and never fails CI; `--strict` makes it fail, to be switched on later once the apps are clean. Own `@sirloinbh/*` packages are skipped.
 - A package outside the list (copyleft such as GPL or AGPL, no license declared, or a license not listed): do not add it. If it is already there, record it in the app repo's issue with the reason and the alternative. To allow a new license, change the list in the central repo in one PR (script, this paragraph, and the test together).
-- CI also keeps a CycloneDX SBOM of the lockfile as the workflow artifact `sbom` (`npm sbom --sbom-format cyclonedx`, built into npm 10, 30 days).
+- CI also keeps a CycloneDX SBOM of the lockfile as the workflow artifact `sbom` (`npm sbom --sbom-format cyclonedx`, built into npm 10, 30 days). The apps' root `package.json` has no `version`, which `npm sbom` needs, so the step sets `0.0.0` for the run and restores the file (#1569).
 
 ## One lockfile
 
