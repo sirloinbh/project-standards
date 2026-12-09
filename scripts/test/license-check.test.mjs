@@ -85,4 +85,7 @@ test('the SBOM step gives the root package a version for the run, because npm sb
   const ci = read('.github/workflows/reusable-app-ci.yml');
   assert.ok(ci.includes('npm pkg set version=0.0.0'));
   assert.ok(ci.includes('cp "$RUNNER_TEMP/package.json.sbom-backup" package.json'));
+  // The file must not land in the workspace: the apps run prettier --check . over it.
+  assert.ok(ci.includes('> "$RUNNER_TEMP/sbom.cdx.json"'));
+  assert.ok(!/path: sbom.cdx.json/.test(ci));
 });
