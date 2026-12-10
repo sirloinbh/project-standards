@@ -760,6 +760,72 @@
         "home-testing"
       ],
       "allowedDifferences": []
+    },
+    {
+      "slot": 16,
+      "status": "active",
+      "name": "job-hunt",
+      "icon": "Briefcase",
+      "title": "Job Hunt",
+      "displayName": "Job Hunt",
+      "domain": "구직",
+      "summary": "A personal job-search service: the owner writes and keeps resumes, finds and lists companies worth applying to, and sees each application's hiring process (applied, document review, tests, interviews, offer) as a board and a timeline. The repo and the screens use Korean. There is one user (me); sign-in is the shared owner-only sign-in.",
+      "tagline": "Write resumes, find companies to apply to, and see each hiring process at a glance.",
+      "public": false,
+      "repos": {
+        "umbrella": "job-hunt",
+        "frontend": "job-hunt-frontend",
+        "backend": "job-hunt-backend",
+        "db": "job-hunt-db"
+      },
+      "ports": {
+        "web": 8116,
+        "api": 3116,
+        "e2eApi": 3216,
+        "vite": 5216,
+        "e2eWeb": 5316,
+        "db": 15416
+      },
+      "ghcr": {
+        "push": true,
+        "pull": true
+      },
+      "db": {
+        "name": "jobhunt",
+        "testName": "jobhunt_test"
+      },
+      "service": {
+        "domain": null,
+        "subdomain": "job-hunt"
+      },
+      "aws": {
+        "prefix": null
+      },
+      "features": {
+        "e2e": true,
+        "e2eVisual": false,
+        "openapi": true,
+        "contract": false,
+        "ui": true,
+        "vitest": true,
+        "claude": false,
+        "devcontainer": false,
+        "lighthouse": true,
+        "msw": false,
+        "query": true,
+        "knipStrict": true,
+        "darkOnly": false,
+        "jobs": false,
+        "aiShell": false,
+        "webPush": false,
+        "koreanUi": true
+      },
+      "skills": [
+        "job-hunt-foundation",
+        "job-hunt-implementation",
+        "job-hunt-testing"
+      ],
+      "allowedDifferences": []
     }
   ],
   "localTools": [

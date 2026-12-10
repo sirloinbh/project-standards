@@ -35,3 +35,7 @@ The column above is a report. The app-side `npm run standards:check` (`scripts/s
 - Not scanned: `*.test.*`, `*.spec.*`, `*.stories.*`, and files under `test/`, `tests/`, `__tests__/`, `__mocks__/`, `fixtures/`, `e2e/`. Samples of user data stay Korean there.
 - Code that must recognize Korean input (a CSV header such as `'날짜'`, a label parser for Korean nutrition labels) stays Korean. Mark it with `korean-ok: <reason>` in a comment on the same line or the line above, or put `korean-ok-file: <reason>` anywhere in the file when the whole file does this.
 - Do not use the marker for text a user reads. Translate that text instead.
+
+## Apps that keep Korean screen text (#1578)
+
+An app can opt out of the screen text group with `features.koreanUi: true` in `registry/projects.json`. The sync writes `koreanUi: true` into the app's `.standards/manifest.json` registry block, and `standards-check` then skips the `screen text` group for that app. Every other group still runs. The first such app is `job-hunt` (user request 2026-12-10: its issues, PRs, commits, docs and screens are Korean; its `AGENTS.project.md` says so). The compliance report's "Korean text" column still counts that repo's Korean, as information only.

@@ -17,7 +17,7 @@ const render = (data, target) => renderProfile({ root, profile: 'app', folders: 
 const fileOf = (files, p) => files.find((f) => f.path === p);
 
 test('playwright.config.ts gets the e2e API and web ports of every registered app', () => {
-  assert.equal(appTargets.length, 11);
+  assert.equal(appTargets.length, 12);
   for (const target of appTargets) {
     const { ports, slot } = original.data.projects.projects.find((p) => p.name === target.project);
     const config = fileOf(render(original.data, target), 'playwright.config.ts');

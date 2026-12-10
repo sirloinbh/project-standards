@@ -467,3 +467,13 @@ test('Korean screen text in frontend sources fails; comments, tests and marked l
   const result = check(({ write }) => write('frontend/src/app.tsx', 'export const A = () => <p>안녕</p>;\n'));
   assert.ok(result.problems.some((p) => p.group === 'screen text'));
 });
+
+test('an app that opts in with features.koreanUi keeps Korean screen text (#1578)', () => {
+  const korean = ({ write, read }) => {
+    write('frontend/src/app.tsx', 'export const A = () => <p>안녕</p>;\n');
+    const manifest = JSON.parse(read(MANIFEST_PATH));
+    manifest.registry.koreanUi = true;
+    write(MANIFEST_PATH, JSON.stringify(manifest, null, 2));
+  };
+  assert.ok(!check(korean).problems.some((p) => p.group === 'screen text'));
+});
