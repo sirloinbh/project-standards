@@ -17,6 +17,7 @@
 | 13 | mock-trading | Mock Trading | Mock Trading | 투자 | active | trading / trading_test | mock-trading.daysofme.com | TBD | yes |
 | 14 | news-digest | News Digest | News Digest | 뉴스 | active | news / news_test | news-digest.daysofme.com | TBD | yes |
 | 15 | home | Home | Home | 홈 | active | home / home_test | home.daysofme.com | TBD | yes |
+| 16 | job-hunt | Job Hunt | Job Hunt | 구직 | active | jobhunt / jobhunt_test | job-hunt.daysofme.com | TBD | yes |
 
 ## Ports
 
@@ -33,6 +34,7 @@
 | mock-trading | 8113 | 3113 | 3213 | 5213 | 5313 | 15413 |
 | news-digest | 8114 | 3114 | 3214 | 5214 | 5314 | 15414 |
 | home | 8115 | 3115 | 3215 | 5215 | 5315 | 15415 |
+| job-hunt | 8116 | 3116 | 3216 | 5216 | 5316 | 15416 |
 
 ## Local tools
 

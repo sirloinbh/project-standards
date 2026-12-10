@@ -143,6 +143,18 @@
         "personal-app"
       ]
     },
+    "job-hunt": {
+      "description": "A personal job-search site: write resumes, find companies to apply to, and see each hiring process as a board and a timeline.",
+      "topics": [
+        "job-search",
+        "resume",
+        "react",
+        "typescript",
+        "express",
+        "postgresql",
+        "personal-app"
+      ]
+    },
     "design-system": {
       "description": "Shared design system for the daysofme apps: tokens, React UI kit, guidelines and a Storybook showcase.",
       "topics": [
