@@ -45,8 +45,14 @@ export function findingsOf(report, host) {
   );
 }
 
+/** Plain text of a ZAP html fragment. Tags are removed until none is left, then any stray angle bracket goes too, so the text never carries markup into an issue. */
 function stripHtml(text = '') {
-  return String(text).replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+  let out = String(text);
+  for (let previous = ''; previous !== out; ) {
+    previous = out;
+    out = out.replace(/<[^<>]*>/g, '');
+  }
+  return out.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim();
 }
 
 /**

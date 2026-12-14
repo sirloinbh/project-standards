@@ -27,6 +27,8 @@ test('findingsOf keeps medium and high alerts and strips html', () => {
   assert.equal(f[0].desc, 'CSP is missing.');
   assert.deepEqual(f[0].urls, ['GET https://a.example/']);
   assert.deepEqual(findingsOf({}, 'a.example'), []);
+  const nested = findingsOf({ site: [{ alerts: [{ pluginid: '1', name: 'x', riskcode: '3', desc: '<scr<script>ipt>alert(1)</scr</script>ipt>' }] }] }, 'a.example');
+  assert.doesNotMatch(nested[0].desc, /[<>]/);
 });
 
 test('an allowed plugin is dropped, for every host or for the named hosts only', () => {
@@ -55,8 +57,9 @@ test('the issue names the host, the risk and how to accept it', () => {
 test('hosts come from the registry and skip the ones the host check lists as unreachable; each host maps to its repo', () => {
   const known = JSON.parse(fs.readFileSync('scripts/host-check-known.json', 'utf8')).hosts;
   const hosts = scanHosts(data, known);
-  assert.ok(hosts.includes('auth.daysofme.com'));
-  assert.ok(!hosts.includes('mock-trading.daysofme.com'));
+  const hostSet = new Set(hosts);
+  assert.ok(hostSet.has('auth.daysofme.com'));
+  assert.ok(!hostSet.has('mock-trading.daysofme.com'));
   assert.equal(repoOfHost('auth.daysofme.com', data), 'sirloinbh/shared-auth');
   assert.equal(repoOfHost('money-ledger.daysofme.com', data), 'sirloinbh/money-ledger');
   assert.equal(repoOfHost('workout-memo.daysofme.com', data), 'sirloinbh/project-standards', 'off-limits repos get no issue');
@@ -85,6 +88,7 @@ test('report opens one issue per new finding in the owning repo, skips duplicate
   const result = await report({ data, getClient, date: '2026-12-20', outDir: dir });
   assert.equal(result.fresh.length, 2);
   assert.deepEqual(posts.map((x) => [x.repo, x.body.title, x.body.labels]), [['sirloinbh/shared-auth', 'ZAP: Application Error Disclosure on auth.daysofme.com', ['type/security', 'priority/P2']]]);
-  assert.ok(result.missing.includes('ai.daysofme.com'));
-  assert.ok(!result.missing.includes('auth.daysofme.com'));
+  const missing = new Set(result.missing);
+  assert.ok(missing.has('ai.daysofme.com'));
+  assert.ok(!missing.has('auth.daysofme.com'));
 });
