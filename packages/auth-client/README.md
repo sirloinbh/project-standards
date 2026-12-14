@@ -21,6 +21,7 @@ app.get('/api/me', meHandler);
 - `publicPaths` (default `['/api/health']`) need no session, so the deploy and health checks keep working.
 
 - `req.user` is `{ id, email, name, image, role, plan, consentVersion }` (since 1.2.0): `role` is `owner` or `user`, `plan` is `free` until shared-billing sets another, and `consentVersion` is the terms version the user accepted or `null`. A field the auth service does not send falls back to `user`, `free`, `null`.
+- `app` (the app's registry name, set by the managed `standard/auth.ts`) is sent as `X-Sirloinbh-App`. For an app whose `auth.mode` is `owner-only`, shared-auth answers a signed-in non-owner with 403, and the middleware passes it on as `403 {"error":"owner_only"}` (since 1.2.0).
 - `requireRole('owner')` after the middleware lets only that role through (401 without a user, 403 for another role): `app.use('/api/admin', requireRole('owner'))`.
 
 ## Frontend (React)

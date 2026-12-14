@@ -28,10 +28,11 @@ const tokenOf = (cookies) => /(?:^|; )(?:__Secure-)?sirloinbh\.session_token=([^
 /**
  * Express middleware: checks the shared session with the auth service and sets req.user.
  * No session → 401. Auth service unreachable or failing → 503 (never lets the request through).
+ * With `app` (the app's registry name) the auth service can refuse a non-owner for an owner-only app: that answers 403 {"error":"owner_only"} (#1592).
  * Only successful checks are cached, for cacheMs. The request's ID (res.locals.requestId from requestLog) goes to the
  * auth service as X-Request-Id, so a failed check can be matched to its log (#1082).
  */
-export function createAuthMiddleware({ authUrl, fetch = globalThis.fetch, cacheMs = 30_000, timeoutMs = 3_000, publicPaths = ['/api/health'], maxCached = 100, now = Date.now } = {}) {
+export function createAuthMiddleware({ authUrl, fetch = globalThis.fetch, cacheMs = 30_000, timeoutMs = 3_000, publicPaths = ['/api/health'], maxCached = 100, now = Date.now, app } = {}) {
   if (!authUrl) throw new Error('createAuthMiddleware: authUrl is required (the auth service on the shared-auth network)');
   const sessionUrl = `${trimSlashes(authUrl)}/api/auth/get-session`;
   const cache = new Map();
@@ -54,8 +55,9 @@ export function createAuthMiddleware({ authUrl, fetch = globalThis.fetch, cacheM
     let body;
     try {
       const requestId = res.locals?.requestId;
-      const headers = typeof requestId === 'string' && REQUEST_ID_PATTERN.test(requestId) ? { cookie: cookies, 'x-request-id': requestId } : { cookie: cookies };
+      const headers = { cookie: cookies, ...(typeof requestId === 'string' && REQUEST_ID_PATTERN.test(requestId) ? { 'x-request-id': requestId } : {}), ...(app ? { 'x-sirloinbh-app': app } : {}) };
       const response = await fetch(sessionUrl, { headers, signal: AbortSignal.timeout(timeoutMs) });
+      if (response.status === 403) return res.status(403).json({ error: 'owner_only' });
       if (!response.ok) return res.status(503).json({ error: 'auth_unavailable' });
       body = await response.json();
     } catch {

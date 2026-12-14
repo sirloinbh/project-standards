@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import test from 'node:test';
 
 const config = fs.readFileSync('templates/e2e/playwright.config.ts.tmpl', 'utf8');
-const auth = fs.readFileSync('templates/app/backend/src/standard/auth.ts', 'utf8');
+const auth = fs.readFileSync('templates/app/backend/src/standard/auth.ts.tmpl', 'utf8');
 
 test('the e2e API webServer sets an explicit local auth mode', () => {
   const backendEnv = /command: 'npx --no-install tsx backend\/src\/server\.ts'[\s\S]*?\n\s+env: (\{[^\n]*\}),/.exec(config)?.[1];

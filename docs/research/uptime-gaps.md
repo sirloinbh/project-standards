@@ -21,7 +21,7 @@ An alert is an email from healthchecks.io. A missing ping also raises it, so a d
 3. **A GitHub-hosted runner cannot do the check.** The Lightsail firewall opens 80 and 443 only to `allowed_cidrs` (ADR-0012, #252), and GitHub runner addresses change. A scheduled workflow would see a timeout on every run.
 4. **Limit of the free plan.** healthchecks.io Hobbyist allows 20 checks ([pricing](https://healthchecks.io/pricing)). The runbook lists 5 per-app checks; with 8 apps that is 40, plus `cert`. Only the apps in operation can have them today. This problem exists already and any per-app addition makes it worse, so the recommendation adds one shared check, not eight.
 
-What a public probe can see without a sign-in: `/api/health` is the one API route exempt from the shared sign-in ([`auth.ts`](../../templates/app/backend/src/standard/auth.ts)), and `/` serves the app shell from the app's own nginx. The shared sign-in service sits behind the same proxy under its own subdomain.
+What a public probe can see without a sign-in: `/api/health` is the one API route exempt from the shared sign-in ([`auth.ts`](../../templates/app/backend/src/standard/auth.ts.tmpl)), and `/` serves the app shell from the app's own nginx. The shared sign-in service sits behind the same proxy under its own subdomain.
 
 ## Targets
 
