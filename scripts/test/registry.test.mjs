@@ -47,11 +47,11 @@ test('detects duplicate slot, name, repository, and database names', () => {
   const { errors } = fixture((d) => {
     const health = byName(d, 'health-log');
     health.slot = 2;
-    health.repos.db = 'study-log-db';
+    health.repos.umbrella = 'study-log';
     health.db.testName = 'study';
   });
   assert.ok(errors.some((e) => e.startsWith('slot "2" is used by study-log, health-log')));
-  assert.ok(errors.some((e) => e.startsWith('repository "study-log-db"')));
+  assert.ok(errors.some((e) => e.startsWith('repository "study-log"')));
   assert.ok(errors.some((e) => e.startsWith('database name "study"')));
 });
 

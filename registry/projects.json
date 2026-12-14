@@ -13,10 +13,7 @@
       "tagline": "Log your workouts and track training volume and progressive overload over time.",
       "public": true,
       "repos": {
-        "umbrella": "workout-memo",
-        "frontend": "workout-memo-frontend",
-        "backend": "workout-memo-backend",
-        "db": "workout-memo-db"
+        "umbrella": "workout-memo"
       },
       "ports": {
         "web": 8101,
@@ -86,10 +83,7 @@
       "tagline": "Record what you study and for how long, and look back on your progress.",
       "public": false,
       "repos": {
-        "umbrella": "study-log",
-        "frontend": "study-log-frontend",
-        "backend": "study-log-backend",
-        "db": "study-log-db"
+        "umbrella": "study-log"
       },
       "ports": {
         "web": 8102,
@@ -156,10 +150,7 @@
       "tagline": "Record your diet, sleep, and health by date and see how they change.",
       "public": false,
       "repos": {
-        "umbrella": "health-log",
-        "frontend": "health-log-frontend",
-        "backend": "health-log-backend",
-        "db": "health-log-db"
+        "umbrella": "health-log"
       },
       "ports": {
         "web": 8103,
@@ -224,10 +215,7 @@
       "tagline": "Keep book and film reviews, a diary, and notes on plays and concerts.",
       "public": false,
       "repos": {
-        "umbrella": "life-journal",
-        "frontend": "life-journal-frontend",
-        "backend": "life-journal-backend",
-        "db": "life-journal-db"
+        "umbrella": "life-journal"
       },
       "ports": {
         "web": 8104,
@@ -295,10 +283,7 @@
       "tagline": "Track income, spending, and assets, and practice investing with mock trades.",
       "public": false,
       "repos": {
-        "umbrella": "money-ledger",
-        "frontend": "money-ledger-frontend",
-        "backend": "money-ledger-backend",
-        "db": "money-ledger-db"
+        "umbrella": "money-ledger"
       },
       "ports": {
         "web": 8105,
@@ -366,10 +351,7 @@
       "tagline": "Manage certifications, exam dates, and study records, and review your English study.",
       "public": false,
       "repos": {
-        "umbrella": "cert-manager",
-        "frontend": "cert-manager-frontend",
-        "backend": "cert-manager-backend",
-        "db": "cert-manager-db"
+        "umbrella": "cert-manager"
       },
       "ports": {
         "web": 8106,
@@ -436,10 +418,7 @@
       "tagline": "Make plans, record practice and routines, and improve them with feedback.",
       "public": false,
       "repos": {
-        "umbrella": "plan-routine",
-        "frontend": "plan-routine-frontend",
-        "backend": "plan-routine-backend",
-        "db": "plan-routine-db"
+        "umbrella": "plan-routine"
       },
       "ports": {
         "web": 8107,
@@ -505,10 +484,7 @@
       "tagline": "Organize your development career, projects, and technical growth.",
       "public": false,
       "repos": {
-        "umbrella": "dev-career-portfolio",
-        "frontend": "dev-career-portfolio-frontend",
-        "backend": "dev-career-portfolio-backend",
-        "db": "dev-career-portfolio-db"
+        "umbrella": "dev-career-portfolio"
       },
       "ports": {
         "web": 8108,
@@ -573,10 +549,7 @@
       "tagline": "Practice investing with mock trades, daily picks and return comparison.",
       "public": false,
       "repos": {
-        "umbrella": "mock-trading",
-        "frontend": "mock-trading-frontend",
-        "backend": "mock-trading-backend",
-        "db": "mock-trading-db"
+        "umbrella": "mock-trading"
       },
       "ports": {
         "web": 8113,
@@ -642,10 +615,7 @@
       "tagline": "Developer, jobs, security and economy news in one place.",
       "public": false,
       "repos": {
-        "umbrella": "news-digest",
-        "frontend": "news-digest-frontend",
-        "backend": "news-digest-backend",
-        "db": "news-digest-db"
+        "umbrella": "news-digest"
       },
       "ports": {
         "web": 8114,
@@ -708,10 +678,7 @@
       "tagline": "Today across all apps at a glance.",
       "public": false,
       "repos": {
-        "umbrella": "home",
-        "frontend": "home-frontend",
-        "backend": "home-backend",
-        "db": "home-db"
+        "umbrella": "home"
       },
       "ports": {
         "web": 8115,
@@ -773,10 +740,7 @@
       "tagline": "Write resumes, find companies to apply to, and see each hiring process at a glance.",
       "public": false,
       "repos": {
-        "umbrella": "job-hunt",
-        "frontend": "job-hunt-frontend",
-        "backend": "job-hunt-backend",
-        "db": "job-hunt-db"
+        "umbrella": "job-hunt"
       },
       "ports": {
         "web": 8116,

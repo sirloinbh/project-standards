@@ -113,13 +113,10 @@
         "public": { "type": "boolean", "description": "The umbrella repo is public. A public repo cannot call reusable workflows in the private central repo, so the shared CI is expanded inline in ci.yml (#209)" },
         "repos": {
           "type": "object",
-          "required": ["umbrella", "frontend", "backend", "db"],
+          "required": ["umbrella"],
           "additionalProperties": false,
           "properties": {
-            "umbrella": { "$ref": "#/$defs/slug" },
-            "frontend": { "$ref": "#/$defs/slug" },
-            "backend": { "$ref": "#/$defs/slug" },
-            "db": { "$ref": "#/$defs/slug" }
+            "umbrella": { "$ref": "#/$defs/slug" }
           }
         },
         "ports": {

@@ -26,7 +26,7 @@ function withSlot99() {
     summary: 'A made-up project for checking the scaffold render.',
     tagline: 'A sample app for checking the scaffold.',
     public: false,
-    repos: { umbrella: 'sample-app', frontend: 'sample-app-frontend', backend: 'sample-app-backend', db: 'sample-app-db' },
+    repos: { umbrella: 'sample-app' },
     ports: { web: 8199, api: 3199, e2eApi: 3299, vite: 5299, e2eWeb: 5399, db: 15499 },
     db: { name: 'sample', testName: 'sample_test' },
     service: { domain: null, subdomain: 'sample-app' },

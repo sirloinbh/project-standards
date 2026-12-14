@@ -339,10 +339,7 @@ When the DB port changes, `DATABASE_URL` in each user's local `.env` must also b
   "name": "workout-memo",
   "domain": "운동",
   "repos": {
-    "umbrella": "workout-memo",
-    "frontend": "workout-memo-frontend",
-    "backend": "workout-memo-backend",
-    "db": "workout-memo-db"
+    "umbrella": "workout-memo"
   },
   "ports": { "web": 8101, "api": 3101, "e2eApi": 3201, "vite": 5201, "e2eWeb": 5301, "db": 15401 },
   "db": { "name": "workout", "testName": "workout_test" },
