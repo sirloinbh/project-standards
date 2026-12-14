@@ -29,6 +29,8 @@ export type AuthMiddlewareOptions = {
   /** The auth service on the shared-auth Docker network, for example http://shared-auth-api:3110 */
   authUrl: string;
   fetch?: FetchLike | undefined;
+  /** The app's registry name; sent as X-Sirloinbh-App so the auth service can refuse a non-owner in an owner-only app (403 owner_only) */
+  app?: string | undefined;
   /** How long a successful check is reused, in milliseconds. Default 30000 */
   cacheMs?: number | undefined;
   /** Timeout of one check, in milliseconds. Default 3000 */

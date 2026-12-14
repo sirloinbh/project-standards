@@ -178,3 +178,16 @@ test('requireRole lets the owner through and refuses a user and a missing user (
   assert.equal(run({ role: 'user' }, 'owner', 'user').next, true);
   assert.throws(() => requireRole(), /at least one role/);
 });
+
+test('the app name goes to the auth service as X-Sirloinbh-App, and its 403 becomes owner_only (#1592)', async () => {
+  const seen = [];
+  const fetch = async (_url, init) => {
+    seen.push(init.headers['x-sirloinbh-app']);
+    return { ok: false, status: 403, json: async () => ({}) };
+  };
+  const out = await call(createAuthMiddleware({ authUrl: 'http://auth', fetch, app: 'workout-memo' }), { cookie: 'sirloinbh.session_token=good' });
+  assert.deepEqual([out.next, out.status, out.body, seen], [false, 403, { error: 'owner_only' }, ['workout-memo']]);
+  const none = fakeAuth();
+  await call(createAuthMiddleware({ authUrl: 'http://auth', fetch: none.fetch }), { cookie: 'sirloinbh.session_token=good' });
+  assert.equal('x-sirloinbh-app' in none.calls[0], false);
+});

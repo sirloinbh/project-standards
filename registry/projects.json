@@ -4,6 +4,7 @@
     {
       "slot": 1,
       "status": "active",
+      "auth": { "mode": "owner-only" },
       "name": "workout-memo",
       "icon": "Dumbbell",
       "title": "Workout Log",
@@ -142,6 +143,7 @@
     {
       "slot": 3,
       "status": "active",
+      "auth": { "mode": "owner-only" },
       "name": "health-log",
       "icon": "HeartPulse",
       "title": "Health Log",

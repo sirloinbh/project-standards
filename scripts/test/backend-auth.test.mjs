@@ -7,11 +7,11 @@ import path from 'node:path';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 
-const source = fs.readFileSync('templates/app/backend/src/standard/auth.ts', 'utf8');
+const source = fs.readFileSync('templates/app/backend/src/standard/auth.ts.tmpl', 'utf8');
 const client = pathToFileURL(path.resolve('packages/auth-client/index.mjs')).href;
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'backend-auth-'));
 const file = path.join(dir, 'auth.ts');
-fs.writeFileSync(file, source.replace("'@sirloinbh/auth-client'", `'${client}'`));
+fs.writeFileSync(file, source.replace('{{project.name}}', 'test-app').replace("'@sirloinbh/auth-client'", `'${client}'`));
 const { CROSS_SITE_WRITE_MESSAGE, isCrossSiteWrite, listenHost, sharedAuth } = await import(pathToFileURL(file).href);
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
