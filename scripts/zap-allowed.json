@@ -1,0 +1,4 @@
+{
+  "_comment": "Alerts of the weekly ZAP baseline scan (#1610) that are accepted. Key: ZAP plugin id. Every entry needs a reason (at least 10 characters) and may name the hosts it covers; without hosts it covers every host. Nothing is listed yet: the first run is triaged here.",
+  "allowed": {}
+}
