@@ -61,10 +61,11 @@ test('judge: unlisted failures are regressions, listed ones are known, fixed one
 test('the host list comes from the registry and every known entry names a real host and check', () => {
   const { data } = loadAll(process.cwd());
   const hosts = hostsOf(data);
-  assert.ok(hosts.includes('auth.daysofme.com') && hosts.includes('workout-memo.daysofme.com'));
+  const hostSet = new Set(hosts);
+  assert.ok(hostSet.has('auth.daysofme.com') && hostSet.has('workout-memo.daysofme.com'));
   const known = JSON.parse(fs.readFileSync('scripts/host-check-known.json', 'utf8')).hosts;
   for (const [host, checks] of Object.entries(known)) {
-    assert.ok(hosts.includes(host), `${host} is not a registry host`);
+    assert.ok(hostSet.has(host), `${host} is not a registry host`);
     for (const reason of Object.values(checks)) assert.ok(reason.length > 5);
   }
 });
