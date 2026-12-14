@@ -128,6 +128,7 @@
         "jobs": false,
         "aiShell": true,
         "webPush": false,
+        "userData": true,
         "strictestTsconfig": true,
         "bundleBudget": { "entryKb": 180, "totalKb": 629 }
       },
@@ -259,6 +260,7 @@
         "jobs": false,
         "aiShell": true,
         "webPush": false,
+        "userData": true,
         "shareTarget": true,
         "feedback": true,
         "strictestTsconfig": true,
@@ -396,6 +398,7 @@
         "jobs": false,
         "aiShell": true,
         "webPush": false,
+        "userData": true,
         "idempotency": true,
         "bundleBudget": { "entryKb": 184, "totalKb": 240 }
       },
@@ -462,6 +465,7 @@
         "jobs": false,
         "aiShell": true,
         "webPush": true,
+        "userData": true,
         "idempotency": true,
         "bundleBudget": { "entryKb": 186, "totalKb": 254 }
       },
