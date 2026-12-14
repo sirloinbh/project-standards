@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createAuthMiddleware, createUseUser, fetchUser, meHandler, sessionCookies, signInUrl, signOutUrl } from '../../packages/auth-client/index.mjs';
+import { createAuthMiddleware, createUseUser, fetchUser, meHandler, requireRole, sessionCookies, signInUrl, signOutUrl } from '../../packages/auth-client/index.mjs';
 
-const USER = { id: 'u1', email: 'owner@example.com', name: 'Owner', image: null };
+const USER = { id: 'u1', email: 'owner@example.com', name: 'Owner', image: null, role: 'owner', plan: 'free', consentVersion: null };
 
 // A fake auth service: answers get-session from a table of tokens and records every call.
 function fakeAuth(sessions = { good: USER }) {
@@ -151,4 +151,30 @@ test('no X-Request-Id without an ID, and an invalid ID is not forwarded (#1082)'
   await call(auth, { cookie: 'sirloinbh.session_token=good', requestId: 'bad id\r\nx: y' });
   await call(auth, { cookie: 'sirloinbh.session_token=good', requestId: 'a'.repeat(129) });
   assert.deepEqual(calls.map((c) => c.requestId), [undefined, undefined, undefined]);
+});
+
+test('role, plan and consent version come from the session; missing values mean the least privilege (#1594)', async () => {
+  const { fetch } = fakeAuth({ owner: USER, guest: { id: 'u2', email: 'g@example.net', name: 'G', image: null, role: 'user', plan: 'pro', consentVersion: '2026-12' }, old: { id: 'u3' }, odd: { id: 'u4', role: 'admin', plan: '', consentVersion: 5 } });
+  const mw = createAuthMiddleware({ authUrl: 'http://auth', fetch });
+  assert.deepEqual((await call(mw, { cookie: 'sirloinbh.session_token=owner' })).user, USER);
+  const guest = (await call(mw, { cookie: 'sirloinbh.session_token=guest' })).user;
+  assert.deepEqual([guest.role, guest.plan, guest.consentVersion], ['user', 'pro', '2026-12']);
+  const old = (await call(mw, { cookie: 'sirloinbh.session_token=old' })).user;
+  assert.deepEqual([old.role, old.plan, old.consentVersion], ['user', 'free', null]);
+  const odd = (await call(mw, { cookie: 'sirloinbh.session_token=odd' })).user;
+  assert.deepEqual([odd.role, odd.plan, odd.consentVersion], ['user', 'free', null]);
+});
+
+test('requireRole lets the owner through and refuses a user and a missing user (#1594)', () => {
+  const run = (user, ...roles) => {
+    const out = { next: false, status: null, body: null };
+    const res = { status: (c) => ((out.status = c), res), json: (b) => void (out.body = b) };
+    requireRole(...roles)({ user }, res, () => (out.next = true));
+    return out;
+  };
+  assert.equal(run({ role: 'owner' }, 'owner').next, true);
+  assert.deepEqual(run({ role: 'user' }, 'owner'), { next: false, status: 403, body: { error: 'forbidden' } });
+  assert.deepEqual(run(undefined, 'owner'), { next: false, status: 401, body: { error: 'unauthorized' } });
+  assert.equal(run({ role: 'user' }, 'owner', 'user').next, true);
+  assert.throws(() => requireRole(), /at least one role/);
 });
