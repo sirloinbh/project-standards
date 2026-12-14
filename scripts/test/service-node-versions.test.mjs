@@ -14,8 +14,8 @@ const services = data.sync.targets.filter((t) => t.profile === 'service');
 const existing = { 'backend/package.json': `${JSON.stringify({ name: 'backend', private: true, packageManager: 'npm@1.0.0', engines: { node: '1.0.0', npm: '1.0.0' }, dependencies: { express: '5.2.1' } }, null, 2)}\n` };
 const plan = (target, d = data) => planTarget({ root, data: d, target, centralSha: 'a'.repeat(40), readExisting: (p) => existing[p] ?? null });
 
-test('both services get managed Node and npm versions in backend/package.json', () => {
-  assert.equal(services.length, 2);
+test('all services get managed Node and npm versions in backend/package.json', () => {
+  assert.equal(services.length, 3);
   for (const target of services) {
     const { files, manifest } = plan(target);
     assert.deepEqual(manifest.files['backend/package.json'], {
