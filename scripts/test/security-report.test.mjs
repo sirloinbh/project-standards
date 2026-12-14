@@ -59,3 +59,9 @@ test('reportRepos has the central repo once, plus the targets', () => {
   const repos = reportRepos({ sync: { targets: [{ repo: 'sirloinbh/a' }, { repo: 'sirloinbh/project-standards' }] } });
   assert.deepEqual(repos, ['sirloinbh/project-standards', 'sirloinbh/a']);
 });
+
+test('a title with a pipe or a backslash cannot break the table row', () => {
+  const alert = { kind: 'dependabot', repo: 'o/a', number: 1, severity: 'high', createdAt: '2026-12-10T00:00:00Z', url: 'https://x/1', title: 'a|b\\c' };
+  const { markdown } = renderReport([{ repo: 'o/a', results: { dependabot: [alert], 'code-scanning': [], 'secret-scanning': [] } }], now);
+  assert.match(markdown, /a\\\|b\\\\c/);
+});

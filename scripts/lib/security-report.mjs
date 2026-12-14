@@ -69,7 +69,7 @@ export const ageDays = (alert, now) => Math.floor((now.getTime() - new Date(aler
 /** Critical alerts open for more than OVERDUE_DAYS days. */
 export const overdueCritical = (alerts, now) => alerts.filter((a) => a.severity === 'critical' && ageDays(a, now) > OVERDUE_DAYS);
 
-const cell = (value) => String(value ?? '').replace(/\|/g, '\\|').replace(/\s+/g, ' ').trim();
+const cell = (value) => String(value ?? '').replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\s+/g, ' ').trim();
 
 /** The markdown report. `collected` is the output of collectAll. */
 export function renderReport(collected, now = new Date()) {
