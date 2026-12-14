@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0
+
+- The user from the session check has `role` (`owner` or `user`), `plan` and `consentVersion` (#1594, ADR-0033). A value shared-auth does not send becomes `user`, `free` and `null`, so an older auth service never grants more than a plain user.
+- New `requireRole(...roles)` middleware: 401 without `req.user`, 403 `{"error":"forbidden"}` for another role.
+- `User` type gets the three fields and `Role` is exported. Apps that build a `User` by hand (tests) must add them.
+
 ## 1.1.1
 
 - Types only (#1506): every optional property of the request, the options and `fetchUser` also accepts `undefined`, so an Express `Request` (`headers.cookie: string | undefined`) is assignable to the handlers and callers may pass `undefined` explicitly under `exactOptionalPropertyTypes` (the strictest tsconfig preset). No change at run time.

@@ -63,10 +63,32 @@ export function createAuthMiddleware({ authUrl, fetch = globalThis.fetch, cacheM
     }
     if (!body?.user?.id) return res.status(401).json({ error: 'unauthorized' });
 
-    const user = { id: body.user.id, email: body.user.email ?? null, name: body.user.name ?? null, image: body.user.image ?? null };
+    // role, plan and consentVersion come from shared-auth (ADR-0033). A missing value is the least privilege: a user, on the free plan, with no consent on record.
+    const user = {
+      id: body.user.id,
+      email: body.user.email ?? null,
+      name: body.user.name ?? null,
+      image: body.user.image ?? null,
+      role: body.user.role === 'owner' ? 'owner' : 'user',
+      plan: typeof body.user.plan === 'string' && body.user.plan ? body.user.plan : 'free',
+      consentVersion: typeof body.user.consentVersion === 'string' && body.user.consentVersion ? body.user.consentVersion : null,
+    };
     if (cache.size >= maxCached) cache.delete(cache.keys().next().value);
     cache.set(token, { user, until: now() + cacheMs });
     req.user = user;
+    return next();
+  };
+}
+
+/**
+ * Express middleware that lets only the given roles through, mounted after createAuthMiddleware:
+ * `app.use('/api/admin', requireRole('owner'))`. No req.user → 401; another role → 403 {"error":"forbidden"}.
+ */
+export function requireRole(...roles) {
+  if (!roles.length) throw new Error('requireRole: give at least one role');
+  return function role(req, res, next) {
+    if (!req.user) return res.status(401).json({ error: 'unauthorized' });
+    if (!roles.includes(req.user.role)) return res.status(403).json({ error: 'forbidden' });
     return next();
   };
 }

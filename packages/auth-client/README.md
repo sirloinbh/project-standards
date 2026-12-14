@@ -20,6 +20,9 @@ app.get('/api/me', meHandler);
 - A successful check is reused for `cacheMs` (default 30 s), so a sign-out reaches every app within that time.
 - `publicPaths` (default `['/api/health']`) need no session, so the deploy and health checks keep working.
 
+- `req.user` is `{ id, email, name, image, role, plan, consentVersion }` (since 1.2.0): `role` is `owner` or `user`, `plan` is `free` until shared-billing sets another, and `consentVersion` is the terms version the user accepted or `null`. A field the auth service does not send falls back to `user`, `free`, `null`.
+- `requireRole('owner')` after the middleware lets only that role through (401 without a user, 403 for another role): `app.use('/api/admin', requireRole('owner'))`.
+
 ## Frontend (React)
 
 ```tsx

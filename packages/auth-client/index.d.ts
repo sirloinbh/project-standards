@@ -1,4 +1,17 @@
-export type User = { id: string; email: string | null; name: string | null; image: string | null };
+export type Role = 'owner' | 'user';
+
+export type User = {
+  id: string;
+  email: string | null;
+  name: string | null;
+  image: string | null;
+  /** owner for the owner account, otherwise user */
+  role: Role;
+  /** free until shared-billing sets another plan */
+  plan: string;
+  /** The terms and privacy version the user consented to, or null when there is none on record */
+  consentVersion: string | null;
+};
 
 export type UserState =
   | { status: 'loading'; user: null }
@@ -10,6 +23,7 @@ type FetchLike = (url: string, init?: Record<string, unknown> | undefined) => Pr
 
 type RequestLike = { originalUrl?: string | undefined; url?: string | undefined; headers?: { cookie?: string | undefined } | undefined; user?: User | undefined };
 type ResponseLike = { status(code: number): ResponseLike; json(body: unknown): unknown };
+type NextLike = () => void;
 
 export type AuthMiddlewareOptions = {
   /** The auth service on the shared-auth Docker network, for example http://shared-auth-api:3110 */
@@ -28,6 +42,7 @@ export type AuthMiddlewareOptions = {
 export const SESSION_COOKIES: readonly string[];
 export function sessionCookies(header: string | undefined): string;
 export function createAuthMiddleware(options: AuthMiddlewareOptions): (req: RequestLike, res: ResponseLike, next: () => void) => Promise<unknown>;
+export function requireRole(...roles: Role[]): (req: RequestLike, res: ResponseLike, next: NextLike) => unknown;
 export function meHandler(req: RequestLike, res: ResponseLike): void;
 export function fetchUser(options?: { meUrl?: string | undefined; fetch?: FetchLike | undefined }): Promise<Exclude<UserState, { status: 'loading' }>>;
 export function signInUrl(authOrigin: string, returnTo: string): string;
