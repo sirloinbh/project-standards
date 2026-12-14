@@ -1,0 +1,49 @@
+{
+  "_comment": "Known gaps of scripts/host-check.mjs (#1609): host -> check -> reason. A failure that is not listed fails the daily job; remove an entry when the gap is fixed.",
+  "hosts": {
+    "workout-memo.daysofme.com": {
+      "csp": "App web pages send no CSP yet (#1633)",
+      "frame": "App web pages send no frame protection yet (#1633)"
+    },
+    "study-log.daysofme.com": {
+      "csp": "App web pages send no CSP yet (#1633)",
+      "frame": "App web pages send no frame protection yet (#1633)"
+    },
+    "health-log.daysofme.com": {
+      "csp": "App web pages send no CSP yet (#1633)",
+      "frame": "App web pages send no frame protection yet (#1633)"
+    },
+    "life-journal.daysofme.com": {
+      "csp": "App web pages send no CSP yet (#1633)",
+      "frame": "App web pages send no frame protection yet (#1633)"
+    },
+    "money-ledger.daysofme.com": {
+      "csp": "App web pages send no CSP yet (#1633)",
+      "frame": "App web pages send no frame protection yet (#1633)"
+    },
+    "cert-manager.daysofme.com": {
+      "csp": "App web pages send no CSP yet (#1633)",
+      "frame": "App web pages send no frame protection yet (#1633)"
+    },
+    "plan-routine.daysofme.com": {
+      "csp": "App web pages send no CSP yet (#1633)",
+      "frame": "App web pages send no frame protection yet (#1633)"
+    },
+    "dev-career-portfolio.daysofme.com": {
+      "csp": "App web pages send no CSP yet (#1633)",
+      "frame": "App web pages send no frame protection yet (#1633)"
+    },
+    "mock-trading.daysofme.com": {
+      "reachable": "DNS not created yet (shared-aws-infrastructure#140)"
+    },
+    "news-digest.daysofme.com": {
+      "reachable": "not deployed yet; on hold"
+    },
+    "home.daysofme.com": {
+      "reachable": "not deployed yet"
+    },
+    "job-hunt.daysofme.com": {
+      "reachable": "not deployed yet"
+    }
+  }
+}
