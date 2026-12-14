@@ -37,7 +37,7 @@ test('the allow list is a geo map that is closed by default and read from the mo
 });
 
 test('no other host uses the allow list', () => {
-  const others = conf.split(/\n\n(?=# )/).filter((b) => b.includes('listen 443 ssl;') && !b.includes('admin.example.com'));
+  const others = conf.split(/\n\n(?=# )/).filter((b) => b.includes('listen 443 ssl;') && !/server_name admin\.example\.com;/.test(b));
   assert.ok(others.length > 10);
   for (const b of others) assert.doesNotMatch(b, /admin_allowed/);
 });
