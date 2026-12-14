@@ -11,6 +11,7 @@ The config is generated from the registry, so nothing is edited by hand on the s
 | File | Content |
 |---|---|
 | `nginx/apps.conf` | One `server` block per active app: `server_name <name>.<root domain>`, `proxy_pass http://127.0.0.1:<ports.web>`, HSTS. An app with `service.apiTimeoutSec` in the registry also gets a `location /api/` with `proxy_read_timeout` and `proxy_send_timeout` of that many seconds (study-log: 300, #1114) and, with `service.apiBodyMb`, a `client_max_body_size` of that many MB (study-log: 21, #1117); the others keep nginx's defaults (60 s, 1 MB). An app with `service.publicOrigin` (money-ledger: port 8443, `POST /kakao/skill`, money-ledger#314) also gets its own `listen <port> ssl` server that passes exactly that path and method, with a 16k body limit, straight to `127.0.0.1:<ports.api>` (the app publishes its API on loopback only) and answers 404 for everything else; each such port also gets a `default_server` that rejects the TLS handshake of any other name. HTTP redirects app names to HTTPS. Any other name gets no response (80) or no TLS handshake (443) |
+| `admin-allow.sh` | `refresh` reads the admin IP allow list from SSM and writes `nginx/allow/admin-allowed.conf` on the server; `show` prints it (#1614, see "Admin host allow list") |
 | `compose.yaml` | `nginx` (`versions.images.nginx`, host network) and `certbot` (`versions.images.certbot`, run only by `cert.sh`) |
 | `cert.sh` | `issue`, `renew`, `dry-run`, `reload`, `install` |
 | `cert-renew.service`, `cert-renew.timer` | Runs `cert.sh renew` at 03:17 and 15:17 Seoul time. certbot renews only when the certificate is within 30 days of expiry |
@@ -18,6 +19,16 @@ The config is generated from the registry, so nothing is edited by hand on the s
 - The script refuses to run while `rootDomain` in `registry/platform.json` is `null` (#539). To look at the output before that, run `node scripts/proxy-config.mjs --domain example.com`.
 - **Port 443 is open to everyone** (shared-aws-infrastructure#132, applied 2026-11-28, for the Android app in workout-memo#110). The IP allow list no longer protects HTTPS, and nginx has no allow list of its own, so the shared sign-in ([ADR-0015](adr/0015-shared-sign-in.md)) and each app's own auth are the only protection: an app must register auth before its `/api` routes (see "Adding an app to the proxy"). Port 80 stays limited to `allowed_cidrs`. A `service.publicOrigin` port (8443 for money-ledger, opened to everyone in shared-aws-infrastructure#118 and #129): anyone can reach it, so the generated block passes only the exact path and method and never the app's web port. Setting the field in the registry does not open the port; the firewall rule is separate.
 - Security headers other than HSTS (`X-Content-Type-Options`, `Referrer-Policy`) come from each app's own nginx.
+
+## Admin host allow list (#1614)
+
+`admin.<root domain>` (shared-security, ADR-0033 section 5) is not for the internet at large. Its server block passes only two paths to the app on `127.0.0.1:8117`: `/admin` (and below it), and `/api/health` for the server's own probe (`public-check.sh` calls it through `--resolve ... 127.0.0.1`). Every other path, and `/admin` from an address that is not on the list, gets nginx's plain 404, so the host does not show what lives behind it. `X-Forwarded-For` is replaced with the address nginx saw, so a client cannot forge it.
+
+- **The list** is the SSM parameter `/sirloinbh/shared-security/admin-allowed-ips` (a `String` or `SecureString`; addresses or CIDR ranges, IPv4 or IPv6, separated by commas, spaces or new lines). **[User]** create it with your own addresses (`node tools/app-secrets.mjs` or the console). The server key pair that reads `/sirloinbh/shared/*` must also read `/sirloinbh/shared-security/*` (check it; it is the same IAM policy `ssm-get.sh` uses).
+- **Applying it:** `sudo bash /opt/project-standards/proxy/admin-allow.sh refresh`. It checks every entry (one bad entry stops it and keeps the old file), writes `nginx/allow/admin-allowed.conf`, runs `nginx -t` and reloads only when the file changed. Run it after copying the proxy files and whenever the list changes (your address changes, so this is a manual step on purpose: a timer that widens access by itself would be the wrong default).
+- **Closed by default.** Without the file, or with an empty list, nginx's `geo $admin_allowed` is `0` for everyone and the admin host answers 404 to all. Copying new proxy files never overwrites the live list, because the generator does not write `nginx/allow/`.
+- **Check it** [User]: from an address on the list, `https://admin.<root domain>/admin/` reaches the console; from any other address (a phone on mobile data), it answers 404; `/` answers 404 from both.
+- **Not covered:** the DNS record for `admin` (shared-aws-infrastructure) and the console itself (#1615 and later). A passkey sign-in sits on top of this list, never in place of it.
 
 ## Shared server `.env` keys
 

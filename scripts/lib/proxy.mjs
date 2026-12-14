@@ -3,6 +3,7 @@
 // certbot renews through Route 53 DNS validation. The output is copied to PROXY_DIR on the server.
 import { publicCheckScript, publicCheckService, publicCheckTimer } from './public-check.mjs';
 import { signalsScript } from './signals.mjs';
+import { adminAllowScript, ADMIN_ALLOW_PARAM, ADMIN_SERVICE } from './admin-allow.mjs';
 import { serviceHost } from './registry.mjs';
 
 export const PROXY_DIR = '/opt/project-standards/proxy';
@@ -97,8 +98,48 @@ ${origins.map(publicOriginServer).join('\n\n')}
 `;
 }
 
+// The admin console host (#1614): only /admin (and /api/health from the server itself, for the public probe) is passed on, and
+// only to the addresses in the allow list; every other request, listed address or not, gets nginx's plain 404. The client address
+// is the one nginx sees (this nginx takes 443 directly), and X-Forwarded-For is replaced, not appended to, so a client cannot forge it.
+const adminProxy = (app) => `    proxy_pass http://127.0.0.1:${app.port};
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;`;
+
+const adminServer = (app) => `# ${app.name} (slot ${app.slot}): the admin console, behind the IP allow list (#1614)
+server {
+  listen 443 ssl;
+  http2 on;
+  server_name ${app.host};
+  add_header Strict-Transport-Security "max-age=31536000" always;
+
+  location = /api/health {
+    if ($remote_addr != 127.0.0.1) { return 404; }
+${adminProxy(app)}
+  }
+
+  location ~ ^/admin(?:/|$) {
+    if ($admin_allowed = 0) { return 404; }
+${adminProxy(app)}
+  }
+
+  location / {
+    return 404;
+  }
+}`;
+
+const adminGeo = `# Who may open the admin host (#1614): the addresses admin-allow.sh wrote from SSM ${ADMIN_ALLOW_PARAM}. No file, or an empty one: nobody.
+geo $admin_allowed {
+  default 0;
+  include /etc/nginx/allow/admin-*.conf;
+}
+
+`;
+
 function nginxConf(domain, apps, origins = []) {
-  const server = (app) => `# ${app.name} (slot ${app.slot})
+  const hasAdmin = apps.some((a) => a.name === ADMIN_SERVICE);
+  const server = (app) => app.name === ADMIN_SERVICE ? adminServer(app) : `# ${app.name} (slot ${app.slot})
 server {
   listen 443 ssl;
   http2 on;
@@ -122,7 +163,7 @@ ssl_session_cache shared:SSL:10m;
 ssl_session_timeout 1d;
 server_tokens off;
 
-# A name that is not an app gets nothing: no redirect, no certificate.
+${hasAdmin ? adminGeo : ''}# A name that is not an app gets nothing: no redirect, no certificate.
 server {
   listen 80 default_server;
   return 444;
@@ -153,6 +194,8 @@ services:
     restart: unless-stopped
     volumes:
       - ./nginx/apps.conf:/etc/nginx/conf.d/default.conf:ro
+      # The admin host allow list (#1614) is written here by admin-allow.sh; a directory, so a replaced file shows up.
+      - ./nginx/allow:/etc/nginx/allow:ro
       - ./letsencrypt:/etc/letsencrypt:ro
   certbot:
     image: ${versions.images.certbot}
@@ -277,6 +320,7 @@ export function renderProxy(data, { domain = data.platform.rootDomain } = {}) {
     { path: 'compose.yaml', content: compose(data.versions) },
     { path: 'nginx/apps.conf', content: nginxConf(domain, apps, origins) },
     { path: 'cert.sh', content: certScript(domain) },
+    ...(apps.some((a) => a.name === ADMIN_SERVICE) ? [{ path: 'admin-allow.sh', content: adminAllowScript({ sharedEnv: SHARED_ENV, header: HEADER }) }] : []),
     { path: 'cert-renew.service', content: service },
     { path: 'cert-renew.timer', content: timer },
     { path: 'public-check.sh', content: publicCheckScript(apps.map((a) => a.host), { sharedEnv: SHARED_ENV }) },
