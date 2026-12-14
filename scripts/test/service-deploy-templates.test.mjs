@@ -45,8 +45,8 @@ const SERVICE_FILES = [
   'deploy/ssm-get.sh',
 ];
 
-test('both services get the shared deploy files with the daily report, and no app-only health files', () => {
-  assert.deepEqual(Object.keys(rendered).sort(), ['shared-ai', 'shared-auth']);
+test('all services get the shared deploy files with the daily report, and no app-only health files', () => {
+  assert.deepEqual(Object.keys(rendered).sort(), ['shared-ai', 'shared-auth', 'shared-security']);
   for (const [name, files] of Object.entries(rendered)) {
     assert.deepEqual(Object.keys(files).sort(), SERVICE_FILES, name);
     for (const [file, text] of Object.entries(files)) {
@@ -57,7 +57,7 @@ test('both services get the shared deploy files with the daily report, and no ap
 });
 
 test('the services keep the unit and folder names already installed on the server', () => {
-  for (const [name, db] of [['shared-auth', 'auth'], ['shared-ai', 'ai']]) {
+  for (const [name, db] of [['shared-auth', 'auth'], ['shared-ai', 'ai'], ['shared-security', 'security']]) {
     const files = rendered[name];
     assert.match(files['deploy/install-autodeploy.sh'], new RegExp(`^unit=${name}-autodeploy$`, 'm'), name);
     assert.match(files['deploy/install-backup.sh'], new RegExp(`^prefix=${name}$`, 'm'), name);
@@ -79,7 +79,7 @@ test('the service deploy has rollback, image pruning and a lock timeout, and the
     assert.match(script, /health check failed for \$tag/, name);
     assert.match(script, new RegExp(`for image in ${name}-backend; do`), name);
     assert.match(script, /if \[ "image" = step \]; then/, name);
-    assert.match(script, new RegExp(`^web_port=\\$\\{web_port:-${name === 'shared-auth' ? 8110 : 8111}\\}$`, 'm'), name);
+    assert.match(script, new RegExp(`^web_port=\\$\\{web_port:-${{ 'shared-auth': 8110, 'shared-ai': 8111, 'shared-security': 8117 }[name]}\\}$`, 'm'), name);
     // The wrapper keeps an autodeploy.sh copy that started before the update working.
     assert.match(files['deploy/deploy.sh'], /exec bash deploy\/remote-deploy\.sh deploy "\$\(git rev-parse HEAD\)"/, name);
   }

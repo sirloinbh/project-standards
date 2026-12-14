@@ -860,6 +860,26 @@
         "push": true,
         "pull": true
       }
+    },
+    {
+      "slot": 17,
+      "name": "shared-security",
+      "repo": "shared-security",
+      "subdomain": "admin",
+      "title": "shared-security",
+      "db": {
+        "name": "security"
+      },
+      "summary": "Security service and admin console: the append-only security event store, alert rules, scheduled host checks, and the owner-only admin console at admin (ADR-0033).",
+      "ports": {
+        "web": 8117,
+        "api": 3117,
+        "db": 15417
+      },
+      "ghcr": {
+        "push": true,
+        "pull": true
+      }
     }
   ]
 }

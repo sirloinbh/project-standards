@@ -198,6 +198,15 @@
         "express"
       ]
     },
+    "shared-security": {
+      "description": "The security service and admin console for the daysofme apps: an append-only security event store, alert rules and host checks.",
+      "topics": [
+        "security",
+        "audit-log",
+        "typescript",
+        "express"
+      ]
+    },
     "develop-skill": {
       "description": "A personal wiki and skill collection for agent-assisted development.",
       "homepage": "https://wiki.daysofme.com/",

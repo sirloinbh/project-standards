@@ -23,7 +23,7 @@ test('every active app gets a server block for its subdomain and registry web po
     assert.match(block, /listen 443 ssl;/);
     assert.match(block, /Strict-Transport-Security/);
   }
-  assert.equal(proxyApps(data, domain).length, 14);
+  assert.equal(proxyApps(data, domain).length, 15);
 });
 
 test('study-log waits 300 s for /api/ on the shared proxy and no other app or path changes (#1114)', () => {
