@@ -19,6 +19,7 @@ Tool and package versions set centrally. To change them, follow the [dependency 
 | Image postgres | `postgres:17-alpine` |
 | Image devcontainerNode | `node:24.21.0-bookworm` (digest pinned) |
 | Image playwright | `mcr.microsoft.com/playwright:v1.63.0-noble` (digest pinned) |
+| Image zap | `ghcr.io/zaproxy/zaproxy:stable` (digest pinned) |
 
 ## Shared config packages (@sirloinbh)
 
