@@ -1,4 +1,5 @@
-# Daily security report (#1611): open Dependabot, code scanning and secret scanning alerts of every sync target.
+# Daily security report (#1611, #1609): the host checks (headers, TLS, certificate, cookie flags; no token needed), then the open
+# Dependabot, code scanning and secret scanning alerts of every sync target.
 # The report goes to the job summary and an artifact. The job fails when a critical alert is older than 7 days,
 # so the failure notice is the alert. Skipped until the read-only token exists (user step in #1611).
 name: security-report
@@ -24,13 +25,18 @@ jobs:
         with:
           node-version: '24.21.0'
           package-manager-cache: false # no lockfile
+      - name: Check every host (#1609)
+        run: node scripts/host-check.mjs --out host-check.md
       - name: Collect alerts
+        if: always()
         env:
           SECURITY_ALERTS_TOKEN: ${{ secrets.SECURITY_ALERTS_TOKEN }}
         run: node scripts/security-report.mjs --out security-report.md
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && hashFiles('security-report.md') != ''
+        if: always() && (hashFiles('security-report.md') != '' || hashFiles('host-check.md') != '')
         with:
           name: security-report
-          path: security-report.md
+          path: |
+            security-report.md
+            host-check.md
           retention-days: 30
