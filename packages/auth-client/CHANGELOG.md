@@ -5,6 +5,7 @@
 - The user from the session check has `role` (`owner` or `user`), `plan` and `consentVersion` (#1594, ADR-0033). A value shared-auth does not send becomes `user`, `free` and `null`, so an older auth service never grants more than a plain user.
 - New `requireRole(...roles)` middleware: 401 without `req.user`, 403 `{"error":"forbidden"}` for another role.
 - New option `app`: sent as `X-Sirloinbh-App`, so shared-auth can refuse a non-owner for an owner-only app (#1592); the middleware answers `403 {"error":"owner_only"}`.
+- Consent gate (#1593): the 403 from the auth service keeps its reason (`owner_only`, `consent_required`, `sensitive_consent_required`); `fetchUser` and `useUser` report `consent-required` and `owner-only`; new `consentUrl(authOrigin, returnTo)`.
 - `User` type gets the three fields and `Role` is exported. Apps that build a `User` by hand (tests) must add them.
 
 ## 1.1.1

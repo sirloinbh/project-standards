@@ -17,6 +17,10 @@ export type UserState =
   | { status: 'loading'; user: null }
   | { status: 'signed-in'; user: User }
   | { status: 'signed-out'; user: null }
+  /** The user has not accepted the current terms, or lacks the sensitive-data consent: send them to consentUrl (#1593) */
+  | { status: 'consent-required'; user: null }
+  /** The app is owner-only and the user is not the owner (#1592) */
+  | { status: 'owner-only'; user: null }
   | { status: 'error'; user: null };
 
 type FetchLike = (url: string, init?: Record<string, unknown> | undefined) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
@@ -48,6 +52,7 @@ export function requireRole(...roles: Role[]): (req: RequestLike, res: ResponseL
 export function meHandler(req: RequestLike, res: ResponseLike): void;
 export function fetchUser(options?: { meUrl?: string | undefined; fetch?: FetchLike | undefined }): Promise<Exclude<UserState, { status: 'loading' }>>;
 export function signInUrl(authOrigin: string, returnTo: string): string;
+export function consentUrl(authOrigin: string, returnTo: string): string;
 export function signOutUrl(authOrigin: string, returnTo: string): string;
 export function createUseUser(react: {
   useState: <S>(initial: S) => [S, (next: S) => void];
