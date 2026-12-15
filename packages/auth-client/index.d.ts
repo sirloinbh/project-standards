@@ -9,6 +9,10 @@ export type User = {
   role: Role;
   /** free until shared-billing sets another plan */
   plan: string;
+  /** IANA time zone the user chose; Asia/Seoul by default */
+  timeZone: string;
+  /** Language tag the user chose; ko by default */
+  locale: string;
   /** The terms and privacy version the user consented to, or null when there is none on record */
   consentVersion: string | null;
 };

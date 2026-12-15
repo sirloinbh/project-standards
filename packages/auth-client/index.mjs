@@ -86,6 +86,9 @@ export function createAuthMiddleware({ authUrl, fetch = globalThis.fetch, cacheM
       image: body.user.image ?? null,
       role: body.user.role === 'owner' ? 'owner' : 'user',
       plan: typeof body.user.plan === 'string' && body.user.plan ? body.user.plan : 'free',
+      // Profile (#1599): the defaults are the ones shared-auth uses, so an older auth service keeps the Seoul and Korean assumption.
+      timeZone: typeof body.user.timeZone === 'string' && body.user.timeZone ? body.user.timeZone : 'Asia/Seoul',
+      locale: typeof body.user.locale === 'string' && body.user.locale ? body.user.locale : 'ko',
       consentVersion: typeof body.user.consentVersion === 'string' && body.user.consentVersion ? body.user.consentVersion : null,
     };
     if (cache.size >= maxCached) cache.delete(cache.keys().next().value);
