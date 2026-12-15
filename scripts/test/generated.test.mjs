@@ -26,8 +26,8 @@ test('the infra repo gets apps.json with the apps, the reserved subdomains, and 
   const file = planned('shared-aws-infrastructure').find((f) => f.path === 'apps.json');
   const json = JSON.parse(file.content);
   assert.equal(json.apps.length, 12);
-  assert.deepEqual(json.sharedServices, ['auth', 'ai', 'admin']);
-  assert.deepEqual(json.secretApps, [...json.apps, 'shared-auth', 'shared-ai', 'shared-security']);
+  assert.deepEqual(json.sharedServices, ['auth', 'ai', 'admin', 'billing']);
+  assert.deepEqual(json.secretApps, [...json.apps, 'shared-auth', 'shared-ai', 'shared-security', 'shared-billing']);
 });
 
 test('shared-auth and the apps get neither generated file', () => {

@@ -142,13 +142,14 @@ test('the dry-run CLI writes every target and plan.json', () => {
     const run = spawnSync(process.execPath, [path.join(root, 'scripts/sync.mjs'), '--dry-run', '--out', out, '--sha', 'cli0001'], { encoding: 'utf8' });
     assert.equal(run.status, 0, run.stderr);
     const plan = JSON.parse(fs.readFileSync(path.join(out, 'plan.json'), 'utf8'));
-    assert.equal(plan.targets.length, 19);
+    assert.equal(plan.targets.length, 20);
     assert.ok(fs.existsSync(path.join(out, 'study-log', 'AGENTS.md')));
     assert.ok(fs.existsSync(path.join(out, 'shared-aws-infrastructure', MANIFEST_PATH)));
     assert.ok(fs.existsSync(path.join(out, 'shared-aws-infrastructure', 'AGENTS.md')), 'the infra profile ships AGENTS.md since #949');
     assert.ok(fs.existsSync(path.join(out, 'shared-auth', 'AGENTS.md')), 'the service profile ships AGENTS.md');
     assert.ok(fs.existsSync(path.join(out, 'shared-ai', 'AGENTS.md')), 'shared-ai gets the service profile too');
     assert.ok(fs.existsSync(path.join(out, 'shared-security', 'AGENTS.md')), 'shared-security gets the service profile too');
+    assert.ok(fs.existsSync(path.join(out, 'shared-billing', 'AGENTS.md')), 'shared-billing gets the service profile too');
     // The utility profile (ADR-0029): shared skills arrive, instructions and CI stay the repo's own.
     for (const utility of ['develop-skill', 'file-control']) {
       assert.ok(fs.existsSync(path.join(out, utility, 'skills/orca-lanes/SKILL.md')), utility);

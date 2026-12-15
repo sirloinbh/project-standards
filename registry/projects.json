@@ -884,6 +884,26 @@
         "push": true,
         "pull": true
       }
+    },
+    {
+      "slot": 18,
+      "name": "shared-billing",
+      "repo": "shared-billing",
+      "subdomain": "billing",
+      "title": "shared-billing",
+      "db": {
+        "name": "billing"
+      },
+      "summary": "Billing service: plans, payments through a hosted checkout, webhooks and refunds. The session carries only the plan (ADR-0033 section 4).",
+      "ports": {
+        "web": 8118,
+        "api": 3118,
+        "db": 15418
+      },
+      "ghcr": {
+        "push": true,
+        "pull": true
+      }
     }
   ]
 }
