@@ -44,7 +44,7 @@ Issues: #1310 (open the apps to every network with rate limits and security head
 | V12 Files | Upload and download handling | n/a / ? | Only some apps import or export files (CSV); size limit applies; type checks are per app | |
 | V13 API | A documented API with schemas | ✓ | OpenAPI document per app, responses described and checked since #1336 | |
 | V13 | JSON content type and a shared error shape | ✓ | Body parser and `errorHandler` ([directory-rules.md](../directory-rules.md)) | |
-| V14 Configuration | Security headers | ✗ | HSTS, `X-Content-Type-Options` and `Referrer-Policy` exist; no CSP and no `frame-ancestors` | #1310 |
+| V14 Configuration | Security headers | ✗ | HSTS, `X-Content-Type-Options` and `Referrer-Policy` exist; the app nginx template now sends a CSP and `frame-ancestors 'none'` (#1633); it reaches each app through the sync and is not yet strict on `connect-src` and `img-src` | #1310, #1633 |
 | V14 | Dependency and build integrity | ✓ | Lockfiles, images built in CI from reviewed commits and pulled by the server ([ADR-0023](../adr/0023-build-images-in-ci-pull-from-ghcr.md)) | |
 | V14 | No debug mode or sample credentials in production | ✓ | The API refuses to start without the sign-in unless local mode is explicit (`AUTH_DISABLED`, `NODE_ENV`) | |
 
