@@ -1,0 +1,5 @@
+# Orca settings for this repo. The default running worktree limit is 6;
+# the owner runs up to 32 worktree instances (lanes and workers) at once (#1654).
+dev:
+  instance:
+    max_running: 32
