@@ -101,7 +101,7 @@ export async function crossUserProblems(pool: UserDataPool, test: CrossUserCase)
   const id = await withUser(pool, test.userA, (db) => test.insert(db, test.userA));
   const asB = <T>(work: (db: UserDataClient) => Promise<T>) => withUser(pool, test.userB, work);
   const count = (db: UserDataClient, userId: string) =>
-    db.query(`SELECT count(*)::int AS n FROM ${test.table} WHERE id = $1`, [id]).then((r) => ({ userId, n: r.rows[0]?.n }));
+    db.query(`SELECT count(*)::int AS n FROM ${test.table} WHERE id = $1`, [id]).then((r) => ({ userId, n: r.rows[0]?.['n'] }));
 
   if ((await asB((db) => count(db, test.userB))).n !== 0) problems.push(`${test.table}: user B can read user A's row`);
   const updated = await asB((db) => db.query(`UPDATE ${test.table} SET user_id = user_id WHERE id = $1 RETURNING id`, [id]));
@@ -120,7 +120,7 @@ export async function crossUserProblems(pool: UserDataPool, test: CrossUserCase)
   const unscoped = await pool.connect();
   try {
     const rows = await unscoped.query(`SELECT count(*)::int AS n FROM ${test.table}`);
-    if (rows.rows[0]?.n !== 0 && rows.rows[0]?.n !== undefined) problems.push(`${test.table}: a request with no user sees rows`);
+    if (rows.rows[0]?.['n'] !== 0 && rows.rows[0]?.['n'] !== undefined) problems.push(`${test.table}: a request with no user sees rows`);
   } finally {
     unscoped.release();
   }
