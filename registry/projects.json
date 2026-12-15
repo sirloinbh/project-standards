@@ -332,6 +332,7 @@
         "jobs": true,
         "aiShell": true,
         "webPush": false,
+        "userData": true,
         "idempotency": true,
         "shareTarget": true,
         "bundleBudget": { "entryKb": 223, "totalKb": 432 }
@@ -598,6 +599,7 @@
         "jobs": true,
         "aiShell": true,
         "webPush": false,
+        "userData": true,
         "screenshots": true,
         "strictestTsconfig": true,
         "bundleBudget": { "entryKb": 192, "totalKb": 315 }
