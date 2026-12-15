@@ -1,4 +1,31 @@
 {
-  "_comment": "Alerts of the weekly ZAP baseline scan (#1610) that are accepted. Key: ZAP plugin id. Every entry needs a reason (at least 10 characters) and may name the hosts it covers; without hosts it covers every host. Nothing is listed yet: the first run is triaged here.",
-  "allowed": {}
+  "_comment": "Alerts of the weekly ZAP baseline scan (#1610) that are accepted. Key: ZAP plugin id. Every entry needs a reason (at least 10 characters) and may name the hosts it covers; without hosts it covers every host. First run triaged on 2026-12-15: 16 alerts were the CSP and frame gap of #1633; the one real finding is shared-auth#104.",
+  "allowed": {
+    "10020": {
+      "reason": "Known gap: the app web pages send no CSP or frame protection yet; tracked in project-standards#1633. Remove this entry when that is done.",
+      "hosts": [
+        "workout-memo.daysofme.com",
+        "study-log.daysofme.com",
+        "health-log.daysofme.com",
+        "life-journal.daysofme.com",
+        "money-ledger.daysofme.com",
+        "cert-manager.daysofme.com",
+        "plan-routine.daysofme.com",
+        "dev-career-portfolio.daysofme.com"
+      ]
+    },
+    "10038": {
+      "reason": "Known gap: the app web pages send no CSP or frame protection yet; tracked in project-standards#1633. Remove this entry when that is done.",
+      "hosts": [
+        "workout-memo.daysofme.com",
+        "study-log.daysofme.com",
+        "health-log.daysofme.com",
+        "life-journal.daysofme.com",
+        "money-ledger.daysofme.com",
+        "cert-manager.daysofme.com",
+        "plan-routine.daysofme.com",
+        "dev-career-portfolio.daysofme.com"
+      ]
+    }
+  }
 }
