@@ -7,6 +7,7 @@ import { BRANCH_PREFIX } from './sync-pr.mjs';
 import { opsCells, renderTrend } from './ops.mjs';
 import { securityBaseline, securityCells } from './security-baseline.mjs';
 import { waveOf } from './sync-waves.mjs';
+import { APPS_PATH, authAppsProblems } from './auth-apps.mjs';
 
 export { parseEnvExample };
 
@@ -39,7 +40,7 @@ export function strictestStatus(read) {
  * `korean` is the optional result of koreanStats (#493). `paths` is the repo's file list, for the security baseline (#1613).
  * Returns { repo, profile, synced, centralSha, problems, packages, syncPr, env, envProblems, korean }.
  */
-export function repoStatus({ target, project, read, pulls = [], now = new Date(), korean = null, paths = null }) {
+export function repoStatus({ target, project, read, pulls = [], now = new Date(), korean = null, paths = null, projects = null }) {
   const manifestText = read(MANIFEST_PATH);
   const manifest = manifestText ? JSON.parse(manifestText) : null;
   const problems = manifest ? checkManifest(manifest, read).map((p) => `${p.path}: ${p.reason}`) : [];
@@ -73,6 +74,8 @@ export function repoStatus({ target, project, read, pulls = [], now = new Date()
     korean,
     strictest: strictestStatus(read),
     security: target.profile === 'app' ? securityBaseline({ read, paths }) : null,
+    // shared-auth keeps a copy of the registry's app list (#1651); null elsewhere or when the file is unreadable.
+    authApps: target.repo === 'sirloinbh/shared-auth' && projects ? authAppsProblems(read(APPS_PATH), projects) : null,
   };
 }
 
@@ -172,6 +175,12 @@ export function renderCompliance(statuses, { generatedAt, centralSha, history = 
       '|---|---|---|---|---|',
     );
     for (const s of apps) lines.push(s.unknown ? `| ${s.repo} | unknown | — | — | — |` : `| ${s.repo} | ${securityCells(s.security).join(' | ')} |`);
+  }
+  const withAuthApps = statuses.filter((s) => s.authApps?.length);
+  if (withAuthApps.length) {
+    lines.push('', '## Shared-auth app list', '', 'shared-auth keeps a hand-made copy of the registry app list in `backend/src/apps.ts` (#1651). An app missing there is treated as open, so a drifting copy can expose an owner-only app. Update the copy in the shared-auth repo.', '');
+    for (const s of withAuthApps) for (const p of s.authApps) lines.push(`- ✗ ${s.repo}: ${cell(p)}`);
+    lines.push('');
   }
   const details = statuses.filter((s) => !s.unknown && (s.problems.length || s.envProblems.length));
   if (details.length) {

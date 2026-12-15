@@ -96,7 +96,7 @@ export function countItems(statuses) {
   let warn = 0;
   for (const s of statuses) {
     if (s.unknown) continue;
-    fail += (s.problems?.length ?? 0) + (s.packages ?? []).filter((p) => !p.ok).length + (s.envProblems?.length ?? 0) + (s.epics?.orphans.length ?? 0);
+    fail += (s.problems?.length ?? 0) + (s.packages ?? []).filter((p) => !p.ok).length + (s.envProblems?.length ?? 0) + (s.epics?.orphans.length ?? 0) + (s.authApps?.length ?? 0);
     for (const r of s.settings ?? []) {
       if (r.status === 'fail') fail++;
       else if (r.status === 'warn') warn++;
