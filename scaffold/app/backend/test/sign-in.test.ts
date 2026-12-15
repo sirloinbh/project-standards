@@ -45,7 +45,14 @@ test('without a session /api answers 401, except /api/health', async () => {
 test('with a session /api/me returns the signed-in user', async () => {
   const res = await get('/api/me', 'sirloinbh.session_token=good');
   // auth-client 1.2.0 fills the account fields the sign-in service did not send (#1594).
-  const full = { ...user, role: 'user', plan: 'free', consentVersion: null, locale: 'ko', timeZone: 'Asia/Seoul' };
+  const full = {
+    ...user,
+    role: 'user',
+    plan: 'free',
+    consentVersion: null,
+    locale: 'ko',
+    timeZone: 'Asia/Seoul',
+  };
   assert.deepEqual(res, { status: 200, body: { user: full } });
   // The real answer matches the response schema the OpenAPI document describes (#1336).
   expectResponse(operations, 'GET /api/me', { status: res.status, data: res.body });
