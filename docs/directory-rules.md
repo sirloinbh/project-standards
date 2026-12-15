@@ -33,6 +33,7 @@ This standard is based on the workout-memo structure. New projects follow it as 
 │  │  ├─ standard/user-data.ts              # centrally managed with features.userData: withUser, the user_id migration recipe and the cross-user test (#1350)
 │  │  ├─ standard/me-summary.ts             # centrally managed with features.meSummary: GET /api/me/summary and the service route for shared-auth (#1600)
 │  │  ├─ standard/user-settings.ts          # centrally managed with features.userSettings: per-user time zone, weight unit and currency (#1327)
+│  │  ├─ standard/security-events.ts        # centrally managed with features.securityEvents: counts 401, 403 and 429 answers and sends aggregated security events (#1606)
 │  │  ├─ standard/openapi.ts  standard/openapi-cli.ts # centrally managed: OpenAPI builder on z.toJSONSchema and its command (#679)
 │  │  ├─ openapi.ts  openapi-cli.ts         # the app's operation table (exports `document`) and a one-line CLI entry (docs/openapi.json)
 │  │  ├─ domain.ts                          # domain rules and validation
