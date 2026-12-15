@@ -115,12 +115,12 @@ function parseBody(method, text) {
   return JSON.parse(text);
 }
 
-/** Exchanges the App JWT for an installation token that can only access `owner/repo`. */
-export async function getInstallationToken({ appId, privateKey, repo, fetchImpl = fetch }) {
+/** Exchanges the App JWT for an installation token that can only access `owner/repo`. `permissions` (for example `{ contents: 'read' }`) narrows it further. */
+export async function getInstallationToken({ appId, privateKey, repo, permissions, fetchImpl = fetch }) {
   const [owner, name] = repo.split('/');
   const app = createClient({ token: createAppJwt({ appId, privateKey }), fetchImpl });
   const installation = await app('GET', `/repos/${owner}/${name}/installation`);
   if (!installation) throw new Error(`the sync App is not installed on ${repo} (docs/github-app.md step 3)`);
-  const { token, expires_at: expiresAt } = await app('POST', `/app/installations/${installation.id}/access_tokens`, { repositories: [name] });
+  const { token, expires_at: expiresAt } = await app('POST', `/app/installations/${installation.id}/access_tokens`, { repositories: [name], ...(permissions ? { permissions } : {}) });
   return { token, expiresAt };
 }

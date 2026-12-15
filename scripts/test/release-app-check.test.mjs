@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { appMatrix, appSteps, checkApp, KNIP_ENV, pinChanged, summary, verifyRelease } from '../release-app-check.mjs';
+import { appMatrix, appSteps, checkApp, cloneEnv, cloneToken, KNIP_ENV, makeClone, pinChanged, scrub, summary, verifyRelease } from '../release-app-check.mjs';
 import { loadAll } from '../lib/registry.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -164,4 +164,58 @@ test('the workflow runs on pin changes, reports every app, and keeps one always-
   assert.match(text, /fail-fast: false/);
   assert.match(text, /design-system-release-check:\n\s+needs: \[detect, app\]\n\s+if: always\(\)/);
   assert.ok(!text.includes('pull-requests: write'), 'the check never writes to the PR');
+});
+
+test('a private app is cloned with the App token as an extraheader in the environment, never in the URL or the arguments (#1674)', () => {
+  const calls = [];
+  const clone = makeClone({ token: 'ghs_secretvalue', spawn: (cmd, args, opts) => (calls.push({ cmd, args, env: opts.env }), { status: 0, stderr: '' }) });
+  clone('sirloinbh/job-hunt', '/work/job-hunt');
+  const [{ args, env }] = calls;
+  assert.deepEqual(args.slice(0, 4), ['clone', '--quiet', '--depth', '1']);
+  assert.ok(args.every((a) => !a.includes('ghs_secretvalue')), 'not in the arguments');
+  assert.equal(args[4], 'https://github.com/sirloinbh/job-hunt.git');
+  assert.equal(env.GIT_CONFIG_COUNT, '1');
+  assert.equal(env.GIT_CONFIG_KEY_0, 'http.https://github.com/.extraheader');
+  assert.equal(env.GIT_CONFIG_VALUE_0, `AUTHORIZATION: basic ${Buffer.from('x-access-token:ghs_secretvalue').toString('base64')}`);
+  assert.equal(env.GIT_TERMINAL_PROMPT, '0');
+  assert.equal(cloneEnv('t', {}).GIT_CONFIG_COUNT, '1');
+});
+
+test('without a token the clone is anonymous and a failed clone never prints the token (#1674)', () => {
+  const calls = [];
+  makeClone({ spawn: (cmd, args, opts) => (calls.push(opts.env), { status: 0, stderr: '' }) })('sirloinbh/home', '/work/home');
+  assert.equal(calls[0].GIT_CONFIG_COUNT, process.env.GIT_CONFIG_COUNT);
+  const basic = Buffer.from('x-access-token:ghs_secretvalue').toString('base64');
+  const failing = makeClone({ token: 'ghs_secretvalue', spawn: () => ({ status: 128, stderr: `fatal: bad ghs_secretvalue and ${basic}` }) });
+  assert.throws(() => failing('sirloinbh/job-hunt', '/work/x'), (error) => /could not clone sirloinbh\/job-hunt: fatal: bad \*\*\* and \*\*\*/.test(error.message) && !error.message.includes('ghs_secretvalue') && !error.message.includes(basic));
+  assert.equal(scrub('nothing here', null), 'nothing here');
+});
+
+test('the App token is read-only, for one repo, masked in the log, and the key leaves the environment before the app steps (#1674)', async () => {
+  const env = { SYNC_APP_ID: '123', SYNC_APP_PRIVATE_KEY: '-----BEGIN PRIVATE KEY-----x', OTHER: 'kept' }; // secret-scan:allow fake test value
+  const asked = [];
+  const logged = [];
+  const token = await cloneToken({ repo: 'sirloinbh/job-hunt', env, getToken: async (o) => (asked.push(o), { token: 'ghs_abc' }), log: { log: (m) => logged.push(m), warn: (m) => logged.push(m) } });
+  assert.equal(token, 'ghs_abc');
+  assert.deepEqual(asked, [{ appId: '123', privateKey: '-----BEGIN PRIVATE KEY-----x', repo: 'sirloinbh/job-hunt', permissions: { contents: 'read' } }]); // secret-scan:allow fake test value
+  assert.deepEqual(logged, ['::add-mask::ghs_abc']);
+  assert.deepEqual(env, { OTHER: 'kept' }, 'the key and the app id are gone');
+});
+
+test('missing App settings, or an App that cannot reach the repo, fall back to an anonymous clone with a warning that has no secret (#1674)', async () => {
+  assert.equal(await cloneToken({ repo: 'sirloinbh/home', env: {}, getToken: async () => assert.fail('not asked') }), null);
+  const logged = [];
+  const env = { SYNC_APP_ID: '1', SYNC_APP_PRIVATE_KEY: 'PRIVATE KEY' };
+  const token = await cloneToken({ repo: 'sirloinbh/job-hunt', env, getToken: async () => { throw new Error('the sync App is not installed on sirloinbh/job-hunt'); }, log: { log() {}, warn: (m) => logged.push(m) } });
+  assert.equal(token, null);
+  assert.match(logged[0], /cloning anonymously/);
+  assert.ok(!JSON.stringify(logged).includes('PRIVATE KEY'));
+  assert.equal(env.SYNC_APP_PRIVATE_KEY, undefined);
+});
+
+test('the release check passes the App id and key to the app job only (#1674)', () => {
+  const text = fs.readFileSync(path.join(root, '.github/workflows/design-system-release-check.yml'), 'utf8');
+  assert.match(text, /SYNC_APP_ID: \$\{\{ vars\.SYNC_APP_ID \}\}/);
+  assert.match(text, /SYNC_APP_PRIVATE_KEY: \$\{\{ secrets\.SYNC_APP_PRIVATE_KEY \}\}/);
+  assert.equal(text.split('SYNC_APP_PRIVATE_KEY:').length - 1, 1, 'one place only');
 });
