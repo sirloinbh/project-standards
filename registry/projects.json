@@ -335,6 +335,7 @@
         "aiShell": true,
         "webPush": false,
         "userData": true,
+        "meSummary": true,
         "idempotency": true,
         "shareTarget": true,
         "bundleBudget": { "entryKb": 223, "totalKb": 432 }
@@ -604,6 +605,7 @@
         "aiShell": true,
         "webPush": false,
         "userData": true,
+        "meSummary": true,
         "screenshots": true,
         "strictestTsconfig": true,
         "bundleBudget": { "entryKb": 192, "totalKb": 315 }
