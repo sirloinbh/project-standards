@@ -132,8 +132,11 @@ test('nginx revalidates the service worker, manifest and pages, keeps hashed ass
   for (const block of blocks) {
     assert.match(block, /X-Content-Type-Options nosniff always/);
     assert.match(block, /Referrer-Policy same-origin always/);
+    assert.match(block, /Content-Security-Policy \$csp always/);
+    assert.match(block, /X-Frame-Options DENY always/);
   }
-  assert.match(conf, /\n  add_header X-Content-Type-Options nosniff always;\n  add_header Referrer-Policy same-origin always;\n\}\n$/);
+  assert.match(conf, /\n  add_header X-Content-Type-Options nosniff always;\n  add_header Referrer-Policy same-origin always;\n  add_header Content-Security-Policy \$csp always;\n  add_header X-Frame-Options DENY always;\n\}\n$/);
+  assert.match(conf, /map \$host \$csp \{\s*default "[^"]*frame-ancestors 'none'[^"]*";/);
 });
 
 test('placeholder icons are valid PNGs, full-bleed, with the mark inside the maskable safe zone', () => {
