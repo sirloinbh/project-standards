@@ -5,27 +5,7 @@
       "csp": "App web pages send no CSP yet (#1633)",
       "frame": "App web pages send no frame protection yet (#1633)"
     },
-    "study-log.daysofme.com": {
-      "csp": "App web pages send no CSP yet (#1633)",
-      "frame": "App web pages send no frame protection yet (#1633)"
-    },
     "health-log.daysofme.com": {
-      "csp": "App web pages send no CSP yet (#1633)",
-      "frame": "App web pages send no frame protection yet (#1633)"
-    },
-    "life-journal.daysofme.com": {
-      "csp": "App web pages send no CSP yet (#1633)",
-      "frame": "App web pages send no frame protection yet (#1633)"
-    },
-    "money-ledger.daysofme.com": {
-      "csp": "App web pages send no CSP yet (#1633)",
-      "frame": "App web pages send no frame protection yet (#1633)"
-    },
-    "cert-manager.daysofme.com": {
-      "csp": "App web pages send no CSP yet (#1633)",
-      "frame": "App web pages send no frame protection yet (#1633)"
-    },
-    "plan-routine.daysofme.com": {
       "csp": "App web pages send no CSP yet (#1633)",
       "frame": "App web pages send no frame protection yet (#1633)"
     },
