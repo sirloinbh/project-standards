@@ -30,7 +30,7 @@ export type UserState =
 type FetchLike = (url: string, init?: Record<string, unknown> | undefined) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 
 type RequestLike = { originalUrl?: string | undefined; url?: string | undefined; headers?: { cookie?: string | undefined } | undefined; user?: User | undefined };
-type ResponseLike = { status(code: number): ResponseLike; json(body: unknown): unknown };
+type ResponseLike = { status(code: number): ResponseLike; json(body: unknown): unknown; set?: ((name: string, value: string) => unknown) | undefined; setHeader?: ((name: string, value: string) => unknown) | undefined };
 type NextLike = () => void;
 
 export type AuthMiddlewareOptions = {
@@ -39,6 +39,10 @@ export type AuthMiddlewareOptions = {
   fetch?: FetchLike | undefined;
   /** The app's registry name; sent as X-Sirloinbh-App so the auth service can refuse a non-owner in an owner-only app (403 owner_only) */
   app?: string | undefined;
+  /** Most requests one user may make per window; more get 429 rate_limited. Off when omitted */
+  userLimit?: { max: number; windowMs: number } | undefined;
+  /** Called once per window when a user first goes over userLimit, for an alert. Must not throw (a throw is ignored) */
+  onLimit?: ((info: { userId: string; count: number; windowMs: number }) => void) | undefined;
   /** How long a successful check is reused, in milliseconds. Default 30000 */
   cacheMs?: number | undefined;
   /** Timeout of one check, in milliseconds. Default 3000 */
