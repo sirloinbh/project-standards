@@ -11,6 +11,7 @@
 | `versions.json` | `@sirloinbh/auth-client` 1.1.1 → 1.2.0 |
 | `docs/versions.md` | Regenerated |
 | `scaffold/app/backend/test/sign-in.test.ts` | `/api/me` expects the account fields auth-client 1.2.0 fills in (role, plan, consentVersion, locale, timeZone); the scaffold test failed on the old shape |
+| `scaffold/app/backend/src/openapi.ts`, `scaffold/app/docs/openapi.json.tmpl` | The `Me` response schema lists the same fields (the scaffold test checks the answer against it) |
 
 ## Notes
 
