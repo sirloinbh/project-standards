@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolveDesignSystem } from './lib/design-system.mjs';
+import { getInstallationToken } from './lib/github-app.mjs';
 import { loadAll } from './lib/registry.mjs';
 import { planTarget } from './lib/sync-plan.mjs';
 
@@ -62,9 +63,58 @@ function defaultRun(command, args, cwd, env) {
   return { ok: out.status === 0, output: `${out.stdout ?? ''}${out.stderr ?? ''}` };
 }
 
-function defaultClone(repo, dir) {
-  const out = spawnSync('git', ['clone', '--quiet', '--depth', '1', `https://github.com/${repo}.git`, dir], { encoding: 'utf8' });
-  if (out.status !== 0) throw new Error(`could not clone ${repo}: ${out.stderr.trim()}`);
+/**
+ * The environment for one authenticated clone: git reads the token as an HTTP header from GIT_CONFIG_* variables, so it is in
+ * neither the URL nor the arguments (no process list, no `.git/config`, no log line shows it). Needs git 2.31 or newer.
+ */
+export function cloneEnv(token, base = process.env) {
+  const basic = Buffer.from(`x-access-token:${token}`).toString('base64');
+  return {
+    ...base,
+    GIT_TERMINAL_PROMPT: '0',
+    GIT_CONFIG_COUNT: '1',
+    GIT_CONFIG_KEY_0: 'http.https://github.com/.extraheader',
+    GIT_CONFIG_VALUE_0: `AUTHORIZATION: basic ${basic}`,
+  };
+}
+
+/** Removes the token (and its base64 form) from text that may reach a log. */
+export function scrub(text, token) {
+  if (!token) return text;
+  const basic = Buffer.from(`x-access-token:${token}`).toString('base64');
+  return text.split(token).join('***').split(basic).join('***');
+}
+
+/** A clone function for checkApp. With a token it clones with the header above; without one it clones anonymously. */
+export function makeClone({ token = null, spawn = spawnSync } = {}) {
+  return (repo, dir) => {
+    const out = spawn('git', ['clone', '--quiet', '--depth', '1', `https://github.com/${repo}.git`, dir], { encoding: 'utf8', env: token ? cloneEnv(token) : process.env });
+    if (out.status !== 0) throw new Error(`could not clone ${repo}: ${scrub(String(out.stderr ?? '').trim(), token)}`);
+  };
+}
+
+const defaultClone = makeClone();
+
+/**
+ * The installation token for cloning one app repo, from the sync GitHub App (SYNC_APP_ID, SYNC_APP_PRIVATE_KEY), limited to that
+ * repository and to `contents: read`. Null when the App settings are missing (local runs) or the App cannot reach the repo: public
+ * repos still clone anonymously. The key is removed from the environment afterwards so the app's own install, lint and test
+ * steps never inherit it; the token is masked in the Actions log.
+ */
+export async function cloneToken({ repo, env = process.env, getToken = getInstallationToken, log = console }) {
+  const appId = env.SYNC_APP_ID;
+  const privateKey = env.SYNC_APP_PRIVATE_KEY;
+  delete env.SYNC_APP_PRIVATE_KEY;
+  delete env.SYNC_APP_ID;
+  if (!appId || !privateKey) return null;
+  try {
+    const { token } = await getToken({ appId, privateKey, repo, permissions: { contents: 'read' } });
+    log.log(`::add-mask::${token}`);
+    return token;
+  } catch (error) {
+    log.warn(`release-app-check: no App token for ${repo} (${error.message}); cloning anonymously`);
+    return null;
+  }
 }
 
 /**
@@ -118,7 +168,9 @@ if (isMain) {
       // The PR's own release, fetched like the sync does, so the check sees exactly what the apps would get.
       data.designSystemRelease = resolveDesignSystem({ pin: data.versions['design-system'], cacheDir: path.join(root, '.local/design-system') });
       if (!data.designSystemRelease) throw new Error('the design-system pin has no version, so there is no release to check');
-      const result = checkApp({ data, app: arg('--app'), work: path.resolve(arg('--work')) });
+      const target = data.sync.targets.find((t) => t.project === arg('--app'));
+      const token = target ? await cloneToken({ repo: target.repo }) : null;
+      const result = checkApp({ data, app: arg('--app'), work: path.resolve(arg('--work')), clone: makeClone({ token }) });
       const text = summary({ pin: data.versions['design-system'], result });
       if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, text);
       console.log(text);
