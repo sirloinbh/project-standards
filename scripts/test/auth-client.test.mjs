@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { consentUrl, createAuthMiddleware, createUseUser, fetchUser, meHandler, requireRole, sessionCookies, signInUrl, signOutUrl } from '../../packages/auth-client/index.mjs';
 
-const USER = { id: 'u1', email: 'owner@example.com', name: 'Owner', image: null, role: 'owner', plan: 'free', consentVersion: null };
+const USER = { id: 'u1', email: 'owner@example.com', name: 'Owner', image: null, role: 'owner', plan: 'free', timeZone: 'Asia/Seoul', locale: 'ko', consentVersion: null };
 
 // A fake auth service: answers get-session from a table of tokens and records every call.
 function fakeAuth(sessions = { good: USER }) {
@@ -206,4 +206,13 @@ test('the 403 keeps its reason, and fetchUser reports consent-required and owner
   assert.deepEqual(await fetchUser({ fetch: me('owner_only') }), { status: 'owner-only', user: null });
   assert.deepEqual(await fetchUser({ fetch: me('x') }), { status: 'error', user: null });
   assert.equal(consentUrl('https://auth.daysofme.com/', 'https://a.daysofme.com/x?y=1'), 'https://auth.daysofme.com/consent?returnTo=https%3A%2F%2Fa.daysofme.com%2Fx%3Fy%3D1');
+});
+
+test('the profile fields come from the session and default to Seoul and Korean (#1599)', async () => {
+  const { fetch } = fakeAuth({ a: { id: 'u5', timeZone: 'America/New_York', locale: 'en' }, b: { id: 'u6', timeZone: '', locale: 3 } });
+  const mw = createAuthMiddleware({ authUrl: 'http://auth', fetch });
+  const a = (await call(mw, { cookie: 'sirloinbh.session_token=a' })).user;
+  assert.deepEqual([a.timeZone, a.locale], ['America/New_York', 'en']);
+  const b = (await call(mw, { cookie: 'sirloinbh.session_token=b' })).user;
+  assert.deepEqual([b.timeZone, b.locale], ['Asia/Seoul', 'ko']);
 });
