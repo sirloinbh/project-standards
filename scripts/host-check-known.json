@@ -44,6 +44,9 @@
     },
     "job-hunt.daysofme.com": {
       "reachable": "not deployed yet"
+    },
+    "admin.daysofme.com": {
+      "reachable": "No DNS record yet and, once there is one, an IP allow list answers 404 to every other address (#1614); not scannable from a runner"
     }
   }
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createAuthMiddleware, createUseUser, fetchUser, meHandler, requireRole, sessionCookies, signInUrl, signOutUrl } from '../../packages/auth-client/index.mjs';
+import { consentUrl, createAuthMiddleware, createUseUser, fetchUser, meHandler, requireRole, sessionCookies, signInUrl, signOutUrl } from '../../packages/auth-client/index.mjs';
 
 const USER = { id: 'u1', email: 'owner@example.com', name: 'Owner', image: null, role: 'owner', plan: 'free', consentVersion: null };
 
@@ -190,4 +190,20 @@ test('the app name goes to the auth service as X-Sirloinbh-App, and its 403 beco
   const none = fakeAuth();
   await call(createAuthMiddleware({ authUrl: 'http://auth', fetch: none.fetch }), { cookie: 'sirloinbh.session_token=good' });
   assert.equal('x-sirloinbh-app' in none.calls[0], false);
+});
+
+test('the 403 keeps its reason, and fetchUser reports consent-required and owner-only (#1593)', async () => {
+  for (const error of ['owner_only', 'consent_required', 'sensitive_consent_required']) {
+    const fetch = async () => ({ ok: false, status: 403, json: async () => ({ error }) });
+    const out = await call(createAuthMiddleware({ authUrl: 'http://auth', fetch, app: 'x' }), { cookie: 'sirloinbh.session_token=good' });
+    assert.deepEqual([out.status, out.body], [403, { error }]);
+  }
+  const odd = async () => ({ ok: false, status: 403, json: async () => ({ error: 'whatever' }) });
+  assert.deepEqual((await call(createAuthMiddleware({ authUrl: 'http://auth', fetch: odd }), { cookie: 'sirloinbh.session_token=good' })).body, { error: 'owner_only' });
+  const me = (error) => async () => ({ ok: false, status: 403, json: async () => ({ error }) });
+  assert.deepEqual(await fetchUser({ fetch: me('consent_required') }), { status: 'consent-required', user: null });
+  assert.deepEqual(await fetchUser({ fetch: me('sensitive_consent_required') }), { status: 'consent-required', user: null });
+  assert.deepEqual(await fetchUser({ fetch: me('owner_only') }), { status: 'owner-only', user: null });
+  assert.deepEqual(await fetchUser({ fetch: me('x') }), { status: 'error', user: null });
+  assert.equal(consentUrl('https://auth.daysofme.com/', 'https://a.daysofme.com/x?y=1'), 'https://auth.daysofme.com/consent?returnTo=https%3A%2F%2Fa.daysofme.com%2Fx%3Fy%3D1');
 });
