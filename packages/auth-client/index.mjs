@@ -25,6 +25,36 @@ const REQUEST_ID_PATTERN = /^[\w.-]{1,128}$/;
 
 const tokenOf = (cookies) => /(?:^|; )(?:__Secure-)?sirloinbh\.session_token=([^;]+)/.exec(cookies)?.[1] ?? null;
 
+/**
+ * Counts requests per user in fixed windows. `hit(id)` returns null while the user is within the limit, or the seconds to wait
+ * once over it; `onLimit` is told once per window when a user first crosses it (for an alert). The map is pruned so it cannot grow without bound.
+ */
+function createUserLimiter({ max, windowMs }, now, onLimit) {
+  const windows = new Map();
+  return {
+    hit(id) {
+      const at = now();
+      let w = windows.get(id);
+      if (!w || at - w.start >= windowMs) {
+        if (windows.size >= 10_000) for (const [key, v] of windows) if (at - v.start >= windowMs) windows.delete(key);
+        w = { start: at, count: 0, told: false };
+        windows.set(id, w);
+      }
+      w.count += 1;
+      if (w.count <= max) return null;
+      if (!w.told) {
+        w.told = true;
+        try {
+          onLimit?.({ userId: id, count: w.count, windowMs });
+        } catch {
+          // A failing alert hook never breaks the request.
+        }
+      }
+      return Math.max(1, Math.ceil((w.start + windowMs - at) / 1000));
+    },
+  };
+}
+
 /** Why shared-auth answered 403: the app is owner-only, or the consent gate is closed (#1592, #1593). */
 const REFUSALS = ['owner_only', 'consent_required', 'sensitive_consent_required'];
 async function refusalOf(response) {
@@ -42,13 +72,26 @@ async function refusalOf(response) {
  * With `app` (the app's registry name) the auth service can refuse the user: 403 {"error":"owner_only"} for a non-owner of an
  * owner-only app (#1592), 403 "consent_required" until the user accepted the current terms and 403 "sensitive_consent_required" for an
  * app with health data without the separate consent (#1593).
+ * With `userLimit` ({ max, windowMs }) one user may make `max` requests per window; more get 429 {"error":"rate_limited"} with Retry-After,
+ * and `onLimit({ userId, count, windowMs })` is called once per window (#1326).
  * Only successful checks are cached, for cacheMs. The request's ID (res.locals.requestId from requestLog) goes to the
  * auth service as X-Request-Id, so a failed check can be matched to its log (#1082).
  */
-export function createAuthMiddleware({ authUrl, fetch = globalThis.fetch, cacheMs = 30_000, timeoutMs = 3_000, publicPaths = ['/api/health'], maxCached = 100, now = Date.now, app } = {}) {
+export function createAuthMiddleware({ authUrl, fetch = globalThis.fetch, cacheMs = 30_000, timeoutMs = 3_000, publicPaths = ['/api/health'], maxCached = 100, now = Date.now, app, userLimit, onLimit } = {}) {
   if (!authUrl) throw new Error('createAuthMiddleware: authUrl is required (the auth service on the shared-auth network)');
   const sessionUrl = `${trimSlashes(authUrl)}/api/auth/get-session`;
   const cache = new Map();
+  const limiter = userLimit ? createUserLimiter(userLimit, now, onLimit) : null;
+
+  // The request passes the session check: count it against the user (#1326). Over the limit: 429 with Retry-After.
+  const admit = (req, res, next, user) => {
+    req.user = user;
+    const wait = limiter?.hit(user.id);
+    if (wait === undefined || wait === null) return next();
+    res.set?.('Retry-After', String(wait));
+    res.setHeader?.('Retry-After', String(wait));
+    return res.status(429).json({ error: 'rate_limited' });
+  };
 
   return async function auth(req, res, next) {
     const path = (req.originalUrl ?? req.url ?? '').split('?')[0];
@@ -59,10 +102,7 @@ export function createAuthMiddleware({ authUrl, fetch = globalThis.fetch, cacheM
     if (!token) return res.status(401).json({ error: 'unauthorized' });
 
     const hit = cache.get(token);
-    if (hit && hit.until > now()) {
-      req.user = hit.user;
-      return next();
-    }
+    if (hit && hit.until > now()) return admit(req, res, next, hit.user);
     cache.delete(token);
 
     let body;
@@ -93,8 +133,7 @@ export function createAuthMiddleware({ authUrl, fetch = globalThis.fetch, cacheM
     };
     if (cache.size >= maxCached) cache.delete(cache.keys().next().value);
     cache.set(token, { user, until: now() + cacheMs });
-    req.user = user;
-    return next();
+    return admit(req, res, next, user);
   };
 }
 

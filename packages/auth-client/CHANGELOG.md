@@ -7,6 +7,7 @@
 - New option `app`: sent as `X-Sirloinbh-App`, so shared-auth can refuse a non-owner for an owner-only app (#1592); the middleware answers `403 {"error":"owner_only"}`.
 - Consent gate (#1593): the 403 from the auth service keeps its reason (`owner_only`, `consent_required`, `sensitive_consent_required`); `fetchUser` and `useUser` report `consent-required` and `owner-only`; new `consentUrl(authOrigin, returnTo)`.
 - Profile (#1599): `req.user` and `User` also carry `timeZone` (`Asia/Seoul` by default) and `locale` (`ko` by default), which the user edits in the account center.
+- New options `userLimit` ({ max, windowMs }) and `onLimit` (#1326): one user may make `max` requests per window, more get `429 {"error":"rate_limited"}` with `Retry-After`, and `onLimit({ userId, count, windowMs })` is called once per window for an alert. Off unless `userLimit` is set.
 - `User` type gets the three fields and `Role` is exported. Apps that build a `User` by hand (tests) must add them.
 
 ## 1.1.1

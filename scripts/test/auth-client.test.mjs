@@ -216,3 +216,36 @@ test('the profile fields come from the session and default to Seoul and Korean (
   const b = (await call(mw, { cookie: 'sirloinbh.session_token=b' })).user;
   assert.deepEqual([b.timeZone, b.locale], ['Asia/Seoul', 'ko']);
 });
+
+test('userLimit answers 429 with Retry-After above the limit, counts per user, and tells onLimit once per window (#1326)', async () => {
+  let at = 1_000_000;
+  const told = [];
+  const { fetch } = fakeAuth({ a: { id: 'ua' }, b: { id: 'ub' } });
+  const mw = createAuthMiddleware({ authUrl: 'http://auth', fetch, now: () => at, userLimit: { max: 3, windowMs: 60_000 }, onLimit: (info) => told.push(info) });
+  const headers = [];
+  const run = async (token) => {
+    const req = { originalUrl: '/api/x', headers: { cookie: `sirloinbh.session_token=${token}` } };
+    const out = { next: false, status: null, body: null };
+    const res = { locals: {}, set: (k, v) => headers.push([k, v]), status: (c) => ((out.status = c), res), json: (b) => void (out.body = b) };
+    await mw(req, res, () => (out.next = true));
+    return out;
+  };
+  for (let i = 0; i < 3; i++) assert.equal((await run('a')).next, true);
+  const over = await run('a');
+  assert.deepEqual([over.next, over.status, over.body], [false, 429, { error: 'rate_limited' }]);
+  assert.deepEqual(headers.at(-1), ['Retry-After', '60']);
+  await run('a');
+  assert.deepEqual(told, [{ userId: 'ua', count: 4, windowMs: 60_000 }], 'told once per window');
+  assert.equal((await run('b')).next, true, 'another user is not affected');
+  at += 60_000;
+  assert.equal((await run('a')).next, true, 'the window passed');
+});
+
+test('without userLimit nothing is counted, and a throwing onLimit never breaks the request (#1326)', async () => {
+  const { fetch } = fakeAuth();
+  const mw = createAuthMiddleware({ authUrl: 'http://auth', fetch });
+  for (let i = 0; i < 50; i++) assert.equal((await call(mw, { cookie: 'sirloinbh.session_token=good' })).next, true);
+  const boom = createAuthMiddleware({ authUrl: 'http://auth', fetch, userLimit: { max: 1, windowMs: 1000 }, onLimit: () => { throw new Error('x'); } });
+  await call(boom, { cookie: 'sirloinbh.session_token=good' });
+  assert.equal((await call(boom, { cookie: 'sirloinbh.session_token=good' })).status, 429);
+});
