@@ -25,10 +25,23 @@ const REQUEST_ID_PATTERN = /^[\w.-]{1,128}$/;
 
 const tokenOf = (cookies) => /(?:^|; )(?:__Secure-)?sirloinbh\.session_token=([^;]+)/.exec(cookies)?.[1] ?? null;
 
+/** Why shared-auth answered 403: the app is owner-only, or the consent gate is closed (#1592, #1593). */
+const REFUSALS = ['owner_only', 'consent_required', 'sensitive_consent_required'];
+async function refusalOf(response) {
+  try {
+    const { error } = await response.json();
+    return REFUSALS.includes(error) ? error : 'owner_only';
+  } catch {
+    return 'owner_only';
+  }
+}
+
 /**
  * Express middleware: checks the shared session with the auth service and sets req.user.
  * No session → 401. Auth service unreachable or failing → 503 (never lets the request through).
- * With `app` (the app's registry name) the auth service can refuse a non-owner for an owner-only app: that answers 403 {"error":"owner_only"} (#1592).
+ * With `app` (the app's registry name) the auth service can refuse the user: 403 {"error":"owner_only"} for a non-owner of an
+ * owner-only app (#1592), 403 "consent_required" until the user accepted the current terms and 403 "sensitive_consent_required" for an
+ * app with health data without the separate consent (#1593).
  * Only successful checks are cached, for cacheMs. The request's ID (res.locals.requestId from requestLog) goes to the
  * auth service as X-Request-Id, so a failed check can be matched to its log (#1082).
  */
@@ -57,7 +70,7 @@ export function createAuthMiddleware({ authUrl, fetch = globalThis.fetch, cacheM
       const requestId = res.locals?.requestId;
       const headers = { cookie: cookies, ...(typeof requestId === 'string' && REQUEST_ID_PATTERN.test(requestId) ? { 'x-request-id': requestId } : {}), ...(app ? { 'x-sirloinbh-app': app } : {}) };
       const response = await fetch(sessionUrl, { headers, signal: AbortSignal.timeout(timeoutMs) });
-      if (response.status === 403) return res.status(403).json({ error: 'owner_only' });
+      if (response.status === 403) return res.status(403).json({ error: await refusalOf(response) });
       if (!response.ok) return res.status(503).json({ error: 'auth_unavailable' });
       body = await response.json();
     } catch {
@@ -105,6 +118,11 @@ export async function fetchUser({ meUrl = '/api/me', fetch = globalThis.fetch } 
   try {
     const response = await fetch(meUrl, { credentials: 'same-origin', headers: { accept: 'application/json' } });
     if (response.status === 401) return { status: 'signed-out', user: null };
+    if (response.status === 403) {
+      const { error } = await response.json().catch(() => ({}));
+      if (error === 'consent_required' || error === 'sensitive_consent_required') return { status: 'consent-required', user: null };
+      if (error === 'owner_only') return { status: 'owner-only', user: null };
+    }
     if (!response.ok) return { status: 'error', user: null };
     const { user } = await response.json();
     return user ? { status: 'signed-in', user } : { status: 'signed-out', user: null };
@@ -118,6 +136,11 @@ export function signInUrl(authOrigin, returnTo) {
   return `${trimSlashes(authOrigin)}/sign-in?returnTo=${encodeURIComponent(returnTo)}`;
 }
 
+/** Consent page of the auth service (#1593); it sends the browser back to returnTo once the user has accepted. */
+export function consentUrl(authOrigin, returnTo) {
+  return `${trimSlashes(authOrigin)}/consent?returnTo=${encodeURIComponent(returnTo)}`;
+}
+
 /** Sign-out page of the auth service; it ends the session for every app, then returns to returnTo. */
 export function signOutUrl(authOrigin, returnTo) {
   return `${trimSlashes(authOrigin)}/sign-out?returnTo=${encodeURIComponent(returnTo)}`;
@@ -125,7 +148,7 @@ export function signOutUrl(authOrigin, returnTo) {
 
 /**
  * Builds the React hook from React's own hooks: const useUser = createUseUser({ useState, useEffect }).
- * useUser() returns { status: 'loading' | 'signed-in' | 'signed-out' | 'error', user }.
+ * useUser() returns { status: 'loading' | 'signed-in' | 'signed-out' | 'consent-required' | 'owner-only' | 'error', user }.
  */
 export function createUseUser({ useState, useEffect }) {
   return function useUser(options = {}) {
