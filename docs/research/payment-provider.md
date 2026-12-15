@@ -1,6 +1,6 @@
 # Choosing the payment provider for shared-billing (#1624)
 
-- Status: recommendation waiting for the user's pick. No ADR until then.
+- Status: the user chose option A on 2026-12-16; recorded in [ADR-0034](../adr/0034-payment-provider-portone-toss.md).
 - Date: 2026-12-16
 - Builds on: [ADR-0033](../adr/0033-multi-user-accounts-security-admin-billing.md) section 4 (card data stays on the provider's page; shared-billing owns plans and payments).
 - Operator: one person in Korea (an individual or sole proprietor). Apps are small subscriptions or donations; volume is far below 50 million KRW a month.
