@@ -5,6 +5,7 @@ import { checkManifest, MANIFEST_PATH } from './manifest.mjs';
 import { parseEnvExample, ssmProblems } from './env-tags.mjs';
 import { BRANCH_PREFIX } from './sync-pr.mjs';
 import { opsCells, renderTrend } from './ops.mjs';
+import { securityBaseline, securityCells } from './security-baseline.mjs';
 import { waveOf } from './sync-waves.mjs';
 
 export { parseEnvExample };
@@ -35,10 +36,10 @@ export function strictestStatus(read) {
 
 /**
  * Collects one repository's status. `read(path)` returns text or null; `pulls` are its open PRs.
- * `korean` is the optional result of koreanStats (#493).
+ * `korean` is the optional result of koreanStats (#493). `paths` is the repo's file list, for the security baseline (#1613).
  * Returns { repo, profile, synced, centralSha, problems, packages, syncPr, env, envProblems, korean }.
  */
-export function repoStatus({ target, project, read, pulls = [], now = new Date(), korean = null }) {
+export function repoStatus({ target, project, read, pulls = [], now = new Date(), korean = null, paths = null }) {
   const manifestText = read(MANIFEST_PATH);
   const manifest = manifestText ? JSON.parse(manifestText) : null;
   const problems = manifest ? checkManifest(manifest, read).map((p) => `${p.path}: ${p.reason}`) : [];
@@ -71,6 +72,7 @@ export function repoStatus({ target, project, read, pulls = [], now = new Date()
     envProblems: project && envText ? envMismatches(env, project) : [],
     korean,
     strictest: strictestStatus(read),
+    security: target.profile === 'app' ? securityBaseline({ read, paths }) : null,
   };
 }
 
@@ -157,6 +159,19 @@ export function renderCompliance(statuses, { generatedAt, centralSha, history = 
     const env = s.profile !== 'app' ? '—' : s.envProblems.length ? `✗ ${s.envProblems.length} differ` : '✓';
     const ops = opsCells(s.ops, now ?? new Date());
     lines.push(`| ${s.repo} | ${s.synced ? '✓' : 'not yet'} | ${s.centralSha ? `\`${s.centralSha.slice(0, 7)}\`` : '—'} | ${files} | ${pkgs} | ${pr} | ${waveCell(s, held)} | ${env} | ${settingsCell(s)} | ${metadataCell(s)} | ${koreanCell(s.korean)} | ${strictestCell(s)} | ${epicsCell(s)} | ${ops.ci} | ${ops.alerts} | ${ops.merge} | ${ops.pr} |`);
+  }
+  const apps = statuses.filter((s) => s.profile === 'app');
+  if (apps.length) {
+    lines.push(
+      '',
+      '## Security baseline',
+      '',
+      'What every app must keep before other users sign in (ADR-0033, #1613), read from the repo files: the sign-in guard mounted on `/api` before any route, the managed CSP in `frontend/nginx.conf`, row-level security on every table with a `user_id` ([user-data.md](user-data.md)), and the cross-user data test. `—` means the file is not readable here. A `✗` is a launch blocker: register it as an issue in the app repo.',
+      '',
+      '| Repo | Sign-in before /api | CSP | Row-level security | Cross-user test |',
+      '|---|---|---|---|---|',
+    );
+    for (const s of apps) lines.push(s.unknown ? `| ${s.repo} | unknown | — | — | — |` : `| ${s.repo} | ${securityCells(s.security).join(' | ')} |`);
   }
   const details = statuses.filter((s) => !s.unknown && (s.problems.length || s.envProblems.length));
   if (details.length) {

@@ -14,6 +14,7 @@ import { collectMetrics, LATENCY_PATH, renderMetrics } from './lib/metrics.mjs';
 import { collectOps, countItems, HISTORY_PATH, updateHistory } from './lib/ops.mjs';
 import { createClient, getInstallationToken, mapLimit } from './lib/github-app.mjs';
 import { koreanStats, scannable } from './lib/korean-text.mjs';
+import { securityFiles } from './lib/security-baseline.mjs';
 import { MANIFEST_PATH } from './lib/manifest.mjs';
 import { loadAll } from './lib/registry.mjs';
 import { openRemote } from './lib/remote-repo.mjs';
@@ -69,7 +70,7 @@ function localStatuses(data, local, now) {
     if (!dir) return { repo: target.repo, profile: target.profile, unknown: 'no local clone' };
     const read = (rel) => (fs.existsSync(path.join(dir, rel)) ? fs.readFileSync(path.join(dir, rel), 'utf8') : null);
     const korean = koreanStats(scannable(walk(dir)).map((p) => ({ path: p, text: read(p) ?? '' })));
-    return repoStatus({ target, project: projectOf(data, target), read, now, korean });
+    return repoStatus({ target, project: projectOf(data, target), read, now, korean, paths: walk(dir) });
   });
 }
 
@@ -88,7 +89,9 @@ export async function remoteStatuses({ data, getClient, now = new Date() }) {
       const picked = candidates.slice(0, KOREAN_SCAN_CAP);
       await mapLimit(picked, repo.fetchText);
       const korean = koreanStats(picked.map((p) => ({ path: p, text: repo.read(p) ?? '' })), { partial: candidates.length > picked.length });
-      const status = repoStatus({ target, project: projectOf(data, target), read: repo.read, pulls, now, korean });
+      // The security baseline (#1613) reads the app file, the nginx file, the migrations and the cross-user test files.
+      await mapLimit(securityFiles(repo.paths()), repo.fetchText);
+      const status = repoStatus({ target, project: projectOf(data, target), read: repo.read, pulls, now, korean, paths: repo.paths() });
       // Settings are judged separately so a missing permission only blanks this column (#22).
       try {
         status.settings = evaluateSettings(await collectSettings(api, target.repo), target);
