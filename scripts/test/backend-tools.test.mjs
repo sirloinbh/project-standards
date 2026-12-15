@@ -43,6 +43,7 @@ function fakePool({ failAudit = false, failRollback = false } = {}) {
     query: async (text, values) => {
       log.push({ on: 'client', text, values });
       if (failRollback && text === 'ROLLBACK') throw new Error('connection lost');
+      if (failAudit && /INSERT INTO audit_log/.test(text)) throw new Error('relation audit_log does not exist');
       if (/INSERT INTO items/.test(text) && values[0] === 'boom') throw new Error('insert failed');
       return { rows: [{ id: 9 }] };
     },
@@ -151,7 +152,7 @@ test('a read tool answers and writes a read row; an unknown tool is a 404', asyn
   const { call, pool } = setup();
   const result = await call('POST /internal/tools/:name', { auth: `Bearer ${token({ scope: 'demo:read' })}`, name: 'list_items', body: {} });
   assert.deepEqual([result.status, result.body], [200, { result: [{ id: 1, title: 'a' }] }]);
-  assert.deepEqual(audits(pool).map((q) => [q.on, q.values[4], q.values[7]]), [['pool', 'read', 'ok']]);
+  assert.deepEqual(audits(pool).map((q) => [q.on, q.values[4], q.values[7]]), [['client', 'read', 'ok']]);
   assert.equal((await call('POST /internal/tools/:name', { auth: `Bearer ${token()}`, name: 'drop_all', body: {} })).status, 404);
 });
 
@@ -161,7 +162,7 @@ test('a write tool runs in one transaction with its audit row', async () => {
   assert.deepEqual([result.status, result.body], [200, { result: { id: 9 } }]);
   assert.deepEqual(
     pool.log.map((q) => `${q.on}:${q.text.split(/[ (]/)[0]}`),
-    ['client:BEGIN', 'client:INSERT', 'client:INSERT', 'client:COMMIT', 'client:release'],
+    ['client:BEGIN', 'client:SELECT', 'client:INSERT', 'client:INSERT', 'client:COMMIT', 'client:release'],
   );
   assert.deepEqual(audits(pool)[0].values.slice(4, 10), ['create', 'item', '9', 'ok', null, '{"title":"Squat"}']);
 });
@@ -173,7 +174,7 @@ test('invalid input is a 400 and a failing write rolls back, each with an error 
   const failed = await call('POST /internal/tools/:name', { auth: `Bearer ${token()}`, name: 'add_item', body: { title: 'boom' } });
   assert.match(failed.passed.message, /insert failed/);
   assert.ok(pool.log.some((q) => q.text === 'ROLLBACK'));
-  assert.deepEqual(audits(pool).map((q) => [q.on, q.values[7]]), [['pool', 'error'], ['pool', 'error']]);
+  assert.deepEqual(audits(pool).map((q) => [q.on, q.values[7]]), [['client', 'error'], ['client', 'error']]);
 });
 
 test('verifyCallToken returns the caller and its scopes', () => {
@@ -302,5 +303,17 @@ test('a failing ROLLBACK keeps the original error, destroys the client, and stil
   const failed = await call(POST, { auth: bound('add_item', 'f-5'), name: 'add_item', body: { title: 'boom' } });
   assert.match(failed.passed.message, /insert failed/);
   assert.ok(pool.log.some((q) => q.text === 'release:destroy'));
-  assert.deepEqual(audits(pool).map((q) => [q.on, q.values[7]]), [['pool', 'error']]);
+  assert.deepEqual(audits(pool).map((q) => [q.on, q.values[7]]), [['client', 'error']]);
+});
+
+test('every audit row is written in a transaction that first sets the caller, so row-level security accepts it (#1668)', async () => {
+  const { call, pool } = setup();
+  await call(POST, { auth: bound('list_items', 'r-1', { scope: 'demo:read' }), name: 'list_items', body: {} });
+  await call(POST, { auth: `Bearer ${token({ scope: 'demo:read' })}`, name: 'add_item', body: { title: 'x' } });
+  const steps = pool.log.filter((q) => q.on === 'client').map((q) => q.text.split(/[ (]/)[0]);
+  assert.deepEqual(steps, ['BEGIN', 'SELECT', 'INSERT', 'COMMIT', 'release', 'BEGIN', 'SELECT', 'INSERT', 'COMMIT', 'release']);
+  for (const q of pool.log.filter((l) => /set_config/.test(l.text ?? ''))) {
+    assert.deepEqual(q.values, ['app.user_id', 'owner-1']);
+    assert.match(q.text, /set_config\(\$1, \$2, true\)/, 'for this transaction only');
+  }
 });
