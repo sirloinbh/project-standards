@@ -15,7 +15,7 @@ const existing = { 'backend/package.json': `${JSON.stringify({ name: 'backend', 
 const plan = (target, d = data) => planTarget({ root, data: d, target, centralSha: 'a'.repeat(40), readExisting: (p) => existing[p] ?? null });
 
 test('all services get managed Node and npm versions in backend/package.json', () => {
-  assert.equal(services.length, 3);
+  assert.equal(services.length, 4);
   for (const target of services) {
     const { files, manifest } = plan(target);
     assert.deepEqual(manifest.files['backend/package.json'], {

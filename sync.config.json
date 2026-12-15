@@ -50,6 +50,7 @@
     { "repo": "sirloinbh/shared-auth", "profile": "service", "project": null, "autoMergeSync": true },
     { "repo": "sirloinbh/shared-ai", "profile": "service", "project": null, "generatedFiles": { "backend/src/apps.generated.ts": "apps-ts" } },
     { "repo": "sirloinbh/shared-security", "profile": "service", "project": null },
+    { "repo": "sirloinbh/shared-billing", "profile": "service", "project": null },
     { "repo": "sirloinbh/develop-skill", "wave": 2, "profile": "utility", "project": null, "autoMergeSync": true },
     { "repo": "sirloinbh/file-control", "wave": 1, "profile": "utility", "project": null, "autoMergeSync": true }
   ]

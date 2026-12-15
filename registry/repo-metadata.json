@@ -207,6 +207,15 @@
         "express"
       ]
     },
+    "shared-billing": {
+      "description": "The billing service for the daysofme apps: plans, payments through a hosted checkout, webhooks and refunds.",
+      "topics": [
+        "billing",
+        "payments",
+        "typescript",
+        "express"
+      ]
+    },
     "develop-skill": {
       "description": "A personal wiki and skill collection for agent-assisted development.",
       "homepage": "https://wiki.daysofme.com/",
