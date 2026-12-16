@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   crossUserProblems,
+  exportUserBackup,
+  restoreUserBackup,
   USER_SETTING,
   userDataSql,
   userIdOf,
@@ -100,4 +102,71 @@ test('the cross-user test passes for a table with the policy and names each leak
     'entries: user B can insert a row for user A',
     'entries: a request with no user sees rows',
   ]);
+});
+
+/** A two-table in-memory pool (`notes` parent, `tags` child) whose reads and writes follow the RLS policy. */
+function backupPool() {
+  const tables = { notes: [], tags: [] };
+  return {
+    tables,
+    async connect() {
+      let user;
+      return {
+        release() {},
+        async query(text, values = []) {
+          if (text === 'BEGIN' || text === 'COMMIT' || text === 'ROLLBACK') return { rows: [] };
+          if (text.startsWith('SELECT set_config')) {
+            user = values[1];
+            return { rows: [] };
+          }
+          const table = /(?:FROM|INTO) (\w+)/.exec(text)[1];
+          if (text.startsWith('SELECT count')) return { rows: [{ n: tables[table].filter((r) => r.user_id === user).length }] };
+          if (text.startsWith('SELECT *')) return { rows: tables[table].filter((r) => r.user_id === user && r.user_id === values[0]) };
+          if (text.startsWith('DELETE')) {
+            tables[table] = tables[table].filter((r) => r.user_id !== values[0] || r.user_id !== user);
+            return { rows: [] };
+          }
+          if (text.startsWith('INSERT')) {
+            const names = /\(([^)]*)\) VALUES/.exec(text)[1].split(', ');
+            const row = Object.fromEntries(names.map((name, i) => [name, values[i]]));
+            if (row.user_id !== user) throw new Error('new row violates row-level security policy');
+            tables[table].push(row);
+            return { rows: [] };
+          }
+          throw new Error(`unexpected ${text}`);
+        },
+      };
+    },
+  };
+}
+
+const TABLES = ['notes', 'tags'];
+
+test('a backup holds only the signed-in user\'s rows, and a restore touches only that user\'s rows', async () => {
+  const pool = backupPool();
+  pool.tables.notes.push({ id: 1, user_id: 'user-a', title: 'a1' }, { id: 2, user_id: 'user-b', title: 'b1' });
+  pool.tables.tags.push({ id: 1, note_id: 1, user_id: 'user-a' }, { id: 2, note_id: 2, user_id: 'user-b' });
+
+  const backupB = await exportUserBackup(pool, 'user-b', TABLES);
+  assert.deepEqual(backupB, { notes: [{ id: 2, user_id: 'user-b', title: 'b1' }], tags: [{ id: 2, note_id: 2, user_id: 'user-b' }] });
+
+  // B restores a file that claims user-a's rows: they land under B, A's rows stay as they were, and B must be empty or replace.
+  await assert.rejects(restoreUserBackup(pool, 'user-b', TABLES, backupB), /empty tables/);
+  const stolen = { notes: [{ id: 9, user_id: 'user-a', title: 'x' }], tags: [] };
+  assert.deepEqual(await restoreUserBackup(pool, 'user-b', TABLES, stolen, { mode: 'replace' }), { notes: 1, tags: 0 });
+  assert.deepEqual(pool.tables.notes.filter((r) => r.user_id === 'user-a'), [{ id: 1, user_id: 'user-a', title: 'a1' }]);
+  assert.deepEqual(pool.tables.notes.filter((r) => r.user_id === 'user-b'), [{ id: 9, title: 'x', user_id: 'user-b' }]);
+  assert.equal(pool.tables.tags.filter((r) => r.user_id === 'user-a').length, 1);
+  assert.equal(pool.tables.tags.filter((r) => r.user_id === 'user-b').length, 0);
+});
+
+test('a restore refuses unknown tables, odd column names and a table name that is not plain', async () => {
+  const pool = backupPool();
+  await assert.rejects(restoreUserBackup(pool, 'u', TABLES, { other: [] }), /does not restore: other/);
+  await assert.rejects(restoreUserBackup(pool, 'u', TABLES, { notes: [{ 'a; DROP TABLE x': 1 }] }), /plain column name/);
+  await assert.rejects(restoreUserBackup(pool, 'u', TABLES, { notes: [1] }), /not an object/);
+  await assert.rejects(exportUserBackup(pool, 'u', ['notes; DROP TABLE x']), /plain table name/);
+  await assert.rejects(exportUserBackup(pool, 'u', []), /at least one table/);
+  assert.deepEqual(await restoreUserBackup(pool, 'u', TABLES, { notes: [{ id: 1, title: 't' }] }), { notes: 1, tags: 0 });
+  assert.deepEqual(pool.tables.notes, [{ id: 1, title: 't', user_id: 'u' }]);
 });
