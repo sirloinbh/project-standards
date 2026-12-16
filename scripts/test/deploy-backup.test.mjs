@@ -77,3 +77,14 @@ test('a failed pg_dump leaves no .part file, and an old .part file is pruned (#8
   assert.ok(!pruned.files.includes('study-2020-01-01-000000.sql.gz.part'), 'old .part file is deleted');
   assert.ok(pruned.files.includes('study-2999-01-01-000000.sql.gz.part'), 'fresh .part file is kept');
 });
+
+test('a root run refuses before the exit handler: no dump, no lock, no signal (#1679)', { skip: !canRunBackup && 'bash or gzip not found' }, () => {
+  for (const args of [['dump'], ['verify']]) {
+    const r = backupRun(args, { uid: 0 });
+    assert.equal(r.status, 2);
+    assert.match(r.stderr, /not as root/);
+    assert.equal(r.notify, '');
+    assert.equal(r.docker, '');
+    assert.deepEqual(r.files, []);
+  }
+});

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { rendered, project, has } from './deploy-helpers.mjs';
 
 // Runs the rendered backup.sh with fake docker, curl and flock on PATH, in a temporary app folder.
-export function backupRun(args, { env = '', shared = null, restored = 'public.a|2\npublic.b|5\n', setup, failCounts = false, failDump = false } = {}) {
+export function backupRun(args, { env = '', shared = null, restored = 'public.a|2\npublic.b|5\n', setup, failCounts = false, failDump = false, uid = 1000 } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'backup-'));
   const bin = path.join(dir, 'bin');
   const app = path.join(dir, 'app');
@@ -19,6 +19,8 @@ export function backupRun(args, { env = '', shared = null, restored = 'public.a|
     .replace('/run/lock/apps-backup.lock', `'${posix(dir)}/backup.lock'`);
   const tool = (name, lines) => fs.writeFileSync(path.join(bin, name), ['#!/bin/bash', ...lines, ''].join('\n'), { mode: 0o755 });
   tool('flock', ['exit 0']);
+  // The script refuses uid 0 (#1679); a fake id makes the test independent of who runs it.
+  tool('id', [`echo ${uid}`]);
   tool('curl', ['echo "$*" >> "$FAKE_LOG.curl-args"', 'cat >> "$FAKE_LOG.curl-stdin"']);
   tool('docker', [
     'echo "$*" >> "$FAKE_LOG.docker"',
