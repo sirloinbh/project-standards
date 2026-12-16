@@ -4,7 +4,7 @@ Every app table gets a `user_id`, every query is scoped to the signed-in user, a
 
 | File | What it does |
 |---|---|
-| `backend/src/standard/user-data.ts` | `userDataSql(table, { owner })` (the migration recipe), `withUser(pool, userId, work)` (runs `work` in a transaction with `app.user_id` set), `userIdOf(req)`, `crossUserProblems(pool, case)` (the shared cross-user test) |
+| `backend/src/standard/user-data.ts` | `userDataSql(table, { owner })` (the migration recipe), `withUser(pool, userId, work)` (runs `work` in a transaction with `app.user_id` set), `userIdOf(req)`, `crossUserProblems(pool, case)` (the shared cross-user test), `exportUserBackup` and `restoreUserBackup` (the in-app backup and restore, below) |
 
 ## The rules
 
@@ -53,4 +53,20 @@ It checks that user B cannot read, update or delete user A's row, cannot insert 
 1. Wait for the shared sign-in (#1320) to set `req.user`; turn `features.userData` on for the app in `registry/projects.json`. The next sync PR delivers the file. It imports only types, so no package is added.
 2. Create the app's login role without superuser and without table ownership; grant it the table rights.
 3. Add the migration (above), then move the routes to `withUser`, one table at a time, with the cross-user test for that table.
-4. Backups and restores run as the owner role, so they still see every row.
+4. The in-app backup and restore use `exportUserBackup` and `restoreUserBackup` (below). The deploy scripts' whole-database dump (`backup.sh`) still runs as the owner role and sees every row, on purpose.
+
+## In-app backup and restore (#1631)
+
+An app's `/api/backup` routes call two functions with the app's table list, parents before children:
+
+```ts
+const TABLES = ['categories', 'transactions'] as const;
+router.get('/backup', async (req, res) => res.json(await exportUserBackup(pool, userIdOf(req), TABLES)));
+router.post('/restore', async (req, res) =>
+  res.json(await restoreUserBackup(pool, userIdOf(req), TABLES, req.body, { mode: 'empty' })));
+```
+
+- The export runs in `withUser` and also says `WHERE user_id = $1`: it holds only the signed-in user's rows.
+- The restore runs in one transaction as the signed-in user and rewrites every `user_id` in the file to that user, so a file from someone else lands in the restorer's own account. `mode: 'empty'` (default) refuses when the user already has rows; `mode: 'replace'` deletes only that user's rows first (children before parents). It rejects tables it was not given and column names that are not plain identifiers.
+- A table with a generated id that other tables point to needs the app's own mapping if ids can collide with another user's rows; keep the ids from the file only when the key is unique per user.
+- Each app adds the two-user test: B's export has none of A's rows, and B's restore leaves A's rows alone (the central test `backend-user-data.test.mjs` shows the shape).
