@@ -268,3 +268,32 @@ test('record makes a new state directory world-writable with the sticky bit, so 
     box.done();
   }
 });
+
+// A record another user wrote (#1679): fake id and stat stand in for the second user, so no real chown is needed.
+function foreignRecord(uid) {
+  const sb = sandbox();
+  const state = path.join(sb.dir, 'state');
+  fs.writeFileSync(path.join(state, 'app.backup'), 'fail 1\n');
+  fs.writeFileSync(path.join(sb.dir, 'bin/id'), `#!/bin/bash\necho ${uid}\n`, { mode: 0o755 });
+  fs.writeFileSync(path.join(sb.dir, 'bin/stat'), '#!/bin/bash\necho 1000\n', { mode: 0o755 });
+  fs.writeFileSync(path.join(sb.dir, 'bin/chown'), '#!/bin/bash\necho "$*" >> "$FAKE_LOG.chown"\n', { mode: 0o755 });
+  return { sb, state };
+}
+
+test('record by another user names the file and the fix instead of a bare mv error (#1679)', { skip }, () => {
+  const { sb, state } = foreignRecord(1001);
+  const r = sb.run(sb.signals, ['record', 'app', 'backup', 'ok']);
+  assert.equal(r.status, 1);
+  assert.match(r.err, /app\.backup belongs to uid 1000/);
+  assert.equal(fs.readFileSync(path.join(state, 'app.backup'), 'utf8'), 'fail 1\n');
+  sb.done();
+});
+
+test('a root record keeps the owner of the app user\'s file (#1679)', { skip }, () => {
+  const { sb, state } = foreignRecord(0);
+  const r = sb.run(sb.signals, ['record', 'app', 'backup', 'ok']);
+  assert.equal(r.status, 0, r.all);
+  assert.match(fs.readFileSync(path.join(state, 'app.backup'), 'utf8'), /^ok /);
+  assert.match(fs.readFileSync(path.join(sb.dir, 'log.chown'), 'utf8'), /^1000 .*\.app\.backup\.tmp/);
+  sb.done();
+});

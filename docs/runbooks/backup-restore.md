@@ -12,6 +12,7 @@
 | Restore check | Every Sunday 04:30 (`{{project.db.name}}-restore-check.timer`) | Restores the latest dump into a temporary DB and compares row counts | Log only |
 | Local DB backup | When needed | PC `backups/` (excluded from git) | Managed by the user |
 
+- Take manual dumps as the app user (`bash deploy/backup.sh dump manual`), never with `sudo`: the script refuses to run as root (#1679).
 - One-time setup: `sudo bash /opt/{{project.name}}/deploy/install-backup.sh` (installs 2 timers. If an old cron dump exists, it is replaced by the timer)
 - Run history: `journalctl -u {{project.db.name}}-backup`, `journalctl -u {{project.db.name}}-restore-check`
 - Manual dump: on the server, `bash /opt/{{project.name}}/deploy/backup.sh dump`

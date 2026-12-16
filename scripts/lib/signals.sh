@@ -96,7 +96,18 @@ record() {
     ;;
   esac
   ensure_state_dir || return 1
-  printf '%s %s\n' "$status" "$(now)" > "$state/.$app.$check.tmp" && mv -f "$state/.$app.$check.tmp" "$state/$app.$check"
+  local file="$state/$app.$check" owner="" me
+  me=$(id -u)
+  [ -e "$file" ] && owner=$(stat -c %u "$file" 2>/dev/null || true)
+  # The sticky directory lets only the file's owner (or root) replace it. Say so instead of failing with a bare mv error (#1679).
+  if [ -n "$owner" ] && [ "$owner" != "$me" ] && [ "$me" != 0 ]; then
+    echo "signals: $file belongs to uid $owner; as root remove it once: rm $file" >&2
+    return 1
+  fi
+  printf '%s %s\n' "$status" "$(now)" > "$state/.$app.$check.tmp" || return 1
+  # Root keeps the owner of a record the app user wrote, so a root run cannot lock the timer user out of it (#1679).
+  if [ "$me" = 0 ] && [ -n "$owner" ] && [ "$owner" != 0 ]; then chown "$owner" "$state/.$app.$check.tmp" 2>/dev/null || true; fi
+  mv -f "$state/.$app.$check.tmp" "$file"
 }
 
 evaluate() {
