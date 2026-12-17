@@ -6,7 +6,7 @@ I build **daysofme**: a small platform of personal apps that share one server, o
 ```mermaid
 flowchart LR
   user([You]) --> nginx[one server, one nginx, one certificate]
-  nginx --> apps[10 apps<br/>workout, study, health, journal, money, ...]
+  nginx --> apps[11 apps<br/>workout, study, health, journal, money, ...]
   apps -->|session check| auth[shared-auth<br/>sign-in and OAuth]
   ai[shared-ai<br/>tool hub, MCP server, AI shell] -->|signed tool calls| apps
   std[project-standards<br/>registry, templates, sync] -.->|sync PRs| apps
@@ -24,8 +24,8 @@ flowchart LR
 
 ## The apps
 
-[workout-memo](https://github.com/sirloinbh/workout-memo) 路 [study-log](https://github.com/sirloinbh/study-log) 路 [health-log](https://github.com/sirloinbh/health-log) 路 [life-journal](https://github.com/sirloinbh/life-journal) 路 [money-ledger](https://github.com/sirloinbh/money-ledger) 路 [cert-manager](https://github.com/sirloinbh/cert-manager) 路 [plan-routine](https://github.com/sirloinbh/plan-routine) 路 [dev-career-portfolio](https://github.com/sirloinbh/dev-career-portfolio) 路 [mock-trading](https://github.com/sirloinbh/mock-trading) 路 [news-digest](https://github.com/sirloinbh/news-digest)
+[workout-memo](https://github.com/sirloinbh/workout-memo) 路 [study-log](https://github.com/sirloinbh/study-log) 路 [health-log](https://github.com/sirloinbh/health-log) 路 [life-journal](https://github.com/sirloinbh/life-journal) 路 [money-ledger](https://github.com/sirloinbh/money-ledger) 路 [cert-manager](https://github.com/sirloinbh/cert-manager) 路 [plan-routine](https://github.com/sirloinbh/plan-routine) 路 [dev-career-portfolio](https://github.com/sirloinbh/dev-career-portfolio) 路 [mock-trading](https://github.com/sirloinbh/mock-trading) 路 [news-digest](https://github.com/sirloinbh/news-digest) · [job-hunt](https://github.com/sirloinbh/job-hunt)
 
 ## Shared parts
 
-[shared-auth](https://github.com/sirloinbh/shared-auth) (sign-in and OAuth server) 路 [shared-aws-infrastructure](https://github.com/sirloinbh/shared-aws-infrastructure) (Terraform) 路 [file-control](https://github.com/sirloinbh/file-control) (Windows file automation CLI)
+[shared-auth](https://github.com/sirloinbh/shared-auth) (sign-in and OAuth server) 路 [shared-billing](https://github.com/sirloinbh/shared-billing) (payments) · [shared-security](https://github.com/sirloinbh/shared-security) (admin console and security) · [shared-aws-infrastructure](https://github.com/sirloinbh/shared-aws-infrastructure) (Terraform) 路 [file-control](https://github.com/sirloinbh/file-control) (Windows file automation CLI)
