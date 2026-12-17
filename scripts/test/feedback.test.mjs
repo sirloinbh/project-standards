@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   countAction,
+  ACTIVE_USERS_SQL,
   FEEDBACK_SQL,
+  markActiveUser,
   MAX_ACTIONS_PER_DAY,
   MAX_BODY_BYTES,
   MAX_FEEDBACK_PER_HOUR,
@@ -185,4 +187,47 @@ test('trackAction sends only a valid name, never throws and never waits', async 
   assert.equal(calls[0].url, '/api/usage');
   assert.equal(calls[0].init.keepalive, true);
   assert.deepEqual(JSON.parse(calls[0].init.body), { action: 'save-workout' });
+});
+
+test('only the owner reads the feedback list; a request without req.user keeps working (#1328)', async () => {
+  const app = fakeApp();
+  registerFeedbackRoutes(app, { db: fakeDb() });
+  const list = app.routes['GET /api/feedback'];
+  for (const req of [{ headers: {} }, { headers: {}, user: { id: 'u1', role: 'owner' } }]) {
+    const res = fakeRes();
+    await list(req, res);
+    assert.equal(res.code, undefined, 'answers 200 (no explicit status)');
+  }
+  const denied = fakeRes();
+  await list({ headers: {}, user: { id: 'u2', role: 'user' } }, denied);
+  assert.equal(denied.code, 403);
+  assert.equal(denied.body.error, 'Only the owner can read feedback.');
+});
+
+test('active users are stored as a hash under a one-day secret, never the user id, and only when the app turns them on (#1328)', async () => {
+  assert.match(ACTIVE_USERS_SQL, /usage_users/);
+  const rows = [{ day: '2026-12-17', secret: 'day-secret' }];
+  const on = fakeDb({ rows });
+  const app = fakeApp();
+  registerFeedbackRoutes(app, { db: on, activeUsers: true });
+  await app.routes['POST /api/usage']({ body: { action: 'save' }, headers: {}, user: { id: 'user-secret-id', role: 'user' } }, fakeRes());
+  const insert = on.calls.find((c) => c.text.includes('INSERT INTO usage_users'));
+  assert.ok(insert, 'the user is marked active');
+  assert.match(insert.values[1], /^[0-9a-f]{32}$/);
+  assert.equal(JSON.stringify(on.calls).includes('user-secret-id'), false, 'the user id is never sent to the database');
+  assert.ok(on.calls.some((c) => c.text.startsWith('DELETE FROM usage_day_secret WHERE day <')), 'earlier secrets are deleted');
+  // The same user hashes to another value under another day's secret, so days cannot be linked.
+  const other = fakeDb({ rows: [{ day: '2026-12-18', secret: 'another-secret' }] });
+  await markActiveUser(other, 'user-secret-id');
+  assert.notEqual(other.calls.find((c) => c.text.includes('INSERT INTO usage_users')).values[1], insert.values[1]);
+  const off = fakeDb({ rows });
+  const plain = fakeApp();
+  registerFeedbackRoutes(plain, { db: off });
+  await plain.routes['POST /api/usage']({ body: { action: 'save' }, headers: {}, user: { id: 'u' } }, fakeRes());
+  assert.equal(off.calls.some((c) => c.text.includes('usage_users') || c.text.includes('usage_day_secret')), false);
+  const anon = fakeDb({ rows });
+  const noUser = fakeApp();
+  registerFeedbackRoutes(noUser, { db: anon, activeUsers: true });
+  await noUser.routes['POST /api/usage']({ body: { action: 'save' }, headers: {} }, fakeRes());
+  assert.equal(anon.calls.some((c) => c.text.includes('INSERT INTO usage_users')), false, 'no user, nothing stored');
 });

@@ -5,6 +5,7 @@
 //   registerFeedbackRoutes(app, { db: pool });   // under /api, so app.use('/api', auth) guards it
 //
 // The tables `feedback` and `usage_counts` come from FEEDBACK_SQL; put it in the app's next migration.
+import { createHmac, randomBytes } from 'node:crypto';
 import type { Express, Request, Response } from 'express';
 
 export const CATEGORIES = ['bug', 'idea', 'other'] as const;
@@ -29,6 +30,21 @@ CREATE TABLE IF NOT EXISTS usage_counts (
   action text NOT NULL CHECK (action ~ '^[a-z0-9][a-z0-9-]{0,39}$'),
   count integer NOT NULL DEFAULT 0 CHECK (count >= 0),
   PRIMARY KEY (day, action)
+);`;
+
+/**
+ * Daily active users without a person's identity (#1328): one row per user and day, the user id hashed with a secret that exists for
+ * one day only. The secret of an earlier day is deleted, so a hash cannot be linked to the user afterwards, and the same person cannot
+ * be followed across days. Add it to the app's next migration when the app turns `activeUsers` on; it is safe to run twice.
+ */
+export const ACTIVE_USERS_SQL = `CREATE TABLE IF NOT EXISTS usage_day_secret (
+  day date PRIMARY KEY,
+  secret text NOT NULL
+);
+CREATE TABLE IF NOT EXISTS usage_users (
+  day date NOT NULL,
+  user_hash text NOT NULL CHECK (user_hash ~ '^[0-9a-f]{32}$'),
+  PRIMARY KEY (day, user_hash)
 );`;
 
 export const MAX_MESSAGE = 2000;
@@ -90,17 +106,46 @@ export async function countAction(db: FeedbackDb, action: string): Promise<void>
   );
 }
 
-/** Deletes rows past the retention. */
-export async function pruneFeedback(db: FeedbackDb): Promise<void> {
+/** The signed-in user's id (`req.user.id`), or undefined. */
+function userIdOf(req: Request): string | undefined {
+  const user: unknown = (req as { user?: unknown }).user;
+  return typeof user === 'object' && user !== null && 'id' in user && typeof user.id === 'string' && user.id !== '' ? user.id : undefined;
+}
+
+/** True when the request has no `req.user` (an owner-only app before multi-user sign-in) or the user is the owner. */
+export function isOwnerRequest(req: Request): boolean {
+  const user: unknown = (req as { user?: unknown }).user;
+  if (user === undefined) return true;
+  return typeof user === 'object' && user !== null && 'role' in user && user.role === 'owner';
+}
+
+/** Marks the user as active today (Asia/Seoul). Keeps only today's secret, then stores `hmac(secret, userId)`; the user id itself is never stored. */
+export async function markActiveUser(db: FeedbackDb, userId: string): Promise<void> {
+  await db.query(
+    `INSERT INTO usage_day_secret (day, secret) VALUES ((now() AT TIME ZONE 'Asia/Seoul')::date, $1) ON CONFLICT (day) DO NOTHING`,
+    [randomBytes(32).toString('hex')],
+  );
+  await db.query(`DELETE FROM usage_day_secret WHERE day < (now() AT TIME ZONE 'Asia/Seoul')::date`);
+  const { rows } = await db.query(`SELECT day::text AS day, secret FROM usage_day_secret WHERE day = (now() AT TIME ZONE 'Asia/Seoul')::date`);
+  const row = rows[0];
+  if (!row) return;
+  const hash = createHmac('sha256', String(row['secret'])).update(userId).digest('hex').slice(0, 32);
+  await db.query('INSERT INTO usage_users (day, user_hash) VALUES ($1::date, $2) ON CONFLICT DO NOTHING', [String(row['day']), hash]);
+}
+
+/** Deletes rows past the retention. `activeUsers` also prunes the active-user rows. */
+export async function pruneFeedback(db: FeedbackDb, activeUsers = false): Promise<void> {
   await db.query(`DELETE FROM feedback WHERE created_at < now() - make_interval(days => ${RETENTION_DAYS})`);
   await db.query(`DELETE FROM usage_counts WHERE day < (now() AT TIME ZONE 'Asia/Seoul')::date - ${RETENTION_DAYS}`);
+  if (activeUsers) await db.query(`DELETE FROM usage_users WHERE day < (now() AT TIME ZONE 'Asia/Seoul')::date - ${RETENTION_DAYS}`);
 }
 
 /**
  * Registers `POST /api/feedback` (201 `{ id }`), `GET /api/feedback` (the newest 100, for the owner's list) and `POST /api/usage` (204).
- * Put them under the guarded `/api` router. When the app has users other than the owner, guard `GET /api/feedback` for the owner or an admin.
+ * Put them under the guarded `/api` router. `GET /api/feedback` answers 403 to a signed-in user whose role is not `owner`.
+ * With `activeUsers: true` (after `ACTIVE_USERS_SQL` ran) `POST /api/usage` also marks the signed-in user as active today.
  */
-export function registerFeedbackRoutes(app: Express, deps: { db: FeedbackDb; now?: () => number }): void {
+export function registerFeedbackRoutes(app: Express, deps: { db: FeedbackDb; now?: () => number; activeUsers?: boolean }): void {
   const now = deps.now ?? Date.now;
   let feedbackWindow = 0;
   let feedbackCount = 0;
@@ -115,7 +160,7 @@ export function registerFeedbackRoutes(app: Express, deps: { db: FeedbackDb; now
   const prune = async (t: number) => {
     if (t - lastPrune < 3_600_000) return;
     lastPrune = t;
-    await pruneFeedback(deps.db);
+    await pruneFeedback(deps.db, deps.activeUsers === true);
   };
 
   app.post('/api/feedback', async (req: Request, res: Response) => {
@@ -145,7 +190,11 @@ export function registerFeedbackRoutes(app: Express, deps: { db: FeedbackDb; now
     }
   });
 
-  app.get('/api/feedback', async (_req: Request, res: Response) => {
+  app.get('/api/feedback', async (req: Request, res: Response) => {
+    if (!isOwnerRequest(req)) {
+      res.status(403).json({ error: 'Only the owner can read feedback.' });
+      return;
+    }
     try {
       const { rows } = await deps.db.query(
         `SELECT id, category, message, path, created_at FROM feedback ORDER BY created_at DESC, id DESC LIMIT ${LIST_LIMIT}`,
@@ -178,6 +227,8 @@ export function registerFeedbackRoutes(app: Express, deps: { db: FeedbackDb; now
     }
     try {
       await countAction(deps.db, action);
+      const userId = deps.activeUsers === true ? userIdOf(req) : undefined;
+      if (userId) await markActiveUser(deps.db, userId);
       await prune(t).catch(() => undefined);
     } catch (error) {
       // A lost count is not worth an error screen; the message is logged, the body never is.

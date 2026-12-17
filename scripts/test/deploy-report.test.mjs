@@ -117,3 +117,10 @@ test('report.sh usage prints the counts, or says none were recorded, and sends n
   assert.match(reportRun(['usage']).stdout, /^no feedback or usage recorded/);
   assert.equal(reportRun(['usage']).notify, '', 'it sends nothing');
 });
+
+test('the sent report adds active users per day when the table answers, and nothing otherwise (#1328)', { skip: !has('bash') && 'bash not found' }, () => {
+  const sent = reportRun([], { active: '2026-12-16 3, 2026-12-17 1\n' });
+  assert.match(sent.notify, /\nactive users \(2 days\): 2026-12-16 3, 2026-12-17 1\|/);
+  assert.equal(reportRun([], { active: '\n' }).notify.includes('active users'), false);
+  assert.equal(reportRun([]).notify.includes('active users'), false, 'a missing table adds nothing');
+});

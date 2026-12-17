@@ -31,16 +31,20 @@ usage (2 days): save-workout 12, add-meal 4
 
 ## Adopting it in an app
 
-1. Put `FEEDBACK_SQL` into the app's next migration.
+1. Put `FEEDBACK_SQL` (and `ACTIVE_USERS_SQL` for active users) into the app's next migration.
 2. In the backend, under the guarded `/api` router: `registerFeedbackRoutes(app, { db: pool })`.
 3. Add the three routes to `docs/api.md` and the OpenAPI operation table, or the contract tests fail.
 4. Show a feedback form (a button that opens a small dialog with a category and a text box) that calls `sendFeedback`, and call `trackAction` after the key actions of the app. The design-system kit has this button as `FeedbackButton` (design-system 1.7.0): pass `sendFeedback` as `onSend`.
 5. Set `"feedback": true` in the app's `features` in `registry/projects.json`.
 
+## Owner-only list and active users (multi-user apps)
+
+- `GET /api/feedback` answers 403 to a signed-in user whose `role` is not `owner`. A request without `req.user` (an owner-only app) works as before.
+- Daily active users: run `ACTIVE_USERS_SQL` in the app's next migration and register with `registerFeedbackRoutes(app, { db: pool, activeUsers: true })`. `POST /api/usage` then also stores, once per user and day, `hmac(secret, userId)` cut to 32 hex characters in `usage_users`. The secret lives in `usage_day_secret` for the current day only (Asia/Seoul); an earlier day's secret is deleted on the next call, so a stored hash cannot be matched to a user afterwards and the same person cannot be followed across days. The user id is never stored. Rows are deleted after 90 days.
+- The daily report adds `active users (2 days): 2026-12-16 3, 2026-12-17 1` when the table has rows.
+
 ## Not done yet, and why
 
-- Daily active users per app: with one owner the number is always 0 or 1. It needs the user id of #1320 (multi-user sign-in), hashed with a per-day secret so that the same person cannot be followed across days; add it when #1320 exists.
-- Filing a GitHub issue from a feedback message: it needs a token on the server. The owner's list (`GET /api/feedback`) comes first.
-- When the app has users other than the owner, guard `GET /api/feedback` for the owner or an admin role.
+- Filing a GitHub issue from a feedback message: it needs a token on the server (a user step). The owner's list (`GET /api/feedback`) covers the need until then.
 
 The tests are `scripts/test/feedback.test.mjs` and `scripts/test/deploy-report.test.mjs`.
