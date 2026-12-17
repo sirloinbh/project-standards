@@ -5,6 +5,7 @@ The apps assume the owner: Seoul time, kg and won. A new user picks their own. T
 | File | What it does |
 |---|---|
 | `backend/src/standard/user-settings.ts` | `USER_SETTINGS_SQL` (the `user_settings` table), `parseSettings`, `readSettings(db, userId)`, `saveSettings(db, userId, settings)`, `settingsHandlers(db)` (`get` and `put`), `DEFAULT_SETTINGS` |
+| `frontend/src/lib/user-settings.ts` | `getSettings()` and `saveSettings(settings)` for `/api/settings`, `suggestSettings()` (the browser's time zone, the owner's defaults for the rest) to prefill the first-run form, and formatters: `formatWeight`, `displayWeight`, `toKg`, `formatMoney`, `formatDateTime`, `todayIn` |
 
 ## Values
 
@@ -25,6 +26,6 @@ All three are required on save; a bad value is 400 with one message. A user who 
 1. Turn `features.userSettings` on in `registry/projects.json` after the shared sign-in (#1320) sets `req.user`; the next sync PR delivers the file.
 2. Put `USER_SETTINGS_SQL` in the next migration, with the row-level security of [user-data.md](user-data.md) (`user_id` is already this table's key).
 3. Mount `settingsHandlers(pool)` at `/api/settings`.
-4. In the frontend, read the settings once, format dates with `timeZone`, weights with `weightUnit`, and amounts with `currency`; show the first-run guide while `saved` is false.
+4. In the frontend, call `getSettings()` once at start. While `saved` is false show the first-run guide with a short example and the settings form filled from `suggestSettings()`; on submit call `saveSettings(...)` and then `trackAction('onboarding-done')` from `lib/feedback.ts` (docs/feedback.md), which gives adoption per opened app in the daily report. Show dates with `formatDateTime` or `todayIn`, weights with `formatWeight` (type them back with `toKg`), and amounts with `formatMoney`.
 
-Not in this file: the empty-state guides per app and tracking adoption per opened app. They are app work and wait for #1321, so #1327 stays open for them.
+Not in these files: the empty-state guide text and screens of each app. They are app work and wait for #1321 (per-user data), so #1327 stays open for them.
