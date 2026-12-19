@@ -174,7 +174,8 @@
       },
       "service": {
         "domain": null,
-        "subdomain": "health-log"
+        "subdomain": "health-log",
+        "apiBodyMb": 8
       },
       "aws": {
         "prefix": null
