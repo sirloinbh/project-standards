@@ -42,7 +42,7 @@ External dependencies that the 8 apps and the scaffold use at the same version, 
 | `eslint` | 10.15.0 | `package.json` | devDependencies |
 | `eslint-config-prettier` | 10.1.8 | `package.json` | devDependencies |
 | `eslint-plugin-react-hooks` | 7.1.1 | `package.json` | devDependencies |
-| `eslint-plugin-jsx-a11y-x` | 0.2.0 | `package.json` | devDependencies |
+| `eslint-plugin-jsx-a11y-x` | 0.2.1 | `package.json` | devDependencies |
 | `eslint-plugin-react-refresh` | 0.5.7 | `package.json` | devDependencies |
 | `eslint-plugin-simple-import-sort` | 14.0.0 | `package.json` | devDependencies |
 | `globals` | 16.5.0 | `package.json` | devDependencies |
