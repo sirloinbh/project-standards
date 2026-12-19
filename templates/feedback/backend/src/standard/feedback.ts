@@ -6,6 +6,7 @@
 //
 // The tables `feedback` and `usage_counts` come from FEEDBACK_SQL; put it in the app's next migration.
 import { createHmac, randomBytes } from 'node:crypto';
+
 import type { Express, Request, Response } from 'express';
 
 export const CATEGORIES = ['bug', 'idea', 'other'] as const;
