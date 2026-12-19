@@ -6,7 +6,7 @@
 //     environment:
 //       APP_COMMIT: ${IMAGE_TAG:-}
 //
-//   app.get('/api/health', async (_req, res) => { await pool.query('select 1'); res.json(healthBody()); });
+// and the app's health route answers with `res.json(healthBody())` after its database check.
 //
 // It imports nothing, so it runs in every app. Without APP_COMMIT, or with a value that is not a git hash (for example
 // the `none` the deploy script uses before the first deploy), `commit` is null and the console shows "-".
