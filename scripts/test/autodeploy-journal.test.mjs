@@ -88,6 +88,60 @@ test('a failed CI state request is reported, signalled and retried, not a silent
   }
 });
 
+// The runs answer is fetched with its ETag, so waiting for CI costs one counted call per commit (#1704).
+test('waiting for CI sends If-None-Match and reuses the stored answer on a 304; a new commit asks again without it', { skip: !(has('bash') && has('flock') && has('git') && has('python3')) && 'bash, flock, git or python3 not found' }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'etag-'));
+  try {
+    const git = (cwd, ...args) => spawnSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } });
+    const origin = path.join(dir, 'origin.git');
+    const work = path.join(dir, 'app');
+    git(dir, 'init', '-q', '--bare', '-b', 'main', origin);
+    git(dir, 'clone', '-q', posix(origin), posix(work));
+    fs.mkdirSync(path.join(work, 'deploy'));
+    fs.writeFileSync(path.join(work, 'deploy/notify.sh'), '#!/bin/bash\nexit 0\n');
+    git(work, 'add', '.');
+    git(work, 'commit', '-q', '-m', 'first');
+    git(work, 'push', '-q', 'origin', 'HEAD:main');
+    const bin = path.join(dir, 'bin');
+    fs.mkdirSync(bin);
+    // GitHub: a 200 with an ETag the first time, a 304 with no body when the request carries that ETag.
+    fs.writeFileSync(path.join(bin, 'curl'), [
+      '#!/bin/bash',
+      'hdr=; inm=',
+      'while [ $# -gt 0 ]; do case "$1" in -D) hdr=$2; shift ;; -H) case "$2" in If-None-Match*) inm=$2 ;; esac; shift ;; esac; shift; done',
+      'echo "call ${inm:-none}" >> "$(dirname "$0")/calls"',
+      'if [ -n "$inm" ]; then printf "HTTP/2 304 \\r\\n\\r\\n" > "$hdr"; exit 0; fi',
+      'printf "HTTP/2 200 \\r\\netag: W/\\"abc\\"\\r\\n\\r\\n" > "$hdr"',
+      'echo \'{"workflow_runs":[{"status":"in_progress","conclusion":null,"event":"push"}]}\'',
+      '',
+    ].join('\n'), { mode: 0o755 });
+    const pathVar = process.platform === 'win32' ? `${posix(bin).replace(/^([A-Za-z]):/, (_, d) => `/${d.toLowerCase()}`)}:$PATH` : `${bin}:$PATH`;
+    const script = path.join(dir, 'autodeploy.sh');
+    fs.writeFileSync(script, `export PATH="${pathVar}"\n${app.replace(/^app=.*$/m, `app=${posix(work)}`).replace('/run/lock/apps-deploy.lock', `${posix(dir)}/lock`).replace('/run/lock/apps-deploy.holder', `${posix(dir)}/holder`)}`);
+    const run = () => spawnSync('bash', [posix(script)], { encoding: 'utf8' });
+    const calls = () => fs.readFileSync(path.join(bin, 'calls'), 'utf8').trim().split('\n');
+    let r = run();
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /waiting for CI of [0-9a-f]{12}/);
+    assert.deepEqual(calls(), ['call none']);
+    assert.match(fs.readFileSync(path.join(work, '.autodeploy-runs'), 'utf8'), /^[0-9a-f]{40} W\/"abc"\n/);
+    fs.rmSync(path.join(work, '.autodeploy-log'), { force: true });
+    r = run();
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /waiting for CI of [0-9a-f]{12}/, 'the stored answer is used on a 304');
+    assert.deepEqual(calls(), ['call none', 'call If-None-Match: W/"abc"']);
+    fs.writeFileSync(path.join(work, 'next.txt'), 'x');
+    git(work, 'add', '.');
+    git(work, 'commit', '-q', '-m', 'second');
+    git(work, 'push', '-q', 'origin', 'HEAD:main');
+    r = run();
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(calls().at(-1), 'call none', 'the stored ETag belongs to the old commit and is not sent');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 // A failed deploy keeps its output and sends the last lines with the fail signal, secrets masked (#872).
 test('a failed deploy writes .last-deploy.log and signals the last lines with secret values masked', { skip: !(has('bash') && has('flock') && has('git') && has('python3')) && 'bash, flock, git or python3 not found' }, () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'deploy-fail-'));
