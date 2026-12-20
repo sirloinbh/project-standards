@@ -17,7 +17,11 @@ export type WeightUnit = 'kg' | 'lb';
 export type UserSettings = { timeZone: string; weightUnit: WeightUnit; currency: string };
 
 /** What a user sees before choosing: the owner's values, so existing behaviour does not change. */
-export const DEFAULT_SETTINGS: UserSettings = { timeZone: 'Asia/Seoul', weightUnit: 'kg', currency: 'KRW' };
+export const DEFAULT_SETTINGS: UserSettings = {
+  timeZone: 'Asia/Seoul',
+  weightUnit: 'kg',
+  currency: 'KRW',
+};
 
 /** The `user_settings` table: one row per user. Safe to run twice. Add the RLS policy of docs/user-data.md when the app adopts it. */
 export const USER_SETTINGS_SQL = `CREATE TABLE IF NOT EXISTS user_settings (
@@ -59,11 +63,21 @@ export async function readSettings(db: SettingsDb, userId: string): Promise<User
   );
   const row = rows[0];
   if (!row) return { ...DEFAULT_SETTINGS };
-  return parseSettings({ timeZone: row.time_zone, weightUnit: row.weight_unit, currency: row.currency }) ?? { ...DEFAULT_SETTINGS };
+  return (
+    parseSettings({
+      timeZone: row['time_zone'],
+      weightUnit: row['weight_unit'],
+      currency: row['currency'],
+    }) ?? { ...DEFAULT_SETTINGS }
+  );
 }
 
 /** Saves (inserts or replaces) the user's settings. */
-export async function saveSettings(db: SettingsDb, userId: string, settings: UserSettings): Promise<void> {
+export async function saveSettings(
+  db: SettingsDb,
+  userId: string,
+  settings: UserSettings,
+): Promise<void> {
   await db.query(
     `INSERT INTO user_settings (user_id, time_zone, weight_unit, currency) VALUES ($1, $2, $3, $4)
      ON CONFLICT (user_id) DO UPDATE SET time_zone = $2, weight_unit = $3, currency = $4, updated_at = now()`,
@@ -74,7 +88,11 @@ export async function saveSettings(db: SettingsDb, userId: string, settings: Use
 /** The signed-in user's id (`req.user.id`), or undefined: the router answers 401 then. */
 function userOf(req: Request): string | undefined {
   const user: unknown = (req as { user?: unknown }).user;
-  return typeof user === 'object' && user !== null && 'id' in user && typeof user.id === 'string' && user.id !== ''
+  return typeof user === 'object' &&
+    user !== null &&
+    'id' in user &&
+    typeof user.id === 'string' &&
+    user.id !== ''
     ? user.id
     : undefined;
 }
