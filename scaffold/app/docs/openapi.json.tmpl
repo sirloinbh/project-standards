@@ -112,10 +112,21 @@
           "status": {
             "type": "string",
             "const": "ok"
+          },
+          "commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
-          "status"
+          "status",
+          "commit"
         ],
         "additionalProperties": false
       },
