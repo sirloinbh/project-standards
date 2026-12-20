@@ -59,7 +59,7 @@ export async function readSettings(db: SettingsDb, userId: string): Promise<User
   );
   const row = rows[0];
   if (!row) return { ...DEFAULT_SETTINGS };
-  return parseSettings({ timeZone: row.time_zone, weightUnit: row.weight_unit, currency: row.currency }) ?? { ...DEFAULT_SETTINGS };
+  return parseSettings({ timeZone: row['time_zone'], weightUnit: row['weight_unit'], currency: row['currency'] }) ?? { ...DEFAULT_SETTINGS };
 }
 
 /** Saves (inserts or replaces) the user's settings. */
