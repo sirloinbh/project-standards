@@ -28,6 +28,8 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-{{project.db.name}}}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-{{project.db.name}}}
       PORT: {{project.ports.api}}
       TZ: Asia/Seoul
+      # The deployed commit, shown by /api/health (standard/health.ts, #1693).
+      APP_COMMIT: ${IMAGE_TAG:-}
       # The shared sign-in (sirloinbh/shared-auth) checks each /api session on its network.
       AUTH_INTERNAL_URL: ${AUTH_INTERNAL_URL:-http://shared-auth-api:3110}
       # shared-ai's public key; /internal/tools is served only when it is set (docs/ai-tools.md).

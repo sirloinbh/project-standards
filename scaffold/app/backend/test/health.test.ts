@@ -29,7 +29,7 @@ test('GET /api/health answers ok when the database responds', async () => {
     fakePool(async () => ({ rows: [] })),
     '/api/health',
   );
-  assert.deepEqual(res, { status: 200, body: { status: 'ok' } });
+  assert.deepEqual(res, { status: 200, body: { status: 'ok', commit: null } });
   expectResponse(operations, 'GET /api/health', { status: res.status, data: res.body });
 });
 
