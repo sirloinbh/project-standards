@@ -33,9 +33,10 @@ export const KNIP_CONFIG = 'knip.json';
 /**
  * Sources of the shared UI kit: the feature folder templates/ui, or the same folder of the pinned design-system release. The shared
  * Web Push module (templates/web-push) joins them: its frontend file arrives before the app wires it in (#1437). So does the
- * share-target page file (templates/share-target), whose exports the app's /share route uses (#1318).
+ * share-target page file (templates/share-target), whose exports the app's /share route uses (#1318), and the per-user settings
+ * helper (templates/user-settings), whose weight and money helpers wait for the app screens that adopt them (#1327).
  */
-const KIT_SOURCE = /^(?:templates\/(?:ui|web-push|share-target)\/|design-system\/delivery\/ui\/)/;
+const KIT_SOURCE = /^(?:templates\/(?:ui|web-push|share-target|user-settings)\/|design-system\/delivery\/ui\/)/;
 
 /**
  * knip `ignore` patterns for the kit code files among the rendered files (#1233): one `frontend/src/components/<name>/**`
