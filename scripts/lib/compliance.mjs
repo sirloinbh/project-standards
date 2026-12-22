@@ -169,12 +169,12 @@ export function renderCompliance(statuses, { generatedAt, centralSha, history = 
       '',
       '## Security baseline',
       '',
-      'What every app must keep before other users sign in (ADR-0033, #1613), read from the repo files: the sign-in guard mounted on `/api` before any route, the managed CSP in `frontend/nginx.conf`, row-level security on every table with a `user_id` ([user-data.md](user-data.md)), and the cross-user data test. `—` means the file is not readable here. A `✗` is a launch blocker: register it as an issue in the app repo.',
+      'What every app must keep before other users sign in (ADR-0033, #1613), read from the repo files: the sign-in guard mounted on `/api` before any route, the managed CSP in `frontend/nginx.conf`, row-level security on every table with a `user_id` ([user-data.md](user-data.md)), the cross-user data test, and container hardening in `compose.yaml` (no-new-privileges, cap_drop ALL, read-only root filesystem except Postgres; threat H1, [conventions/containers.md](conventions/containers.md); report only for now). `—` means the file is not readable here. A `✗` is a launch blocker: register it as an issue in the app repo.',
       '',
-      '| Repo | Sign-in before /api | CSP | Row-level security | Cross-user test |',
-      '|---|---|---|---|---|',
+      '| Repo | Sign-in before /api | CSP | Row-level security | Cross-user test | Container hardening |',
+      '|---|---|---|---|---|---|',
     );
-    for (const s of apps) lines.push(s.unknown ? `| ${s.repo} | unknown | — | — | — |` : `| ${s.repo} | ${securityCells(s.security).join(' | ')} |`);
+    for (const s of apps) lines.push(s.unknown ? `| ${s.repo} | unknown | — | — | — | — |` : `| ${s.repo} | ${securityCells(s.security).join(' | ')} |`);
   }
   const withAuthApps = statuses.filter((s) => s.authApps?.length);
   if (withAuthApps.length) {
