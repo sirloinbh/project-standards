@@ -13,3 +13,7 @@
 
 - Turn on "Allow auto-merge" in each app and service repo (the daily report lists the ✗).
 - To see a patch PR merge and a major PR stay open: wait for the first Dependabot PRs after the sync (the done-when of the card).
+
+## Follow-up (coordinator, 2026-12-22): repos without auto-merge
+
+job-hunt, shared-security and shared-billing are private on the Free plan: no auto-merge and no branch protection. The workflow now falls back to waiting for the PR's checks (`gh pr checks --watch --fail-fast`) and merging with `gh pr merge --merge` only when they pass; a failing check leaves the PR open with a notice and the job stays green. The settings row reports `plan` (shown as "— plan") for a private repo with auto-merge off, not ✗.

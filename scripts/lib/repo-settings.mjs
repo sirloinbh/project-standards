@@ -83,7 +83,9 @@ export function evaluateSettings(facts, { secrets = [], variables = [] } = {}) {
   add('rebase-merge', 'Rebase merge', yes(facts.rebaseMerge, false, 'warn'), on(facts.rebaseMerge), 'off (recommended)');
   add('delete-branch', 'Auto-delete branch after merge', yes(facts.deleteBranchOnMerge, true, 'warn'), on(facts.deleteBranchOnMerge), 'on (recommended)');
   // The Dependabot auto-merge workflow (#38) turns on `gh pr merge --auto`, which GitHub refuses unless this is on.
-  add('auto-merge', 'Allow auto-merge', yes(facts.allowAutoMerge, true), on(facts.allowAutoMerge), 'on');
+  // A private repo on the Free plan cannot turn it on; the workflow then waits for the checks itself.
+  if (facts.allowAutoMerge === false && facts.visibility === 'private') add('auto-merge', 'Allow auto-merge', 'plan', 'not available for private repos on the Free plan', 'on');
+  else add('auto-merge', 'Allow auto-merge', yes(facts.allowAutoMerge, true), on(facts.allowAutoMerge), 'on');
   add('workflow-permissions', 'Actions default token permission', facts.workflowPermissions === null ? 'unknown' : facts.workflowPermissions === 'read' ? 'ok' : 'fail', facts.workflowPermissions ?? '?', 'read');
   add('actions-approve', 'Actions can approve PRs', yes(facts.actionsCanApprove, false), on(facts.actionsCanApprove), 'off');
 
