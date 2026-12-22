@@ -269,6 +269,13 @@ It succeeded if the last line shows `All decisions match.`. Leave the output as 
    | `sirloinbh-apps-backup-uploader` | `BACKUP_AWS_ACCESS_KEY_ID`, `BACKUP_AWS_SECRET_ACCESS_KEY`, `BACKUP_S3_BUCKET` (= `terraform output backup_bucket`) |
 
    From the next deploy, apps that use the Claude API read the key from SSM, and from the next dump, every app's backup is uploaded to S3. After that, you may delete the `ANTHROPIC_API_KEY` line from the study-log server `.env`.
+
+   **Encrypt the S3 backups with age (shared-security#36).** Without this the S3 copy still works but goes up unencrypted, and every dump prints a warning. Do it once:
+   1. On the server: `sudo apt-get install -y age`.
+   2. On your PC (not on the server): `age-keygen -o backup-age-key.txt`. It prints a public key that starts with `age1` and writes the private key (`AGE-SECRET-KEY-...`) into the file.
+   3. Keep the private key in **two places**: your password manager and an offline copy (a USB stick kept somewhere safe), then delete `backup-age-key.txt` from the PC. Without the private key no encrypted backup can be restored. Never put it on the server, in chat or in a document.
+   4. Put the public key in the shared file `/opt/project-standards/.env` as `BACKUP_AGE_RECIPIENT=age1...` (it is not secret). From the next dump on, every app's S3 copy is `<file>.sql.gz.age` and `<file>.counts.age`.
+   5. Run `bash /opt/<app>/deploy/backup.sh dump manual` once: no "UNENCRYPTED" warning, and the log says `uploaded <app>/<file>.sql.gz.age`. Restore one copy in the next quarterly drill ([backup runbook](runbooks/backup-restore.md), "Encrypt the S3 copy with age").
 6. If there is an old key, revoke it in the Console. When you finish, leave a comment "done" on #266 (do not write the value).
 
 ## 11. Turn on healthchecks.io alerts (#286)
