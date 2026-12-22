@@ -3,6 +3,7 @@
 - Status: Accepted (issue #424)
 - Date: 2026-11-14
 - Amends: [ADR-0010](0010-claude-api-key-ssm.md)
+- Amended 2026-12-22 (shared-security#25 and #39): one reader key per app, see "Amendment: one reader key per app" below
 
 ## Context
 
@@ -21,7 +22,7 @@
 | Server | `deploy/remote-deploy.sh` reads every tagged key with `deploy/ssm-get.sh` after checking out the commit it starts, and exports it, so compose passes it to the containers. Nothing is written to the server `.env`. Apps with `features.claude` also get `ANTHROPIC_API_KEY` from the shared path when `.env.example` does not tag it. A failed read warns and keeps any `.env` value, as before |
 | Local development | `node tools/app-secrets.mjs pull <app>` writes the app's tagged keys into that app's `.env`. `check <app>` reports presence only. `set <parameter>` stores any allowed name from standard input. Without an app, the commands keep handling the Claude key in `project-standards/.env` (ADR-0010) |
 | Checks | `standards-check` (in each app) and the compliance report fail on a tag that breaks the rules above, including a parameter of another app. `docs/env-matrix.md` shows the parameter name, never the value |
-| Server permission | `sirloinbh-apps-secrets-reader` may `ssm:GetParameter` on `parameter/sirloinbh/shared/*` and `parameter/sirloinbh/<app>/*` for the apps on the server (shared-aws-infrastructure) |
+| Server permission | `sirloinbh-apps-secrets-reader` may `ssm:GetParameter` on `parameter/sirloinbh/shared/*` and `parameter/sirloinbh/<app>/*` for the apps on the server (shared-aws-infrastructure)  **Amended: each app reads with its own IAM user, see below** |
 | User permission | The user's personal AWS identity gets `ssm:PutParameter`, `GetParameter`, and `DeleteParameter` on `parameter/sirloinbh/*` (a user step in the AWS console; this identity is not managed by Terraform). It is the customer managed policy `sirloinbh-ssm-write` attached to the user, because the user's existing inline policy leaves no room under IAM's 2048-character limit for inline policies |
 | Agents and CI | No access. Tests use a fake AWS CLI and a fake `ssm-get.sh` |
 
@@ -37,3 +38,11 @@
 - All apps run on one server with one reader identity, so a leaked server key exposes every app key. Rotate them all together (the same judgment as ADR-0010).
 - Each deploy makes one SSM call per tagged key. Standard parameters allow 40 reads per second, far above this use.
 - Rotation stays the same: change only the SSM value. The server uses it from the next deploy; a PC after `pull` again.
+
+## Amendment: one reader key per app (2026-12-22, shared-security#25 and #39)
+
+- **Why**: "All apps run on one server with one reader identity, so a leaked server key exposes every app key" (above) was accepted while the server held only the owner's apps. With other people's data on the server (ADR-0033), one leaked key must expose one app only (threat C1).
+- **Decision**: `sirloinbh-apps-secrets-<name>` is one IAM user per app and shared service (`secretApps` in shared-aws-infrastructure `apps.json`). It may `ssm:GetParameter` on `/sirloinbh/<name>/*` and on the shared parameters it needs (`app_secret_shared_names`; all of `/sirloinbh/shared/*` until the names are listed), and only from the server's IP. The tag rules above do not change: an app may tag only its own path and shared paths.
+- **Where the key lives**: the app's own `/opt/<app>/.env` (`SECRETS_AWS_ACCESS_KEY_ID`, `SECRETS_AWS_SECRET_ACCESS_KEY`, written by `scripts/server-key.sh create secrets-<name> /opt/<app>/.env`), not the shared `/opt/project-standards/.env`. `deploy/ssm-get.sh` takes the pair from the app's `.env` first and, only while the app has no pair of its own, from the shared file; `remote-deploy.sh` prints one warning in that case. Both halves always come from the same file.
+- **Not changed**: SSM names, the `@ssm=` tags, `pull`/`check`/`set` for the owner's PC, rotation (change only the SSM value).
+- **Consequences**: a leaked app key exposes that app's parameters (and the shared ones it may read), not the others. The shared reader `sirloinbh-apps-secrets-reader` and its key in `/opt/project-standards/.env` are removed after every app deploys with its own key (the owner's step, then a small PR in shared-aws-infrastructure). The fallback is removed from the templates in the same follow-up. Rotating a key is per app (`server-key.sh rotate secrets-<name>`).
