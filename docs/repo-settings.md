@@ -16,8 +16,8 @@ The GitHub settings baseline for the 13 downstream repos (#22; the utilities `de
 | `main` branch protection | On, at least 1 required check, no force push or deletion | Required (public repos) | So changes that have not passed CI do not enter `main` (= deployment) |
 | secret scanning, push protection | `enabled` | Required (public repos) | Blocks or reports tokens and keys when committed. CI's `secret-scan` (#259) only looks for keys with a clear pattern, and secret scanning handles the other providers |
 | CodeQL code scanning | Default setup `configured` | Required (public repos) | Finds known vulnerable code patterns (injection, path manipulation, and so on) on every PR. The default setup is used instead of the advanced setup so that workflow files need not be managed (#260) |
-| Dependabot vulnerability alerts | On | Required | A response to supply-chain attacks. A prerequisite of the security-updates-only policy ([dependency-policy.md](dependency-policy.md)) |
-| Dependabot security updates | On | Required | Same reason. Version-bump PRs are blocked by `.github/dependabot.yml` |
+| Dependabot vulnerability alerts | On | Required | A response to supply-chain attacks. A prerequisite of the automatic update policy ([dependency-policy.md](dependency-policy.md)) |
+| Dependabot security updates | On | Required | Same reason. Version updates follow `.github/dependabot.yml`: weekly, 14-day cooldown, central packages ignored ([ADR-0037](adr/0037-dependabot-version-updates-with-cooldown.md)) |
 | Actions secret and variable names | Same as the `secrets` and `variables` lists of the `sync.config.json` target | Required (missing names) / Recommended (names not on the list) | To check that no needed secret is missing and no unused secret remains |
 
 - **Visibility:** As of 2026-10-27, the central repo, the 9 downstream repos, and file-control are all public. So the "Required (public repos)" items above are required for every repo.

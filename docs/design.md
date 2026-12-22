@@ -462,7 +462,7 @@ This section is history: it still names the subtree split and `push-repositories
 | Directories and router | Docs + warnings + scaffold | `docs/directory-rules.md`, `scaffold/app`. React Router URLs, Express `routes/` modules, `shared/contract.ts`, OpenAPI generation rules |
 | Environment variables | Section management + generated docs | Central section of `.env.example` (ports and DB injected), comment rules, `docs/env-matrix.md` |
 | CI | Reusable workflow | `reusable-app-ci.yml`, `reusable-infra-ci.yml`, downstream callers |
-| Dependencies | Docs + Option B | Major-version unification table, `.github/dependabot.yml` (security updates only), `npm audit` results collected in `compliance.yml` |
+| Dependencies | Docs + Option B | Major-version unification table, `.github/dependabot.yml` (version and security updates with a 14-day cooldown, ADR-0037), `npm audit` results collected in `compliance.yml` |
 | Design tokens | Option A + docs | `@sirloinbh/design-tokens`, common part of `docs/design-system.md` (`components/ui` rules) |
 | Security baseline | Option B + scripts | Common part of `.gitignore`, banned package list, `ioc-scan.mjs`, secret scanning settings checklist |
 | Operations docs | Templates | `docs/daily` and `docs/next-steps` formats, backup and restore procedure, deployment runbook |
