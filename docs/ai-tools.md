@@ -122,3 +122,53 @@ The result:
 | `path` | string starting with `/` | Where the app opens for today (the home screen links to `https://<app>.daysofme.com<path>`) |
 
 Rules: the tool reads only (no audit-worthy change), uses at most a few indexed queries, never returns free text a person wrote (titles, memos, notes), and shows no secret. Amounts are formatted for people ("9,000 KRW"), counts as numbers inside the string. The tool is for the owner only; it needs the usual `<app>:read` scope.
+
+## The `schedule_items` tool (#1721)
+
+home, the personal assistant ([personal-assistant.md](personal-assistant.md)), shows the plans of every app on one schedule, places flexible work around fixed events, and writes them to Google Calendar. It reads one read-only tool from each app that holds plans, so those apps register `schedule_items` and return the same shape. An app without plans does not register it.
+
+```ts
+const scheduleRange = z
+  .object({ from: z.iso.date(), to: z.iso.date() })
+  .refine((r) => r.from <= r.to && daysBetween(r.from, r.to) <= 61, 'from <= to, at most 62 days');
+
+defineTool({
+  name: 'schedule_items',
+  description: 'Planned items of this app between two Asia/Seoul dates (YYYY-MM-DD, at most 62 days), in time order.',
+  input: scheduleRange,
+  access: 'read',
+  action: 'read',
+  entity: 'schedule',
+  run: async (range, { db }: { db: Db }) => ({ result: { items: await scheduleItems(db, range) } }),
+});
+```
+
+The result is `{ items }`, at most 200 items in `start` order; an item is:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `id` | string, at most 64 characters | Stable within the app and kind, for example `review-412`. home keys its copy by app and `id` |
+| `kind` | `workout`, `study`, `interview`, `exam`, `routine`, `task`, `other` | Drives the planning rules, the colors and the notification kinds |
+| `title` | string, at most 60 characters | Built from structured fields (`Chapter 3 review`, `Acme interview, round 2`) |
+| `start` | `YYYY-MM-DD`, or a date-time with the offset (`2026-12-24T14:00:00+09:00`) | A date alone means all day, or some time that day |
+| `minutes` | integer from 1 to 1440, or `null` | Planned length; `null` when the app does not know |
+| `fixed` | boolean | `true` when the time cannot move (an interview, an exam); `false` lets the planner suggest a time |
+| `status` | `planned`, `done`, `skipped` | For the planned and done figures in the reports |
+| `path` | string starting with `/` | Where the item opens in its app (`https://<app>.daysofme.com<path>`) |
+
+Rules:
+
+- Read only, a few indexed queries, the usual `<app>:read` scope, and only the signed-in user's rows ([user-data.md](user-data.md)).
+- An item is in the range when its `start` date (Asia/Seoul) is between `from` and `to`, both included. Done and skipped items in the range are returned too.
+- `title` never holds free text a person wrote as a note (memos, journal entries, answers). A name the person gave the plan itself (a company, a chapter, a routine name) is allowed: it goes to the owner's own Google calendar and notifications. Cut it to 60 characters.
+- More than 200 items: return the first 200 in `start` order; home asks again with a shorter range.
+
+First apps (tracked in #1722):
+
+| App | Items | `fixed` |
+|---|---|---|
+| study-log | Schedule items, review rounds due | `false` |
+| job-hunt | Interviews; application and test deadlines | `true` |
+| plan-routine | Routines due in the range | `false` |
+| workout-memo | Planned sessions | `false` |
+| cert-manager | Exam, application and result dates | `true` |

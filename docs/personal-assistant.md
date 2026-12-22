@@ -54,7 +54,7 @@ It does not:
 
 ## 3. The `schedule_items` tool (central contract)
 
-Every app that holds plans registers one read-only tool with the same shape, as with `today_summary`. The contract goes into [ai-tools.md](ai-tools.md) in phase 1.
+Every app that holds plans registers one read-only tool with the same shape, as with `today_summary`. The full contract, with the input schema and the rules, is in [ai-tools.md](ai-tools.md#the-schedule_items-tool-1721); the summary:
 
 Input: `{ from: YYYY-MM-DD, to: YYYY-MM-DD }`, at most 62 days, Asia/Seoul dates.
 
