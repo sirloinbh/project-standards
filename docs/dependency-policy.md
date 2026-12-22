@@ -59,7 +59,7 @@ An app repo has one lockfile, the root `package-lock.json`. CI and both producti
 ## Automatic updates
 
 - Dependabot opens **version updates and security updates** ([ADR-0037](adr/0037-dependabot-version-updates-with-cooldown.md), #37; template `.github/dependabot.yml`). Version updates run weekly and only offer releases at least **14 days old** (`cooldown: default-days: 14`), which is the 14-day rule above made automatic. Our own `@sirloinbh/*` packages skip the cooldown (ADR-0004).
-- Patch and minor updates come as one grouped PR and merge themselves after CI (#38, `dependabot-auto-merge.yml`), in the app repos too (user decision 2026-12-22). Major updates come as a separate group and wait for a review. Security updates are turned on in the repo settings (#22) and follow the same grouping.
+- Patch and minor updates come as one grouped PR and merge themselves after CI (#38, `dependabot-auto-merge.yml`, needs the repo setting "Allow auto-merge"), in the app repos too (user decision 2026-12-22). Major updates come as a separate group and wait for a review. Security updates are turned on in the repo settings (#22) and follow the same grouping.
 - A package whose version is in `versions.json` (the shared dependencies, the optional ones, the `@sirloinbh/*` packages, the pinned GitHub Actions) is owned by the central repo: the template tells Dependabot to ignore it, and it changes only through the sync PR. A package only one repo uses is owned by that repo, and Dependabot updates it.
 - Docker image versions also come from `versions.json` (the Dockerfiles are managed files), so Dependabot has no `docker` entry.
 

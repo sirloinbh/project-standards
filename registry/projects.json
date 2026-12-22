@@ -58,6 +58,7 @@
         "aiShell": true,
         "webPush": false,
         "userData": true,
+        "userSettings": true,
         "screenshots": true,
         "vitals": true,
         "strictestTsconfig": true,
@@ -201,6 +202,7 @@
         "aiShell": true,
         "webPush": false,
         "userData": true,
+        "userSettings": true,
         "strictestTsconfig": true,
         "bundleBudget": { "entryKb": 229, "totalKb": 255 }
       },
@@ -549,6 +551,7 @@
         "aiShell": true,
         "webPush": false,
         "userData": true,
+        "userSettings": true,
         "bundleBudget": { "entryKb": 186, "totalKb": 310 }
       },
       "skills": [

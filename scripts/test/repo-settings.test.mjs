@@ -48,6 +48,7 @@ const goodPublic = {
     allow_squash_merge: false,
     allow_rebase_merge: false,
     delete_branch_on_merge: true,
+    allow_auto_merge: true,
     security_and_analysis: { secret_scanning: { status: 'enabled' }, secret_scanning_push_protection: { status: 'enabled' } },
   },
   '/actions/permissions/workflow': { default_workflow_permissions: 'read', can_approve_pull_request_reviews: false },
@@ -117,7 +118,7 @@ test('only names are collected: variable values are dropped and never reach the 
   const reports = renderReports([status], meta);
   for (const text of Object.values(reports)) assert.ok(!text.includes(VALUE));
   const compliance = reports['docs/compliance.md'];
-  assert.match(compliance, /\| sirloinbh\/workout-memo \| not yet \|.*\| ✗ 2 △ 4 \| — \| — \| — \| — \| — \| — \| — \| — \|$/m);
+  assert.match(compliance, /\| sirloinbh\/workout-memo \| not yet \|.*\| ✗ 2 △ 4 \? 1 \| — \| — \| — \| — \| — \| — \| — \| — \| — \|$/m);
   assert.match(compliance, /## Repo settings/);
   assert.match(compliance, /\| — plan \| main branch protection \| not available for private repos on the Free plan \| on \|/);
   assert.match(compliance, /\| △ recommended \| Actions variable names \| not in the list: DEPLOY_HOST \| none \|/);
@@ -127,4 +128,12 @@ test('every sync target can list expected secret and variable names (schema)', (
   for (const t of data.sync.targets) {
     for (const key of ['secrets', 'variables']) if (t[key]) assert.ok(t[key].every((n) => /^[A-Z_][A-Z0-9_]*$/.test(n)), `${t.repo} ${key}`);
   }
+});
+
+test('auto-merge off is a failure in a public repo and "plan" in a private one (#38)', () => {
+  const facts = (visibility, allowAutoMerge) => ({ visibility, defaultBranch: 'main', allowAutoMerge, protection: 'none', secrets: null, variables: null });
+  assert.equal(byId(evaluateSettings(facts('public', false)))['auto-merge'].status, 'fail');
+  assert.equal(byId(evaluateSettings(facts('private', false)))['auto-merge'].status, 'plan');
+  assert.equal(byId(evaluateSettings(facts('private', true)))['auto-merge'].status, 'ok');
+  assert.equal(byId(evaluateSettings(facts('private', null)))['auto-merge'].status, 'unknown');
 });

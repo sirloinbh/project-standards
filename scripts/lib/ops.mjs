@@ -53,6 +53,12 @@ export function oldestOpenPr(pulls, now = new Date()) {
   return { number: oldest.number, url: oldest.html_url, ageDays: Math.max(0, Math.floor((now - new Date(oldest.created_at)) / DAY_MS)), held: pulls.length - open.length };
 }
 
+/** Open Dependabot PRs older than `days` (default 7): the auto-merge did not clear them (#38). `{ count, numbers }`. */
+export function staleDependabotPrs(pulls, now = new Date(), days = 7) {
+  const stale = pulls.filter((p) => p.user?.login === 'dependabot[bot]' && now - new Date(p.created_at) > days * DAY_MS && !HOLD_PR.test(p.title ?? ''));
+  return { count: stale.length, numbers: stale.map((p) => p.number) };
+}
+
 /** Collects the operations values for one repo. `pulls` are its open PRs already read. */
 export async function collectOps(api, repo, { pulls = [], now = new Date(), branch = 'main' } = {}) {
   return {
@@ -62,6 +68,7 @@ export async function collectOps(api, repo, { pulls = [], now = new Date(), bran
     deployedAt: await safe(() => lastDeployment(api, repo)),
     lastMerge: await safe(() => lastMainMerge(api, repo, branch)),
     oldestPr: oldestOpenPr(pulls, now),
+    staleDependabot: staleDependabotPrs(pulls, now),
   };
 }
 
@@ -73,16 +80,18 @@ const ago = (iso, now) => {
 
 const alertText = (a) => (a ? `${a.count}${a.more ? '+' : ''}` : '?');
 
-/** Report cells for the four columns: { ci, alerts, merge, pr }. */
+/** Report cells for the five columns: { ci, alerts, merge, pr, deps }. */
 export function opsCells(ops, now = new Date()) {
-  if (!ops) return { ci: '—', alerts: '—', merge: '—', pr: '—' };
+  if (!ops) return { ci: '—', alerts: '—', merge: '—', pr: '—', deps: '—' };
   const ci = !ops.ci ? '?' : ops.ci.conclusion === 'none' ? 'no run' : `${ops.ci.conclusion === 'success' ? '✓' : `✗ ${ops.ci.conclusion}`} ${ago(ops.ci.at, now)}`;
   const failing = [ops.dependabot, ops.codeScanning].some((a) => a?.count);
   const alerts = `${failing ? '✗ ' : ''}${alertText(ops.dependabot)} / ${alertText(ops.codeScanning)}`;
   // A deployment record is the real deploy time; without one the merge time of main stands in, and says so (#1086).
   const merge = ops.deployedAt ? ago(ops.deployedAt, now) : ops.lastMerge ? `${ago(ops.lastMerge, now)} (main merge, no deploy record)` : '?';
   const pr = ops.oldestPr.number ? `[#${ops.oldestPr.number}](${ops.oldestPr.url}) ${ops.oldestPr.ageDays}d` : 'none';
-  return { ci, alerts, merge, pr };
+  const stale = ops.staleDependabot;
+  const deps = !stale ? '?' : stale.count ? `✗ ${stale.count} (${stale.numbers.map((n) => `#${n}`).join(', ')})` : '0';
+  return { ci, alerts, merge, pr, deps };
 }
 
 // ---- Daily trend (docs/compliance-history.csv) -------------------------------------------------------------------
@@ -105,6 +114,7 @@ export function countItems(statuses) {
     if (s.ops?.ci && s.ops.ci.conclusion !== 'success' && s.ops.ci.conclusion !== 'none') fail++;
     fail += (s.ops?.dependabot?.count ?? 0) > 0 ? 1 : 0;
     fail += (s.ops?.codeScanning?.count ?? 0) > 0 ? 1 : 0;
+    fail += (s.ops?.staleDependabot?.count ?? 0) > 0 ? 1 : 0;
   }
   return { fail, warn };
 }

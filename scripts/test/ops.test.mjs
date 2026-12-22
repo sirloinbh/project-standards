@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { collectOps, countItems, opsCells, oldestOpenPr, parseHistory, renderTrend, updateHistory } from '../lib/ops.mjs';
+import { collectOps, countItems, opsCells, oldestOpenPr, parseHistory, renderTrend, staleDependabotPrs, updateHistory } from '../lib/ops.mjs';
 import { renderCompliance } from '../lib/compliance.mjs';
 import { renderReports } from '../compliance.mjs';
 
@@ -44,7 +44,16 @@ test('every ops value is read on its own and an unreadable one is null', async (
   assert.equal(cells.alerts, '✗ 3 / ?');
   assert.equal(cells.merge, '1d ago (main merge, no deploy record)');
   assert.match(cells.pr, /\[#7\].* 3d/);
-  assert.deepEqual(opsCells(null), { ci: '—', alerts: '—', merge: '—', pr: '—' });
+  assert.deepEqual(opsCells(null), { ci: '—', alerts: '—', merge: '—', pr: '—', deps: '—' });
+});
+
+test('Dependabot PRs open over 7 days are counted, other PRs and fresh ones are not (#38)', () => {
+  const bot = { login: 'dependabot[bot]' };
+  const pulls = [pr(1, '2026-11-10T00:00:00Z', { user: bot }), pr(2, '2026-11-22T00:00:00Z', { user: bot }), pr(3, '2026-11-01T00:00:00Z', { user: { login: 'sirloinbh' } })];
+  assert.deepEqual(staleDependabotPrs(pulls, now), { count: 1, numbers: [1] });
+  assert.equal(opsCells({ ci: null, dependabot: null, codeScanning: null, lastMerge: null, oldestPr: { number: null }, staleDependabot: { count: 1, numbers: [1] } }, now).deps, '✗ 1 (#1)');
+  assert.equal(opsCells({ ci: null, dependabot: null, codeScanning: null, lastMerge: null, oldestPr: { number: null }, staleDependabot: { count: 0, numbers: [] } }, now).deps, '0');
+  assert.equal(countItems([{ ops: { staleDependabot: { count: 2 } } }]).fail, 1);
 });
 
 test('a green CI run with no alerts reads as clean, no runs reads as no run', async () => {
@@ -88,8 +97,8 @@ test('the reports carry the new columns, the trend, and the history file when a 
   const meta = { generatedAt: 'x', centralSha: 'abcdef1234567', now };
   const plain = renderReports([status], meta);
   assert.deepEqual(Object.keys(plain), ['docs/compliance.md', 'docs/env-matrix.md', 'docs/metrics.md']);
-  assert.match(plain['docs/compliance.md'], /\| CI on main \| Alerts \(Dependabot \/ code scanning\) \| Last deploy \| Oldest open PR \|/);
-  assert.match(plain['docs/compliance.md'], /\| ✓ today \| 0 \/ \? \| 3d ago \(main merge, no deploy record\) \| none \|/);
+  assert.match(plain['docs/compliance.md'], /\| CI on main \| Alerts \(Dependabot \/ code scanning\) \| Last deploy \| Oldest open PR \| Dependabot PRs open over 7 days \|/);
+  assert.match(plain['docs/compliance.md'], /\| ✓ today \| 0 \/ \? \| 3d ago \(main merge, no deploy record\) \| none \| \? \|/);
   assert.doesNotMatch(plain['docs/compliance.md'], /## Trend/);
   const withHistory = renderReports([status], { ...meta, previousHistory: 'date,fail,warn\n2026-11-22,2,0\n' });
   assert.equal(withHistory['docs/compliance-history.csv'], 'date,fail,warn\n2026-11-22,2,0\n2026-11-23,0,0\n');

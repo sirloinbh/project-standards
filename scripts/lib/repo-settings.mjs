@@ -42,6 +42,7 @@ export async function collectSettings(api, repo) {
     squashMerge: r.allow_squash_merge ?? null,
     rebaseMerge: r.allow_rebase_merge ?? null,
     deleteBranchOnMerge: r.delete_branch_on_merge ?? null,
+    allowAutoMerge: r.allow_auto_merge ?? null,
     workflowPermissions: workflow.value?.default_workflow_permissions ?? null,
     actionsCanApprove: workflow.value?.can_approve_pull_request_reviews ?? null,
     protection: protection.plan
@@ -81,6 +82,10 @@ export function evaluateSettings(facts, { secrets = [], variables = [] } = {}) {
   add('squash-merge', 'Squash merge', yes(facts.squashMerge, false, 'warn'), on(facts.squashMerge), 'off (recommended)');
   add('rebase-merge', 'Rebase merge', yes(facts.rebaseMerge, false, 'warn'), on(facts.rebaseMerge), 'off (recommended)');
   add('delete-branch', 'Auto-delete branch after merge', yes(facts.deleteBranchOnMerge, true, 'warn'), on(facts.deleteBranchOnMerge), 'on (recommended)');
+  // The Dependabot auto-merge workflow (#38) turns on `gh pr merge --auto`, which GitHub refuses unless this is on.
+  // A private repo on the Free plan cannot turn it on; the workflow then waits for the checks itself.
+  if (facts.allowAutoMerge === false && facts.visibility === 'private') add('auto-merge', 'Allow auto-merge', 'plan', 'not available for private repos on the Free plan', 'on');
+  else add('auto-merge', 'Allow auto-merge', yes(facts.allowAutoMerge, true), on(facts.allowAutoMerge), 'on');
   add('workflow-permissions', 'Actions default token permission', facts.workflowPermissions === null ? 'unknown' : facts.workflowPermissions === 'read' ? 'ok' : 'fail', facts.workflowPermissions ?? '?', 'read');
   add('actions-approve', 'Actions can approve PRs', yes(facts.actionsCanApprove, false), on(facts.actionsCanApprove), 'off');
 
