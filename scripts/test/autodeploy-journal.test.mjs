@@ -281,3 +281,53 @@ test('a green re-run of a commit whose CI failed deploys it; a failed deploy or 
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// The runs call carries the ops token on standard input when SSM has one, so the shared server IP gets the authenticated limit (#1751).
+test('the runs call sends the ops token on curl standard input, never as an argument, and runs unauthenticated without one', { skip: !(has('bash') && has('flock') && has('git') && has('python3')) && 'bash, flock, git or python3 not found' }, () => {
+  for (const withToken of [true, false]) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tok-'));
+    try {
+      const git = (cwd, ...args) => spawnSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } });
+      const origin = path.join(dir, 'origin.git');
+      const work = path.join(dir, 'app');
+      git(dir, 'init', '-q', '--bare', '-b', 'main', origin);
+      git(dir, 'clone', '-q', posix(origin), posix(work));
+      fs.mkdirSync(path.join(work, 'deploy'));
+      fs.writeFileSync(path.join(work, 'deploy/notify.sh'), '#!/bin/bash\nexit 0\n');
+      fs.writeFileSync(path.join(work, 'deploy/ssm-get.sh'), withToken ? '#!/bin/bash\necho "$1" >> "$(dirname "$0")/../ssm-asked"\necho ghp_testtokenvalue\n' : '#!/bin/bash\nexit 3\n');
+      git(work, 'add', '.');
+      git(work, 'commit', '-q', '-m', 'first');
+      git(work, 'push', '-q', 'origin', 'HEAD:main');
+      const bin = path.join(dir, 'bin');
+      fs.mkdirSync(bin);
+      fs.writeFileSync(path.join(bin, 'curl'), [
+        '#!/bin/bash',
+        'hdr=',
+        'echo "$*" > "$(dirname "$0")/args"',
+        'while [ $# -gt 0 ]; do case "$1" in -D) hdr=$2; shift ;; esac; shift; done',
+        'cat > "$(dirname "$0")/stdin"',
+        'printf "HTTP/2 200 \\r\\n\\r\\n" > "$hdr"',
+        'echo \'{"workflow_runs":[{"status":"in_progress","conclusion":null,"event":"push"}]}\'',
+        '',
+      ].join('\n'), { mode: 0o755 });
+      const pathVar = process.platform === 'win32' ? `${posix(bin).replace(/^([A-Za-z]):/, (_, d) => `/${d.toLowerCase()}`)}:$PATH` : `${bin}:$PATH`;
+      const script = path.join(dir, 'autodeploy.sh');
+      fs.writeFileSync(script, `export PATH="${pathVar}"\n${app.replace(/^app=.*$/m, `app=${posix(work)}`).replace('/run/lock/apps-deploy.lock', `${posix(dir)}/lock`).replace('/run/lock/apps-deploy.holder', `${posix(dir)}/holder`)}`);
+      const r = spawnSync('bash', [posix(script)], { encoding: 'utf8' });
+      assert.equal(r.status, 0, r.stderr);
+      assert.match(r.stdout, /waiting for CI of [0-9a-f]{12}/);
+      const args = fs.readFileSync(path.join(bin, 'args'), 'utf8');
+      const stdin = fs.readFileSync(path.join(bin, 'stdin'), 'utf8');
+      assert.match(args, /-K -/);
+      assert.doesNotMatch(args + r.stdout + r.stderr, /ghp_testtokenvalue/, 'the token is never an argument or printed');
+      if (withToken) {
+        assert.equal(stdin, 'header = "Authorization: Bearer ghp_testtokenvalue"\n');
+        assert.equal(fs.readFileSync(path.join(work, 'ssm-asked'), 'utf8').trim(), '/sirloinbh/shared/github-ops-token');
+      } else {
+        assert.equal(stdin, '', 'no token, no Authorization header');
+      }
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
