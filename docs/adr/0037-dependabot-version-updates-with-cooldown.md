@@ -1,0 +1,28 @@
+# 0037. Dependabot version updates with a 14-day cooldown, and patch and minor updates that merge themselves
+
+- Status: Accepted (issues #37 and #38 of sirloinbh/shared-security, parent #22; user decision 2026-12-22)
+- Date: 2026-12-22
+- Amends: the "Automatic updates" section of [dependency-policy.md](../dependency-policy.md) (security updates only).
+- Builds on: [ADR-0004](0004-own-packages-provenance-instead-of-14-days.md) (own packages), [ADR-0016](0016-agent-reviews-and-merges-own-prs.md) (the agent merges after CI), [ADR-0030](0030-sync-prs-merge-themselves-in-4-repos.md) (sync PRs that merge themselves).
+
+## Context
+
+Dependabot opened security updates only (`open-pull-requests-limit: 0`). Version bumps happened only through central sync PRs, so versions fell behind and old versions collected known vulnerabilities. The supply-chain rule "a version must be at least 14 days old" was applied by hand. Dependabot's `cooldown` option can apply it automatically.
+
+## Decision
+
+1. **Ecosystems:** `npm` and `github-actions` in every app and service repo. No `docker` entry: the Dockerfiles are managed files whose image versions (with digests) come from `versions.json`, so a Dependabot change there would fail `standards-check` and be overwritten by the next sync. Docker images are raised centrally.
+2. **Update types:** patch, minor and major, weekly, at most 5 open PRs per ecosystem. Version updates are grouped into `version-minor-patch` and `version-major` (`actions-minor-patch` and `actions-major` for Actions). Security updates keep their own two groups.
+3. **Cooldown:** `cooldown.default-days: 14` for every update type. Our own `@sirloinbh/*` packages are excluded from the cooldown (they are verified by provenance, ADR-0004). The cooldown applies to version updates only; a security update is never delayed.
+4. **Who owns a version:**
+   - A package listed in `versions.json` (shared dependencies, optional dependencies, `@sirloinbh/*` packages) and the pinned GitHub Actions and our own reusable workflows belong to the central repo. The template renders them into `ignore:` (`dependabot.ignoreNpm`, `dependabot.ignoreActions` in `scripts/lib/vars.mjs`), so Dependabot and the sync PR never fight. They move only through the sync PR.
+   - Any other package belongs to the repo that uses it, and Dependabot updates it. A shared service's backend packages are all its own.
+5. **Merging (#38):** a patch or minor group PR merges itself once the required checks pass; a major group PR gets the label `major-update` and stays open for review. **This applies to app repos too, although a merge to an app's `main` is a production deploy** (user decision 2026-12-22): the 14-day cooldown, the required CI checks (including `ioc-scan` and the license check) and the grouping of majors are the safeguards, and the owner can turn it off per repo by deleting the workflow through an `allowedDifferences` entry.
+6. **Sync PRs are separate:** the sync keeps raising central versions as before; Dependabot PRs never touch managed fields.
+
+## Consequences
+
+- Versions of repo-owned packages stay current without manual work, and only releases that survived 14 days arrive.
+- A malicious release that is detected and withdrawn within 14 days never reaches a repo. One that stays undetected longer would still arrive: `ioc-scan` and `npm audit` stay in CI.
+- More PRs: up to 4 per repo per week, which the auto-merge workflow clears. The compliance report counts Dependabot PRs open longer than 7 days (#38).
+- Security updates for an ignored (central) package are not opened by Dependabot while it is in `ignore:`; the central versions are raised by the sync PR instead, which the supply-chain report watches.

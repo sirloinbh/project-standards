@@ -86,6 +86,27 @@ export function tsconfigExtends(entry, project) {
   return on ? JSON.stringify([base, '@sirloinbh/tsconfig/strictest.json']) : JSON.stringify(base);
 }
 
+/**
+ * The Dependabot `ignore` entries for packages whose version the central sync owns (ADR-0037, #37): every package in
+ * versions.json (the shared dependencies, the optional ones and the own @sirloinbh/* packages), and, for GitHub Actions,
+ * the pinned actions plus our own reusable workflows. Each entry is a ready-made YAML line (6 spaces) for the template.
+ */
+export function dependabotIgnores(versions) {
+  const names = new Set();
+  // dependencies.<root|frontend|backend>.<dependencies|devDependencies>.<name>, and the same shape under optionalDependencies.
+  for (const tree of [versions.dependencies, versions.optionalDependencies]) {
+    for (const group of Object.values(tree ?? {})) for (const section of Object.values(group)) for (const dep of Object.keys(section)) names.add(dep);
+  }
+  for (const name of Object.keys(versions.packages ?? {})) names.add(name);
+  const line = (name) => `      - dependency-name: '${name}'`;
+  const actions = new Set(['sirloinbh/*']);
+  for (const action of Object.values(versions.actions ?? {})) if (action.repo) actions.add(action.repo);
+  return {
+    npm: [...names].sort().map(line).join('\n'),
+    actions: [...actions].sort().map(line).join('\n'),
+  };
+}
+
 export function buildVars(data, target, { centralSha, workflowSha = centralSha } = {}) {
   const project = targetProject(data, target);
   return {
@@ -104,6 +125,7 @@ export function buildVars(data, target, { centralSha, workflowSha = centralSha }
     // preset when features.strictestTsconfig is on.
     tsconfig: { backendExtends: tsconfigExtends('node-api', project), frontendExtends: tsconfigExtends('react-app', project) },
     target: { repo: target.repo, profile: target.profile },
+    dependabot: { ignoreNpm: dependabotIgnores(data.versions).npm, ignoreActions: dependabotIgnores(data.versions).actions },
     central: centralSha ? { sha: centralSha, workflowSha } : undefined,
     theme: { color: project?.features?.darkOnly ? '#0a0a0a' : '#ffffff', ...OFFLINE_THEME[project?.features?.darkOnly ? 'dark' : 'system'] },
   };
