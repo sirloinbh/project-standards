@@ -46,11 +46,17 @@ test('ssm-get signs a GetParameter call and prints only the value', { skip: !(ha
   assert.equal(r.stderr, '');
 });
 
-test('ssm-get takes the key pair from the shared server file, and it wins over the app .env', { skip: !(has('bash') && python) && 'bash or python not found' }, () => {
-  const r = ssmRun(['/sirloinbh/shared/anthropic-api-key'], { shared: SECRETS_ENV, env: 'SECRETS_AWS_ACCESS_KEY_ID=old-id\nSECRETS_AWS_SECRET_ACCESS_KEY=old-secret\n' });
-  assert.equal(r.status, 0, r.stderr);
-  assert.equal(r.stdout, 'value-from-ssm');
-  assert.equal(r.curlStdin, 'user = "fake-reader-id:fake-reader-secret"\n');
+test('ssm-get uses the own key pair of the app first and falls back to the shared server file (#39)', { skip: !(has('bash') && python) && 'bash or python not found' }, () => {
+  const own = ssmRun(['/sirloinbh/shared/anthropic-api-key'], { shared: SECRETS_ENV, env: 'SECRETS_AWS_ACCESS_KEY_ID=own-id\nSECRETS_AWS_SECRET_ACCESS_KEY=own-secret\n' });
+  assert.equal(own.status, 0, own.stderr);
+  assert.equal(own.stdout, 'value-from-ssm');
+  assert.equal(own.curlStdin, 'user = "own-id:own-secret"\n', 'the own key of the app wins over the shared one');
+  const fallback = ssmRun(['/sirloinbh/shared/anthropic-api-key'], { shared: SECRETS_ENV });
+  assert.equal(fallback.status, 0, fallback.stderr);
+  assert.equal(fallback.curlStdin, 'user = "fake-reader-id:fake-reader-secret"\n', 'an app without its own key still reads with the shared one');
+  // Never mix halves of two pairs: an app file with only the id falls back to the whole shared pair.
+  const half = ssmRun(['/sirloinbh/shared/anthropic-api-key'], { shared: SECRETS_ENV, env: 'SECRETS_AWS_ACCESS_KEY_ID=own-id\n' });
+  assert.equal(half.curlStdin, 'user = "fake-reader-id:fake-reader-secret"\n');
 });
 
 test('ssm-get refuses odd names and reports a missing key pair with exit 3', { skip: !(has('bash') && python) && 'bash or python not found' }, () => {
@@ -124,7 +130,9 @@ test('remote-deploy exports every @ssm= tagged key, and the Claude key for apps 
     assert.equal(noPair.status, 0);
     assert.equal(noPair.values.HOLIDAY_API_KEY, 'unset', 'without the key pair compose keeps reading .env');
     const shared = run('study-log', { env: '', shared: SECRETS_ENV });
-    assert.equal(shared.values.TIINGO_API_KEY, 'v:/sirloinbh/study-log/tiingo-api-key', 'the pair in the shared server file is enough');
+    assert.equal(shared.values.TIINGO_API_KEY, 'v:/sirloinbh/study-log/tiingo-api-key', 'the pair in the shared server file is enough while the app has none');
+    assert.match(shared.stderr, /no SECRETS_AWS_ACCESS_KEY_ID in \.env; reading SSM with the shared key/, 'the fallback is announced once');
+    assert.ok(!ok.stderr.includes('shared key'), "an app with its own key does not warn");
     const noExample = run('workout-memo', { example: '' });
     assert.equal(noExample.status, 0, noExample.stderr);
   } finally {
