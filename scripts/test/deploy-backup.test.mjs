@@ -48,6 +48,23 @@ test('backup reads the S3 bucket and key pair from the shared server file first 
   assert.equal(stale.curlStdin, 'user = "fake-id:fake-secret-value"\n'.repeat(2));
 });
 
+test('every S3 upload carries the file\'s Content-MD5, which an Object Lock bucket requires (#1754)', { skip: !canRunBackup && 'bash or gzip not found' }, () => {
+  const r = backupRun(['dump'], { env: S3_ENV });
+  assert.equal(r.status, 0, r.stderr);
+  const calls = r.curlArgs.trim().split('\n');
+  assert.equal(calls.length, 2);
+  for (const call of calls) assert.match(call, /-H Content-MD5: [A-Za-z0-9+/]{22}==/);
+});
+
+test('a refused S3 upload fails the copy (exit 3) and never says uploaded (#1754)', { skip: !canRunBackup && 'bash or gzip not found' }, () => {
+  const r = backupRun(['dump'], { env: S3_ENV, failCurl: true });
+  assert.equal(r.status, 3, r.stderr);
+  assert.ok(!r.stdout.includes('uploaded '), r.stdout);
+  assert.match(r.stderr, /S3 upload failed: .* was refused by s3:\/\/sirloinbh-backups/);
+  assert.match(r.stderr, /S3 copy failed; the local dump/);
+  assert.equal(r.files.filter((f) => f.endsWith('.sql.gz')).length, 1);
+});
+
 test('a bucket without keys keeps the local dump and exits 3, which a deploy accepts', { skip: !canRunBackup && 'bash or gzip not found' }, () => {
   const r = backupRun(['dump'], { env: 'BACKUP_S3_BUCKET=sirloinbh-backups\n' });
   assert.equal(r.status, 3);
