@@ -131,7 +131,7 @@ test('every sync target can list expected secret and variable names (schema)', (
 });
 
 test('auto-merge off is a failure in a public repo and "plan" in a private one (#38)', () => {
-  const facts = (visibility, allowAutoMerge) => ({ visibility, defaultBranch: 'main', allowAutoMerge, protection: 'none' });
+  const facts = (visibility, allowAutoMerge) => ({ visibility, defaultBranch: 'main', allowAutoMerge, protection: 'none', secrets: null, variables: null });
   assert.equal(byId(evaluateSettings(facts('public', false)))['auto-merge'].status, 'fail');
   assert.equal(byId(evaluateSettings(facts('private', false)))['auto-merge'].status, 'plan');
   assert.equal(byId(evaluateSettings(facts('private', true)))['auto-merge'].status, 'ok');

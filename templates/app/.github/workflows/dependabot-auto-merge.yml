@@ -29,10 +29,15 @@ jobs:
         run: |
           if gh pr merge --auto --merge "$PR_URL"; then exit 0; fi
           echo "::notice::Auto-merge is not available here; waiting for the checks, then merging."
+          found=no
           for _ in $(seq 1 30); do
-            [ -n "$(gh pr checks "$PR_URL" 2>/dev/null)" ] && break
+            if [ -n "$(gh pr checks "$PR_URL" 2>/dev/null)" ]; then found=yes; break; fi
             sleep 10
           done
+          if [ "$found" = no ]; then
+            echo "::notice::No check appeared on the PR within 5 minutes; it stays open."
+            exit 0
+          fi
           if gh pr checks "$PR_URL" --watch --fail-fast; then
             gh pr merge --merge "$PR_URL"
           else
