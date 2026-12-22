@@ -58,6 +58,7 @@
         "aiShell": true,
         "webPush": false,
         "userData": true,
+        "userSettings": true,
         "screenshots": true,
         "vitals": true,
         "strictestTsconfig": true,
