@@ -11,7 +11,7 @@
 - On 2026-12-22 the owner asked to spend both credits steadily, every day, week and month, on useful work (#1715).
 - Facts checked on 2026-12-22 (#1717):
   - Credit B (the personal account's individual organization) shows two promotional credits: Max $100.00, expiring 2027-01-10 19:12 KST, and Ultra $132.32 (prorated after the upgrade), expiring 2027-01-20 19:39 KST. From then on the Ultra plan grants $200 each cycle, so cycle B ends on the 20th.
-  - Credit A (`Quantified ESG`, the company account) was checked by the owner in that account's Console. Its cycle date is not recorded yet.
+  - Credit A (`Quantified ESG`, the company account) is managed in that account's Console, which this project cannot reach. Its balance and cycle date are not recorded yet; the owner reads them there.
   - The date 2027-12-31 on both keys is the API key expiry set in the Console, not a credit expiry.
 
 ## Decision
