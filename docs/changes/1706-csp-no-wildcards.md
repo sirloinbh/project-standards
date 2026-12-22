@@ -17,3 +17,7 @@ All 27 cards come from the one `map $host $csp` in `templates/app/frontend/nginx
 
 - `scripts/test/pwa.test.mjs` checks no bare `https:` or `*` in the policy; `scripts/test/zap.test.mjs` checks `names`.
 - After the sync deploys: `curl -I` each host, then check the browser console on two apps (avatar, AI panel, sign-in).
+
+## Follow-up — 2026-12-22
+
+- The root-domain map now needs a letter after the first dot, so an IP address (127.0.0.1 would have given `https://auth.0.0.1`) falls back to `'self'` only.
