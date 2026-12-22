@@ -3,7 +3,7 @@
 - Status: Accepted (issues #37 and #38 of sirloinbh/shared-security, parent #22; user decision 2026-12-22)
 - Date: 2026-12-22
 - Amends: the "Automatic updates" section of [dependency-policy.md](../dependency-policy.md) (security updates only).
-- Builds on: [ADR-0004](0004-own-packages-provenance-instead-of-14-days.md) (own packages), [ADR-0016](0016-agent-reviews-and-merges-own-prs.md) (the agent merges after CI), [ADR-0030](0030-sync-prs-merge-themselves-in-4-repos.md) (sync PRs that merge themselves).
+- Builds on: [ADR-0004](0004-own-packages-provenance-instead-of-14-days.md) (own packages), [ADR-0016](0016-agent-reviews-and-merges-own-prs.md) (the agent merges after CI), [ADR-0030](0030-sync-prs-merge-themselves.md) (sync PRs that merge themselves).
 
 ## Context
 
