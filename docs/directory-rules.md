@@ -40,6 +40,7 @@ This standard is based on the workout-memo structure. New projects follow it as 
 │  │  ├─ standard/db.ts                     # centrally managed: createPool and withTransaction (#676)
 │  │  ├─ standard/migrations.ts  standard/migrate.ts # centrally managed: migration runner and command (#677, docs/conventions/database.md)
 │  │  ├─ standard/rate-limit.ts             # centrally managed: API rate limit keyed by the client IP (#678)
+│  │  ├─ standard/files.ts                  # centrally managed: upload size and type check, file names, CSV cell escaping (shared-security#35)
 │  │  ├─ migrate.ts                         # one-line entry: imports standard/migrate.js
 │  │  └─ contract.ts                        # copy of shared/contract.ts
 │  └─ test/

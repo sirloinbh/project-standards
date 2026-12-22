@@ -41,7 +41,7 @@ Issues: #1310 (open the apps to every network with rate limits and security head
 | V10 Malicious code | Dependencies pinned and scanned; no install scripts | ✓ | Exact versions, `.npmrc`, `ioc-scan`, Dependabot security updates ([dependency-policy.md](../dependency-policy.md)) | |
 | V10 | CI Actions pinned | ✓ | Pinned to commit SHAs in `versions.json` | |
 | V11 Business logic | Rate limit on the API and on expensive calls | ✓ (partly) | 600 per minute per IP on `/api`; nginx 10 per second; no per-route limits | #1310 |
-| V12 Files | Upload and download handling | n/a / ? | Only some apps import or export files (CSV); size limit applies; type checks are per app | |
+| V12 Files | Upload and download handling | ✓ (partly) | The managed helper `backend/src/standard/files.ts` checks size and the real type from the bytes, cleans file names and escapes CSV formula cells (shared-security#35). It is delivered to every app; each app that takes or gives files adopts it in its own PR (listed in [35-upload-csv-helper.md](../changes/35-upload-csv-helper.md)) | shared-security#35 |
 | V13 API | A documented API with schemas | ✓ | OpenAPI document per app, responses described and checked since #1336 | |
 | V13 | JSON content type and a shared error shape | ✓ | Body parser and `errorHandler` ([directory-rules.md](../directory-rules.md)) | |
 | V14 Configuration | Security headers | ✗ | HSTS, `X-Content-Type-Options` and `Referrer-Policy` exist; the app nginx template now sends a CSP and `frame-ancestors 'none'` (#1633); it reaches each app through the sync and is not yet strict on `connect-src` and `img-src` | #1310, #1633 |
