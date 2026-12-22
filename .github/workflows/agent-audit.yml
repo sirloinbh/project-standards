@@ -1,0 +1,48 @@
+# Scheduled repo audit by a Claude Managed Agent on the agents' credit (credit A, ADR-0036, #1720). Every day it audits
+# the next repos of sync.config.json in turn and files verified findings as issues in each repo under one epic. The pace
+# of the credit picks the model and how many repos (scripts/agent-audit.mjs). Skipped without the agents' key.
+name: agent-audit
+
+on:
+  schedule:
+    - cron: '0 18 * * *' # every day at 03:00 KST
+  workflow_dispatch:
+    inputs:
+      repo:
+        description: 'Audit only this repo of sync.config.json (for example file-control); empty: the rotation'
+        required: false
+        default: ''
+      dry_run:
+        description: 'Print the findings and file nothing'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-audit
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    if: vars.SYNC_APP_ID != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.21.0'
+          package-manager-cache: false # no lockfile, so the setup-node v5+ auto cache would fail
+      - name: Audit and file findings
+        env:
+          ANTHROPIC_API_KEY_AGENTS: ${{ secrets.ANTHROPIC_API_KEY_AGENTS }}
+          SYNC_APP_ID: ${{ vars.SYNC_APP_ID }}
+          SYNC_APP_PRIVATE_KEY: ${{ secrets.SYNC_APP_PRIVATE_KEY }}
+          AGENT_CREDIT_BUDGET_USD: ${{ vars.AGENT_CREDIT_BUDGET_USD }}
+          AGENT_CREDIT_CYCLE_DAY: ${{ vars.AGENT_CREDIT_CYCLE_DAY }}
+          REPO: ${{ inputs.repo }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: node scripts/agent-audit.mjs ${REPO:+--repo "$REPO"} $([ "$DRY_RUN" = true ] && echo --dry-run)
