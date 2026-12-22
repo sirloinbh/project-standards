@@ -179,7 +179,7 @@ All tables carry `user_id` with row-level security. The existing `push_subscript
 
 | Variable | Use | Stored |
 |---|---|---|
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | Calendar sign-in (`https://home.daysofme.com/api/calendar/callback`) | SSM, the secret as `@secret` |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | Calendar sign-in (`https://home.daysofme.com/api/calendar-sync/callback`, the same path as study-log so the shared template keeps one route) | SSM, the secret as `@secret` |
 | `CALENDAR_TOKEN_KEY` | Encrypts the refresh token and the chat id | SSM `@secret` |
 | `SES_FROM`, AWS role of the server | Email | The server's instance role gets `ses:SendEmail` for that identity only |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` | The bot | SSM `@secret` |
