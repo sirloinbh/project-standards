@@ -92,3 +92,9 @@ test('report opens one issue per new finding in the owning repo, skips duplicate
   assert.ok(missing.has('ai.daysofme.com'));
   assert.ok(!missing.has('auth.daysofme.com'));
 });
+
+test('an allowed entry with names covers only those alerts of the plugin (#1708)', () => {
+  const entry = { 10055: { reason: 'accepted style-src alert', names: ['CSP: style-src unsafe-inline'] } };
+  assert.equal(isAllowed({ pluginid: '10055', host: 'a.example', name: 'CSP: style-src unsafe-inline' }, entry), true);
+  assert.equal(isAllowed({ pluginid: '10055', host: 'a.example', name: 'CSP: Wildcard Directive' }, entry), false);
+});

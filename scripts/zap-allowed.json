@@ -26,6 +26,12 @@
         "plan-routine.daysofme.com",
         "dev-career-portfolio.daysofme.com"
       ]
+    },
+    "10055": {
+      "reason": "Accepted risk (#1708): style-src keeps 'unsafe-inline' because sonner, vaul and radix add <style> tags at run time, which a stricter policy would break. Scripts stay 'self' only. Only this alert is accepted; the wildcard and no-fallback alerts of the same plugin are fixed in the CSP and stay reported.",
+      "names": [
+        "CSP: style-src unsafe-inline"
+      ]
     }
   }
 }
