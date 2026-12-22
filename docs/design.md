@@ -48,6 +48,7 @@
 | Skills | The common skills are `std-foundation`, `std-implementation`, `std-testing`. Existing `<proj>-*` skills are project-specific | — |
 | Delivery per repo group | Each of the 4 repo groups (hub, shared services and infra, utilities, web apps) has one channel and its own set of file families (5.5). The utilities become sync targets with a `utility` profile and the plugin is retired | 0029, 0013 |
 | Goal levels | Each app tracks one long-term goal from Lv0 (measured baseline) to Lv11, one calendar year per level, with targets on a log, linear, exponential, geometric, or table curve, computed status, plan revisions, sub-goals, and cross-app links. Goal values stay in each app's database | 0032 |
+| Personal assistant | `home` plans the schedule across apps through one read tool, `schedule_items`, keeps it in Google Calendar (its own calendar plus free/busy), writes daily, weekly and monthly reports (a template plus a short Claude summary), and notifies by Web Push, email and Telegram ([personal-assistant.md](personal-assistant.md)) | 0035 |
 
 ## 3. Central repo structure
 
