@@ -6,7 +6,7 @@ import path from 'node:path';
 import { rendered, project, has } from './deploy-helpers.mjs';
 
 // Runs the rendered backup.sh with fake docker, curl and flock on PATH, in a temporary app folder.
-export function backupRun(args, { env = '', shared = null, restored = 'public.a|2\npublic.b|5\n', setup, failCounts = false, failDump = false, uid = 1000 } = {}) {
+export function backupRun(args, { env = '', shared = null, restored = 'public.a|2\npublic.b|5\n', setup, failCounts = false, failDump = false, uid = 1000, noAge = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'backup-'));
   const bin = path.join(dir, 'bin');
   const app = path.join(dir, 'app');
@@ -21,7 +21,10 @@ export function backupRun(args, { env = '', shared = null, restored = 'public.a|
   tool('flock', ['exit 0']);
   // The script refuses uid 0 (#1679); a fake id makes the test independent of who runs it.
   tool('id', [`echo ${uid}`]);
-  tool('curl', ['echo "$*" >> "$FAKE_LOG.curl-args"', 'cat >> "$FAKE_LOG.curl-stdin"']);
+  // The upload file is copied, so a test can see what would have left the server.
+  tool('curl', ['echo "$*" >> "$FAKE_LOG.curl-args"', 'cat >> "$FAKE_LOG.curl-stdin"', 'while [ $# -gt 0 ]; do if [ "$1" = --upload-file ]; then head -c 40 "$2" >> "$FAKE_LOG.uploaded"; echo >> "$FAKE_LOG.uploaded"; fi; shift; done']);
+  // A fake age: records the recipient and writes "AGE-ENCRYPTED" before the plain content.
+  if (!noAge) tool('age', ['echo "$*" >> "$FAKE_LOG.age"', 'out=""; in=""; while [ $# -gt 0 ]; do case "$1" in -o) out=$2; shift ;; -r) shift ;; *) in=$1 ;; esac; shift; done', '{ echo AGE-ENCRYPTED; cat "$in"; } > "$out"']);
   tool('docker', [
     'echo "$*" >> "$FAKE_LOG.docker"',
     'case "$1 $2" in',
@@ -51,7 +54,7 @@ export function backupRun(args, { env = '', shared = null, restored = 'public.a|
     env: { ...process.env, FAKE_LOG: posix(log), RESTORED: restored, FAIL_COUNTS: failCounts ? '1' : '', FAIL_DUMP: failDump ? '1' : '', STANDARDS_ENV_FILE: posix(sharedFile) },
   });
   const read = (suffix) => (fs.existsSync(log + suffix) ? fs.readFileSync(log + suffix, 'utf8') : '');
-  const result = { status: r.status, stdout: r.stdout, stderr: r.stderr, files: fs.readdirSync(store).sort(), curlArgs: read('.curl-args'), curlStdin: read('.curl-stdin'), docker: read('.docker'), notify: read('.notify') };
+  const result = { status: r.status, stdout: r.stdout, stderr: r.stderr, files: fs.readdirSync(store).sort(), curlArgs: read('.curl-args'), curlStdin: read('.curl-stdin'), docker: read('.docker'), notify: read('.notify'), uploaded: read('.uploaded'), age: read('.age') };
   fs.rmSync(dir, { recursive: true, force: true });
   return result;
 }

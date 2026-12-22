@@ -28,7 +28,9 @@ test('the drill body has a checkbox for every app and shared service with a data
   assert.equal(title, 'Quarterly restore drill 2026-Q4');
   const expected = databasesOf(registry);
   assert.equal(expected.length, registry.projects.length + registry.sharedServices.length);
-  for (const { name, db } of expected) assert.match(body, new RegExp(`- \\[ \\] \\*\\*${name}\\*\\*: newest \`${db}-\\*\\.sql\\.gz\``));
+  for (const { name, db } of expected) assert.match(body, new RegExp(`- \\[ \\] \\*\\*${name}\\*\\*: newest \`${db}-\\*\\.sql\\.gz\\.age\``));
+  assert.match(body, /age -d -i/);
+  assert.match(body, /private age key/);
   assert.equal(body.match(/^- \[ \] \*\*/gm).length, expected.length);
   assert.match(body, /postgres:17-alpine/);
   assert.doesNotMatch(body, /undefined/);

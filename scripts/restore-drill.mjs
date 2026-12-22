@@ -31,7 +31,7 @@ export function buildDrill(registry, date, { postgresImage = 'postgres:17-alpine
   const checklist = items
     .map(
       (i) =>
-        `- [ ] **${i.name}**: newest \`${i.db}-*.sql.gz\` and its \`.counts\` file under \`s3://<bucket>/${i.name}/\`. Dump: \`__\`. Restore time: \`__ min\`. Tables compared: \`__\`. Result: \`__\``,
+        `- [ ] **${i.name}**: newest \`${i.db}-*.sql.gz.age\` (or \`.sql.gz\` for a dump from before encryption) and its \`.counts.age\` / \`.counts\` file under \`s3://<bucket>/${i.name}/\`. Dump: \`__\`. Restore time: \`__ min\`. Tables compared: \`__\`. Result: \`__\``,
     )
     .join('\n');
   const body = `## Summary
@@ -42,7 +42,8 @@ The weekly restore check restores the newest **local** dump. Nothing else checks
 
 ## Tasks
 Steps for each item below (runbook section "Quarterly drill"; this is a user step because it uses the personal AWS profile):
-1. List \`s3://<bucket>/<name>/\` with the personal profile and pick the newest \`.sql.gz\`; download it and the \`.counts\` file with the same name.
+1. List \`s3://<bucket>/<name>/\` with the personal profile and pick the newest \`.sql.gz.age\` (\`.sql.gz\` if it is not encrypted); download it and the \`.counts.age\` / \`.counts\` file with the same name.
+1b. Decrypt both with the private age key from the password manager or the offline copy: \`age -d -i <key file> -o <file> <file>.age\` (runbook "Encrypt the S3 copy"). Delete the key file afterwards. A \`.sql.gz\` object that is not \`.age\` after the key was set is a finding.
 2. Start a scratch database: \`docker run -d --rm --name drill-<name> -e POSTGRES_PASSWORD=drill -e POSTGRES_DB=restore_check ${postgresImage}\`.
 3. Restore: \`gunzip -c <file> | docker exec -i drill-<name> psql -q -v ON_ERROR_STOP=1 -U postgres -d restore_check\`. Note the time taken.
 4. Compare the row counts with the count file (the runbook has the query), then \`docker rm -f drill-<name>\`.
@@ -57,7 +58,7 @@ ${checklist}
 
 ## Notes
 - Opened by the \`restore-drill\` workflow on ${date}. Files with personal data stay on the PC and are deleted after the drill.
-- Never paste a dump, a count file, or an access key into this issue.
+- Never paste a dump, a count file, an access key or the private age key into this issue.
 `;
   return { title: `Quarterly restore drill ${quarter}`, body };
 }
