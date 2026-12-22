@@ -29,8 +29,8 @@ test('an optional dependency is written only into a package.json that already li
   assert.equal(sharedDependencyFields(index, 'app', versions, (t) => (t === 'frontend/package.json' ? has : null))['frontend/package.json'][key], '5.0.3');
   assert.equal(sharedDependencyFields(index, 'app', versions, () => null)['frontend/package.json'][key], undefined, 'an app without the package gets nothing');
   assert.equal(sharedDependencyFields(index, 'app', versions, () => ({ dependencies: {} }))['frontend/package.json'][key], undefined);
-  const both = { ...data.versions, optionalDependencies: { frontend: { devDependencies: { vite: '6.4.5' } } } };
-  assert.throws(() => sharedDependencyFields(index, 'app', both, () => ({ devDependencies: { vite: '6.4.5' } })), /vite is in both dependencies and optionalDependencies/);
+  const both = { ...data.versions, optionalDependencies: { frontend: { devDependencies: { vite: '6.4.6' } } } };
+  assert.throws(() => sharedDependencyFields(index, 'app', both, () => ({ devDependencies: { vite: '6.4.6' } })), /vite is in both dependencies and optionalDependencies/);
 });
 
 test('app profile renders the shared config files with .tmpl removed', () => {
