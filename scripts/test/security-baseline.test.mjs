@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { renderCompliance, repoStatus } from '../lib/compliance.mjs';
-import { rlsStatus, securityBaseline, securityCells, securityFiles, signInBeforeRoutes } from '../lib/security-baseline.mjs';
+import { composeHardening, rlsStatus, securityBaseline, securityCells, securityFiles, signInBeforeRoutes } from '../lib/security-baseline.mjs';
 
 const GUARDED = "app.use('/api', refuseCrossSiteWrites);\n  if (options.auth) {\n    app.use('/api', options.auth);\n  }\n  app.get('/api/me', me);\n  app.get('/api/health', health);\n";
 const UNGUARDED = "app.get('/api/me', me);\napp.use('/api', options.auth);\n";
@@ -45,14 +45,14 @@ test('an app without RLS shows a failing row; the full baseline shows four ticks
   };
   const paths = Object.keys(files);
   const read = (p) => files[p] ?? null;
-  assert.deepEqual(securityCells(securityBaseline({ read, paths })), ['✓', '✓', '✗ none', '✗']);
+  assert.deepEqual(securityCells(securityBaseline({ read, paths })), ['✓', '✓', '✗ none', '✗', '—']);
 
   const done = {
     ...files,
     'database/migrations/001_init.sql': 'CREATE TABLE entries (id serial, user_id text NOT NULL);\nALTER TABLE entries ENABLE ROW LEVEL SECURITY;',
     'backend/test/user-data.test.ts': "import { crossUserProblems } from '../src/standard/user-data.js';",
   };
-  assert.deepEqual(securityCells(securityBaseline({ read: (p) => done[p] ?? null, paths: Object.keys(done) })), ['✓', '✓', '✓', '✓']);
+  assert.deepEqual(securityCells(securityBaseline({ read: (p) => done[p] ?? null, paths: Object.keys(done) })), ['✓', '✓', '✓', '✓', '—']);
 
   const partial = { ...done, 'database/migrations/002_more.sql': 'CREATE TABLE notes (id serial, user_id text);' };
   assert.equal(securityCells(securityBaseline({ read: (p) => partial[p] ?? null, paths: Object.keys(partial) }))[2], '✗ 1/2 user tables');
@@ -60,14 +60,15 @@ test('an app without RLS shows a failing row; the full baseline shows four ticks
 
 test('without a file list RLS and the cross-user test stay unknown; no nginx file leaves CSP unknown', () => {
   const b = securityBaseline({ read: () => null, paths: null });
-  assert.deepEqual(securityCells(b), ['—', '—', '—', '—']);
-  assert.deepEqual(securityCells(null), ['—', '—', '—', '—']);
+  assert.deepEqual(securityCells(b), ['—', '—', '—', '—', '—']);
+  assert.deepEqual(securityCells(null), ['—', '—', '—', '—', '—']);
 });
 
 test('securityFiles lists the app file, the nginx file, the migrations and the cross-user tests', () => {
   assert.deepEqual(securityFiles(['README.md', 'database/migrations/001_a.sql', 'backend/test/cross-user.test.ts', 'backend/test/other.test.ts', 'database/seed.sql']), [
     'backend/src/app.ts',
     'frontend/nginx.conf',
+    'compose.yaml',
     'database/migrations/001_a.sql',
     'backend/test/cross-user.test.ts',
   ]);
@@ -85,4 +86,52 @@ test('the report has a Security baseline table with one row per app and nothing 
   assert.match(report, /\| sirloinbh\/study-log \| ✓ \| — \| ✗ none \| ✗ \|/);
   assert.match(report, /\| sirloinbh\/other \| unknown \| — \| — \| — \|/);
   assert.ok(!report.split('## Security baseline')[1].includes('shared-ai'), 'a service has no row');
+});
+
+const HARDENED = `services:
+  db:
+    image: postgres:17-alpine
+    security_opt: ['no-new-privileges:true']
+    cap_drop: [ALL]
+    cap_add: [CHOWN]
+  api:
+    image: x-backend:\${IMAGE_TAG:-local}
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+  web:
+    image: x-frontend
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: [no-new-privileges:true]
+volumes:
+  data:
+`;
+
+test('a compose file with every container hardened passes; Postgres may keep a writable root filesystem (#32)', () => {
+  assert.deepEqual(composeHardening(HARDENED), { services: 3, gaps: [] });
+  assert.equal(securityCells(securityBaseline({ read: (p) => (p === 'compose.yaml' ? HARDENED : null), paths: null }))[4], '✓');
+});
+
+test('each missing setting is listed per container (#32)', () => {
+  const loose = `services:
+  db:
+    image: postgres:17-alpine
+  api:
+    image: x
+    read_only: true
+    cap_drop: [ALL]
+  web:
+    image: y
+    security_opt: ['no-new-privileges:true']
+`;
+  assert.deepEqual(composeHardening(loose).gaps, ['db: no-new-privileges', 'db: cap_drop ALL', 'api: no-new-privileges', 'web: cap_drop ALL', 'web: read_only']);
+  assert.match(securityCells(securityBaseline({ read: (p) => (p === 'compose.yaml' ? loose : null), paths: null }))[4], /^✗ 5 gaps: db: no-new-privileges, db: cap_drop ALL, api: no-new-privileges, …$/);
+  assert.equal(composeHardening(null), null);
+  assert.deepEqual(composeHardening('name: x\n'), { services: 0, gaps: [] });
+  assert.ok(securityFiles(['a']).includes('compose.yaml'));
 });

@@ -5,12 +5,13 @@
 const SQL_PATH = /^database\/migrations\/[^/]+\.sql$/;
 const APP_PATH = 'backend/src/app.ts';
 const NGINX_PATH = 'frontend/nginx.conf';
+const COMPOSE_PATH = 'compose.yaml';
 /** Test files that can hold the cross-user test (docs/user-data.md names the helper `crossUserProblems`). */
 const CROSS_USER_TEST_PATH = /^(backend|test|tests)\/.*(user[-_.]?(data|isolation|scope)|cross[-_.]?user)[^/]*\.test\.[cm]?[jt]s$/i;
 
 /** The files the baseline reads, from a list of repo paths. The remote report fetches these before judging. */
 export function securityFiles(paths) {
-  return [APP_PATH, NGINX_PATH, ...paths.filter((p) => SQL_PATH.test(p) || CROSS_USER_TEST_PATH.test(p))];
+  return [APP_PATH, NGINX_PATH, COMPOSE_PATH, ...paths.filter((p) => SQL_PATH.test(p) || CROSS_USER_TEST_PATH.test(p))];
 }
 
 const stripSqlComments = (sql) => sql.replace(/--[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
@@ -55,6 +56,34 @@ export function signInBeforeRoutes(appText) {
 }
 
 /**
+ * The hardening gaps of the containers in a compose file (threat H1, shared-security#32): every service needs
+ * `security_opt: [no-new-privileges:true]` and `cap_drop: [ALL]`, and every service except the Postgres one needs
+ * `read_only: true` (a read-only database is a later step). Returns { services, gaps: ['api: read_only', ...] }, or null
+ * when there is no text. Plain text matching on the service blocks, so the report needs no YAML parser.
+ */
+export function composeHardening(text) {
+  if (text === null || text === undefined) return null;
+  const lines = text.replace(/\r\n/g, '\n').split('\n');
+  const start = lines.findIndex((l) => /^services:\s*$/.test(l));
+  if (start < 0) return { services: 0, gaps: [] };
+  const blocks = [];
+  for (const line of lines.slice(start + 1)) {
+    if (/^\S/.test(line) && !line.startsWith('#')) break;
+    const name = /^ {2}([A-Za-z0-9_-]+):\s*$/.exec(line);
+    if (name) blocks.push({ name: name[1], text: '' });
+    else if (blocks.length) blocks.at(-1).text += `${line}\n`;
+  }
+  const gaps = [];
+  for (const { name, text: body } of blocks) {
+    const postgres = /^\s+image:\s*['"]?postgres[:@\s'"]/m.test(body) || /^\s+image:\s*\S*postgres/m.test(body);
+    if (!/no-new-privileges(:true)?\b/.test(body) || /no-new-privileges:false/.test(body)) gaps.push(`${name}: no-new-privileges`);
+    if (!/^\s+cap_drop:\s*\[?\s*-?\s*['"]?ALL\b/mi.test(body) && !/^\s+cap_drop:\s*\n\s+-\s*['"]?ALL\b/mi.test(body)) gaps.push(`${name}: cap_drop ALL`);
+    if (!postgres && !/^\s+read_only:\s*true\b/m.test(body)) gaps.push(`${name}: read_only`);
+  }
+  return { services: blocks.length, gaps };
+}
+
+/**
  * The baseline of an app repo: { signIn, csp, rls, crossUser }. Each value is true, false, or null when the file it
  * needs is not readable (not scanned). `rls` is { userTables, protectedTables, rlsStatements } or null.
  * `paths` is the list of repo file paths (null when it is not known: then RLS and the cross-user test stay null).
@@ -68,14 +97,15 @@ export function securityBaseline({ read, paths }) {
     csp: nginx === null ? null : /add_header\s+Content-Security-Policy\b/i.test(nginx),
     rls: migrations ? rlsStatus(migrations) : null,
     crossUser: tests ? tests.some((t) => t.includes('crossUserProblems')) : null,
+    containers: composeHardening(read(COMPOSE_PATH)),
   };
 }
 
 const mark = (ok) => (ok === null ? '—' : ok ? '✓' : '✗');
 
-/** The report cells of a baseline, in table order: sign-in guard, CSP, RLS, cross-user test. */
+/** The report cells of a baseline, in table order: sign-in guard, CSP, RLS, cross-user test, container hardening. */
 export function securityCells(b) {
-  if (!b) return ['—', '—', '—', '—'];
+  if (!b) return ['—', '—', '—', '—', '—'];
   let rls = '—';
   if (b.rls) {
     const { userTables, protectedTables, rlsStatements } = b.rls;
@@ -83,5 +113,7 @@ export function securityCells(b) {
     else if (protectedTables.length < userTables.length) rls = `✗ ${protectedTables.length}/${userTables.length} user tables`;
     else rls = '✓';
   }
-  return [mark(b.signIn), mark(b.csp), rls, mark(b.crossUser)];
+  const c = b.containers;
+  const containers = !c ? '—' : c.services === 0 ? '—' : c.gaps.length ? `✗ ${c.gaps.length} gaps: ${c.gaps.slice(0, 3).join(', ')}${c.gaps.length > 3 ? ', …' : ''}` : '✓';
+  return [mark(b.signIn), mark(b.csp), rls, mark(b.crossUser), containers];
 }
