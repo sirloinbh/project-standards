@@ -129,3 +129,11 @@ test('every sync target can list expected secret and variable names (schema)', (
     for (const key of ['secrets', 'variables']) if (t[key]) assert.ok(t[key].every((n) => /^[A-Z_][A-Z0-9_]*$/.test(n)), `${t.repo} ${key}`);
   }
 });
+
+test('auto-merge off is a failure in a public repo and "plan" in a private one (#38)', () => {
+  const facts = (visibility, allowAutoMerge) => ({ visibility, defaultBranch: 'main', allowAutoMerge, protection: 'none', secrets: null, variables: null });
+  assert.equal(byId(evaluateSettings(facts('public', false)))['auto-merge'].status, 'fail');
+  assert.equal(byId(evaluateSettings(facts('private', false)))['auto-merge'].status, 'plan');
+  assert.equal(byId(evaluateSettings(facts('private', true)))['auto-merge'].status, 'ok');
+  assert.equal(byId(evaluateSettings(facts('private', null)))['auto-merge'].status, 'unknown');
+});

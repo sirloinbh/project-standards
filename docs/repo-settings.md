@@ -10,7 +10,7 @@ The GitHub settings baseline for the 13 downstream repos (#22; the utilities `de
 | Merge commits allowed | On | Required | The agent and the user merge with `--merge --match-head-commit` ([git-conventions.md](git-conventions.md)) |
 | Squash and rebase merges | Off | Recommended | With a single merge method, it is easy to find PR units in the history |
 | Auto-delete branch after merge | On | Recommended | Merged branches do not pile up |
-| Allow auto-merge | On | Required | The Dependabot auto-merge workflow (`gh pr merge --auto`, [ADR-0037](adr/0037-dependabot-version-updates-with-cooldown.md)) is refused by GitHub without it; the merge still waits for the required checks |
+| Allow auto-merge | On | Required | The Dependabot auto-merge workflow (`gh pr merge --auto`, [ADR-0037](adr/0037-dependabot-version-updates-with-cooldown.md)) merges after the required checks. Private repos on the Free plan cannot turn it on (shown as "— plan"): there the workflow waits for the PR's checks itself and merges directly |
 | Default Actions token permission | `read` | Required | Workflows raise only the permissions they need through `permissions:` |
 | PR approval by Actions | Off | Required | So automation cannot approve its own PR and bypass protection rules |
 | `main` branch protection | On, at least 1 required check, no force push or deletion | Required (public repos) | So changes that have not passed CI do not enter `main` (= deployment) |
