@@ -128,7 +128,7 @@ How it plans:
 
 | Report | When (Asia/Seoul) | Content | Claude |
 |---|---|---|---|
-| Morning brief | Every day at 07:00 | Today's plan in order, clashes, what is due, yesterday's planned and done, one line per app from `today_summary` | No: template only, to keep the daily cost at zero |
+| Morning brief | Every day at 07:00 | Today's plan in order, clashes, what is due, yesterday's planned and done, one line per app from `today_summary` | Yes: a short summary of the day and one suggestion ([ADR-0036](adr/0036-two-claude-credits-split-and-paced.md)) |
 | Weekly review | Sunday at 20:00 | Planned and done per kind, figures per app, the best and the worst day, next week's plan and clashes | Yes: at most 200 words of review and 2 or 3 suggestions |
 | Monthly review | The 1st at 09:00 | The weekly figures over the month, the goal levels (ADR-0032) where they exist, trends | Yes: at most 300 words |
 
@@ -218,4 +218,4 @@ Phases 1, 4 and 5 (Web Push only) do not wait for any user step, so they can sta
 - **Telegram or Slack.** The design uses Telegram: one person, a free bot, a reliable phone app. Slack would fit if the owner already lives in Slack; the notifier has a channel interface, so a Slack channel is one more card.
 - **Reading event titles.** Free/busy keeps the other calendars private. If the owner wants the brief to name their other events, the scope becomes `calendar.events.readonly`, which shows every event's content to home.
 - **Writing into apps.** Phase 3 only proposes and writes home's own blocks. Letting a confirmed block create a study-log schedule item or a workout-memo plan needs a write tool in each app; decide after phase 3 is used for a while.
-- **Claude cost.** The weekly and monthly reviews are two calls a week at most, inside shared-ai's budget. A Claude line in the daily brief would add about 30 calls a month; it is off until the owner asks for it.
+- **Claude cost.** The owner asked on 2026-12-22 to use the monthly credit instead of saving it (#1715). Every report has a Claude summary, and the depth of each one follows the pace of [ADR-0036](adr/0036-two-claude-credits-split-and-paced.md).
