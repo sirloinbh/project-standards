@@ -62,7 +62,7 @@ Cells: **Sync** (arrives through the group's channel: self-copy for the hub, syn
 | Issue and PR templates | Sync: self-copy | Sync | ***Sync*** (today nothing): `std-git-writing` expects them | Sync |
 | Issue labels (`templates/common/labels.json`, applied by the sync run) | Source | Sync | ***Sync*** (today a manual tool run, `file-control` only): `std-backlog` needs the labels | Sync |
 | CI workflow (`.github/workflows/ci.yml`) | No: own `ci.yml` | Sync: `reusable-service-ci.yml`, `reusable-infra-ci.yml` | No: no shared shape (Windows test matrix; wiki build). Each keeps its own workflow and adds one `node .standards/check.mjs` step | Sync: `reusable-app-ci.yml` |
-| `.github/dependabot.yml` (security updates only) | No: no dependencies | Services: Sync since #959 (`/backend` lockfile). Infra: No | No: no npm dependencies | Sync |
+| `.github/dependabot.yml` (version and security updates, ADR-0037) | No: no dependencies | Services: Sync since #959 (`/backend` lockfile). Infra: No | No: no npm dependencies | Sync |
 | Repo settings baseline (`docs/repo-settings.md`, compared daily) | Checked by hand (not a sync target) | Sync (checked) | ***Sync*** (checked once they are targets) | Sync (checked) |
 | Compliance: `.standards/` (check script, manifest, secret and IOC scan, blocked packages) and the daily report | No: runs the sources directly in `npm run check` | Sync | ***Sync*** (today nothing): drift in the synced agent files must be visible | Sync |
 

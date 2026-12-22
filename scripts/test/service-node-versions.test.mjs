@@ -52,11 +52,11 @@ test('backend/package.json is the only repo-owned backend file sync may write, a
   assert.ok(!fs.existsSync(path.join(root, 'templates/service/backend/package.json')), 'never a full template');
 });
 
-test('the service Dependabot config is security-only and reads the backend lockfile', () => {
+test('the service Dependabot config updates versions with a cooldown and reads the backend lockfile', () => {
   const text = fs.readFileSync(path.join(root, 'templates/service/.github/dependabot.yml'), 'utf8');
   const entries = text.split(/^ {2}- package-ecosystem: /m).slice(1);
   assert.deepEqual(entries.map((e) => e.split('\n')[0]), ['npm', 'github-actions']);
-  for (const e of entries) assert.match(e, /^ {4}open-pull-requests-limit: 0$/m);
+  for (const e of entries) assert.match(e, /^ {4}open-pull-requests-limit: [1-9]\d*$/m);
   assert.match(entries[0], /^ {4}directory: \/backend$/m);
   for (const group of ['security-minor-patch', 'security-major']) assert.match(entries[0], new RegExp(`^ {6}${group}:\n {8}applies-to: security-updates$`, 'm'));
 });
