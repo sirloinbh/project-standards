@@ -133,7 +133,7 @@ How it plans:
 | Monthly review | The 1st at 09:00 | The weekly figures over the month, the goal levels (ADR-0032) where they exist, trends | Yes: at most 300 words |
 
 - **The template part** is built by home from its own tables (blocks planned, confirmed, done) and the apps' tools. It is correct even when Claude fails.
-- **The Claude part** comes from shared-ai: the weekly review (`weekly-review.ts`) becomes a review for a `day`, `week` or `month` period with the same tool loop, read-only tools, budget check and `ai_usage` row. home asks for it with its service token and stores the text with the report.
+- **The Claude part** comes from shared-ai with the same tool loop, read-only tools, budget check and `ai_usage` row. The day and month reviews are in `period_reviews` behind `POST /api/service/review` with `{ period }` (shared-ai#91); the week stays in `weekly_reviews` and its routes. Per-app insights come from `POST /api/service/insights` with `{ since }` (shared-ai#92). home asks with its service token and stores the text with the report; the Reports screen can filter the insights per app (home#36).
 - Reports are stored in home (`reports`: user, period, start, end, the template data as JSON, the summary text, created) and shown on the Reports screen with history. A job that runs twice finds the stored row and does nothing ([ADR-0018](adr/0018-job-runner-pg-boss.md)).
 
 ## 7. Notifications
@@ -153,6 +153,7 @@ One **notifier** in home sends everything. A notification has a kind, a referenc
 | Web Push | The shared Web Push files home already uses ([web-push.md](web-push.md)) | Desktop browsers and Android; on iOS only after "Add to Home Screen" |
 | Email | Amazon SES in `ap-northeast-2`, from `assistant@daysofme.com` | HTML and plain text versions; reports and digests only, not every reminder |
 | Telegram | A bot (`sendMessage` over HTTPS, plain `fetch`) | The owner links a chat once with a one-time code (`/start <code>`). Reliable on phones without installing the PWA |
+| KakaoTalk | Reviews and insights (home#43, owner request 2026-12-22) | Needs a Kakao developer app and the owner's consent; the user steps are in home#43 |
 
 Rules:
 
@@ -203,13 +204,14 @@ Each line is one card. Cards in home are registered in `sirloinbh/home`; cards t
 | 3 Planner | home: Rules screen and table | home |
 | | home: `planWindow`, conflicts, proposals and confirm, nightly job | home |
 | | home: AI tools for the plan | home |
-| 4 Reports | shared-ai: period review for a day, week or month | shared-ai |
+| 4 Reports | shared-ai: period review for a day, week or month, and per-app insights (done: shared-ai#91, shared-ai#92) | shared-ai |
 | | home: reports table, the three jobs, Reports screen | home |
 | 5 Notifications | home: notifier, settings per kind, quiet hours, log; Web Push as the first channel | home |
 | | `[user]` SES: verify `daysofme.com` (DKIM), leave the sandbox, allow the server role | shared-aws-infrastructure |
 | | home: email channel and report emails | home |
 | | `[user]` Telegram: create the bot, put the token in SSM | — |
 | | home: Telegram channel, chat linking, webhook | home |
+| | `[user]` and home: KakaoTalk channel for reviews and insights (home#43) | home |
 
 Phases 1, 4 and 5 (Web Push only) do not wait for any user step, so they can start first; phase 2 waits for the Google client.
 
