@@ -22,7 +22,7 @@ Most of the parts exist but are spread out:
 2. **Apps share their plans through one read tool, `schedule_items`**, with a fixed shape ([personal-assistant.md section 3](../personal-assistant.md#3-the-schedule_items-tool-central-contract)), read through shared-ai like `today_summary`. Apps stay the source of their own plans.
 3. **Google Calendar is the calendar.** home writes to its own "Assistant" calendar (`calendar.app.created`) and reads only free and busy times of the other calendars. The Google client, the token cipher and the sync planner become one central template shared with study-log.
 4. **The planner suggests; the owner confirms.** A pure planning function places flexible work around fixed events and reports clashes. Nothing is written to Google until it is confirmed.
-5. **Reports are a template plus a short Claude summary.** home builds the figures; shared-ai's weekly review grows into a review for a day, week or month. The daily brief uses no Claude.
+5. **Reports are a template plus a short Claude summary.** home builds the figures; shared-ai's weekly review grows into a review for a day, week or month. The daily brief uses no Claude. (Changed by [ADR-0036](0036-two-claude-credits-split-and-paced.md): every report, the daily brief included, has a Claude summary.)
 6. **One notifier, three channels:** Web Push, email (Amazon SES) and Telegram, with settings per kind, quiet hours and a dedupe key per send.
 
 ## Options not taken

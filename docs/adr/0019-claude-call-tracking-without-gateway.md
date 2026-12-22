@@ -69,3 +69,4 @@ Reopen this decision if any of these happens:
 - No cross-provider routing, retries, or fallbacks from a gateway. The Anthropic SDK's own retries and server-side fallbacks (as study-log uses) cover the single provider.
 - Splitting the key adds one SSM parameter and one Console key to create (a user step, like #266). Rotation is per key.
 - Follow-up when accepted: add the `ai_usage` table, budget guard, and key path to #611 (`shared-ai` service) and #612 (AI shell); open a small study-log issue for the usage log line.
+- Change on 2026-12-22 (#1716): [ADR-0036](0036-two-claude-credits-split-and-paced.md) moves shared-ai's own key (`/sirloinbh/shared-ai/anthropic-api-key`) to credit B and adds a pace above the per-conversation budget, so that the monthly credit is used up instead of kept low.
