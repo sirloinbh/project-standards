@@ -56,14 +56,14 @@ function stripHtml(text = '') {
 }
 
 /**
- * `allowed` is { "<pluginid>": { reason, hosts?: ["<host>"] } }. A finding is allowed when its plugin is listed and
- * the entry has no `hosts` or names this host. An entry without a reason is refused (throws), so every exception is explained.
+ * `allowed` is { "<pluginid>": { reason, hosts?: ["<host>"], names?: ["<alert name>"] } }. A finding is allowed when its plugin is listed and
+ * the entry has no `hosts` or names this host, and has no `names` or names this alert (one plugin can raise several alerts). An entry without a reason is refused (throws), so every exception is explained.
  */
 export function isAllowed(finding, allowed = {}) {
   const entry = allowed[finding.pluginid];
   if (!entry) return false;
   if (!entry.reason || String(entry.reason).length < 10) throw new Error(`zap-allowed.json: plugin ${finding.pluginid} has no reason`);
-  return !entry.hosts || entry.hosts.includes(finding.host);
+  return (!entry.hosts || entry.hosts.includes(finding.host)) && (!entry.names || entry.names.includes(finding.name));
 }
 
 export const issueTitle = (f) => `ZAP: ${f.name} on ${f.host}`;

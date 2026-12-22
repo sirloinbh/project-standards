@@ -137,6 +137,12 @@ test('nginx revalidates the service worker, manifest and pages, keeps hashed ass
   }
   assert.match(conf, /\n  add_header X-Content-Type-Options nosniff always;\n  add_header Referrer-Policy same-origin always;\n  add_header Content-Security-Policy \$csp always;\n  add_header X-Frame-Options DENY always;\n\}\n$/);
   assert.match(conf, /map \$host \$csp \{\s*default "[^"]*frame-ancestors 'none'[^"]*";/);
+  // ZAP 10055 (#1706): no directive allows a bare scheme or wildcard; services are named by host, built from the Host name.
+  const csp = conf.match(/map \$host \$csp \{\s*default "([^"]*)";/)[1];
+  assert.doesNotMatch(csp, /(^|[\s;])(https?:|\*)(?=[\s;]|$)/);
+  assert.match(csp, /connect-src 'self'\$csp_services;/);
+  assert.match(csp, /form-action 'self'\$csp_auth;/);
+  assert.match(conf, /map \$host \$csp_root \{/);
 });
 
 test('placeholder icons are valid PNGs, full-bleed, with the mark inside the maskable safe zone', () => {
