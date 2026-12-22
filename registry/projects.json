@@ -201,6 +201,7 @@
         "aiShell": true,
         "webPush": false,
         "userData": true,
+        "userSettings": true,
         "strictestTsconfig": true,
         "bundleBudget": { "entryKb": 229, "totalKb": 255 }
       },
