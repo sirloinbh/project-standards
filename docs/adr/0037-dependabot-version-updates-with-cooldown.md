@@ -18,11 +18,15 @@ Dependabot opened security updates only (`open-pull-requests-limit: 0`). Version
    - A package listed in `versions.json` (shared dependencies, optional dependencies, `@sirloinbh/*` packages) and the pinned GitHub Actions and our own reusable workflows belong to the central repo. The template renders them into `ignore:` (`dependabot.ignoreNpm`, `dependabot.ignoreActions` in `scripts/lib/vars.mjs`), so Dependabot and the sync PR never fight. They move only through the sync PR.
    - Any other package belongs to the repo that uses it, and Dependabot updates it. A shared service's backend packages are all its own.
 5. **Merging (#38):** a patch or minor group PR merges itself once the required checks pass; a major group PR gets the label `major-update` and stays open for review. **This applies to app repos too, although a merge to an app's `main` is a production deploy** (user decision 2026-12-22): the 14-day cooldown, the required CI checks (including `ioc-scan` and the license check) and the grouping of majors are the safeguards, and the owner can turn it off per repo by deleting the workflow through an `allowedDifferences` entry.
+   - Mechanism: `.github/workflows/dependabot-auto-merge.yml` (apps and services). It runs on `pull_request_target` (a Dependabot PR gets a read-only token under `pull_request`), only for `dependabot[bot]`, never checks out the PR, reads `dependabot/fetch-metadata` (pinned by SHA in `versions.json` `actions.fetchMetadata`), and runs `gh pr merge --auto --merge` for the minor-patch groups. `--auto` waits for the required checks of the branch protection, so a red CI leaves the PR open. A major group PR gets the label `major-update`.
+   - It needs the repo setting "Allow auto-merge" (a baseline row in `docs/repo-settings.md`, checked daily). Turning it on is a user step per repo.
+   - The compliance report has a column "Dependabot PRs open over 7 days" (✗ when the auto-merge did not clear a PR).
 6. **Sync PRs are separate:** the sync keeps raising central versions as before; Dependabot PRs never touch managed fields.
 
 ## Consequences
 
 - Versions of repo-owned packages stay current without manual work, and only releases that survived 14 days arrive.
 - A malicious release that is detected and withdrawn within 14 days never reaches a repo. One that stays undetected longer would still arrive: `ioc-scan` and `npm audit` stay in CI.
+- A merge made with the workflow's `GITHUB_TOKEN` starts no `push` run (GitHub's rule against loops), so the main-branch CI run that autodeploy waits for does not exist for that commit. The new version deploys with the next merge to `main`, whose run covers it. The PR's own CI already passed.
 - More PRs: up to 4 per repo per week, which the auto-merge workflow clears. The compliance report counts Dependabot PRs open longer than 7 days (#38).
 - Security updates for an ignored (central) package are not opened by Dependabot while it is in `ignore:`; the central versions are raised by the sync PR instead, which the supply-chain report watches.
