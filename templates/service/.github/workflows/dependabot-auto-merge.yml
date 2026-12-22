@@ -14,10 +14,10 @@ permissions:
 jobs:
   auto-merge:
     if: github.event.pull_request.user.login == 'dependabot[bot]'
-    runs-on: {{versions.runner}}
+    runs-on: ubuntu-24.04
     steps:
       - id: metadata
-        uses: dependabot/fetch-metadata@{{versions.actions.fetchMetadata.sha}} # {{versions.actions.fetchMetadata.version}}
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
       # A grouped PR holds only the updates of its group, so the group name is enough; a PR with no group has one update.
