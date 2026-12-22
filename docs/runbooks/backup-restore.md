@@ -7,7 +7,7 @@
 | Lightsail automatic snapshot | Daily 03:00 | AWS (whole server) | Latest 7 |
 | DB dump | Daily 03:30 (`{{project.db.name}}-backup.timer`) | Server `/var/backups/{{project.db.name}}/{{project.db.name}}-<date>.sql.gz` and a row-count file `.counts` | 14 days |
 | Pre-deploy DB dump | Every deploy | Same folder, name ends in `-predeploy` | 14 days |
-| Off-server copy | Every dump | S3 `s3://<bucket>/{{project.name}}/` (when the server `.env` has a bucket) | 30 days (bucket lifecycle) |
+| Off-server copy | Every dump | S3 `s3://<bucket>/{{project.name}}/` (when the server `.env` has a bucket), encrypted with `age` as `<file>.sql.gz.age` and `<file>.counts.age` once `BACKUP_AGE_RECIPIENT` is set (see "Encrypt the S3 copy") | 30 days (bucket lifecycle and object lock) |
 | `audit_log` rows ([audit-log.md](../audit-log.md)) | Deleted by the daily DB dump, after the dump | App DB | 365 days in the DB, then 14 more in the dumps |
 | Restore check | Every Sunday 04:30 (`{{project.db.name}}-restore-check.timer`) | Restores the latest dump into a temporary DB and compares row counts | Log only |
 | Local DB backup | When needed | PC `backups/` (excluded from git) | Managed by the user |
@@ -41,15 +41,32 @@ aws s3 ls s3://<bucket>/{{project.name}}/ --profile {{project.db.name}}-personal
 aws s3 cp s3://<bucket>/{{project.name}}/<file> ./backups/ --profile {{project.db.name}}-personal
 ```
 
+## Encrypt the S3 copy with age [User]
+
+Threat C4: a dump holds people's health, money and journal data, and bucket encryption does not help against someone who can read the bucket. With a public key set, `backup.sh` encrypts the dump and its row-count file on the server before upload, so a leaked bucket or read key exposes nothing. The private key never goes on the server. Until the public key is set, backups keep working **unencrypted** and every dump prints a warning (`journalctl -u {{project.db.name}}-backup`).
+
+1. **Install age** on the PC and on the server: `sudo apt-get install -y age` (server); `winget install FiloSottile.age` or the release from https://github.com/FiloSottile/age (PC).
+2. **Generate the key pair on the PC**, not on the server: `age-keygen -o backup-age-key.txt`. It prints the public key (`age1...`) and writes the private key (`AGE-SECRET-KEY-...`) into the file. Keep **two copies of the private key**: in the password manager and offline (a USB stick in a safe place). Without it no encrypted backup can be restored, so test a restore (the quarterly drill below) before you rely on it.
+3. **Put the public key on the server**: `BACKUP_AGE_RECIPIENT=age1...` in the shared file `/opt/project-standards/.env` (like the S3 pair; an app `.env` value is used only when it is missing there). The public key is not secret. From the next dump on, every app's S3 copy is `<file>.sql.gz.age` and `<file>.counts.age`.
+4. **Check**: run `bash /opt/{{project.name}}/deploy/backup.sh dump manual` as the app user. There is no "UNENCRYPTED" warning and the log says `uploaded {{project.name}}/<file>.sql.gz.age`.
+
+- A set but unusable `BACKUP_AGE_RECIPIENT` (not an `age1...` key, or `age` not installed) never falls back to a plain upload: the S3 copy fails (exit 3, the timer shows failed, a deploy goes on) and the local dump is kept.
+- The local dump in `/var/backups/{{project.db.name}}` stays a plain `.sql.gz`: it is on the server already and the weekly restore check reads it.
+- Objects uploaded before the key was set stay unencrypted until the bucket's 30 days run out.
+- **Lost private key**: encrypted copies cannot be recovered. Generate a new pair, set the new public key, and keep the old private key for objects still within their 30 days. Rotating the key is the same steps: new pair, new public key on the server.
+
 ## Quarterly drill [User]
 
 The weekly restore check proves that the newest **local** dump restores. It does not prove that the off-server S3 copy can be downloaded and restored. On the first day of January, April, July and October the central `restore-drill` workflow opens one issue, "Quarterly restore drill <year>-Q<n>", with one checkbox for every app and shared service that has a database. Do the steps below for each item (personal AWS profile, Docker on the PC), write the result on the item, and fix this runbook where a step was wrong.
 
 ```powershell
-# 1. Newest file and its row counts (the .counts file is uploaded with every dump)
+# 1. Newest file and its row counts (the .counts file is uploaded with every dump). Encrypted copies end in .age
 aws s3 ls s3://<bucket>/{{project.name}}/ --profile {{project.db.name}}-personal
-aws s3 cp s3://<bucket>/{{project.name}}/<file>.sql.gz ./backups/ --profile {{project.db.name}}-personal
-aws s3 cp s3://<bucket>/{{project.name}}/<file>.counts ./backups/ --profile {{project.db.name}}-personal
+aws s3 cp s3://<bucket>/{{project.name}}/<file>.sql.gz.age ./backups/ --profile {{project.db.name}}-personal
+aws s3 cp s3://<bucket>/{{project.name}}/<file>.counts.age ./backups/ --profile {{project.db.name}}-personal
+# 1b. Decrypt with the PRIVATE key (from the password manager or the offline copy; delete the key file afterwards)
+age -d -i backup-age-key.txt -o ./backups/<file>.sql.gz ./backups/<file>.sql.gz.age
+age -d -i backup-age-key.txt -o ./backups/<file>.counts ./backups/<file>.counts.age
 # 2. Scratch database (the same image as production, see versions.json)
 docker run -d --rm --name drill-{{project.name}} -e POSTGRES_PASSWORD=drill -e POSTGRES_DB=restore_check postgres:17-alpine
 # 3. Restore and time it
@@ -58,10 +75,10 @@ Measure-Command { gunzip -c ./backups/<file>.sql.gz | docker exec -i drill-{{pro
 docker exec drill-{{project.name}} psql -At -U postgres -d restore_check -c "select table_schema || '.' || table_name || '|' || (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', table_schema, table_name), false, true, '')))[1]::text from information_schema.tables where table_schema not in ('pg_catalog', 'information_schema') and table_type = 'BASE TABLE' order by 1" > ./backups/restored.counts
 # 5. Clean up: the dump holds personal data
 docker rm -f drill-{{project.name}}
-Remove-Item ./backups/<file>.sql.gz, ./backups/<file>.counts, ./backups/restored.counts
+Remove-Item ./backups/<file>.sql.gz, ./backups/<file>.sql.gz.age, ./backups/<file>.counts, ./backups/<file>.counts.age, ./backups/restored.counts, backup-age-key.txt
 ```
 
-Compare `restored.counts` with the downloaded `.counts` file (they must be identical). If `gunzip` is not on the PC, use `7z` or `tar -xzOf`. A dump with no `.counts` file in S3 is a finding: open an issue, because `backup.sh dump` uploads both.
+Compare `restored.counts` with the downloaded `.counts` file (they must be identical). If `gunzip` is not on the PC, use `7z` or `tar -xzOf`. Dumps from before the key was set have no `.age` suffix: skip step 1b for them. A dump with no `.counts` (or `.counts.age`) file in S3 is a finding: open an issue, because `backup.sh dump` uploads both.
 
 `node scripts/restore-drill.mjs --dry-run` in the central repo prints the issue body that the next quarter will open.
 

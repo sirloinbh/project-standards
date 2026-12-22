@@ -88,3 +88,42 @@ test('a root run refuses before the exit handler: no dump, no lock, no signal (#
     assert.deepEqual(r.files, []);
   }
 });
+
+const RECIPIENT = 'age1qyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyq3h5k4x';
+
+test('without BACKUP_AGE_RECIPIENT the S3 copy is plain and warns, so backups keep working (#36)', { skip: !canRunBackup && 'bash or gzip not found' }, () => {
+  const r = backupRun(['dump'], { env: S3_ENV });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stderr, /BACKUP_AGE_RECIPIENT is not set; .*sql\.gz goes to S3 UNENCRYPTED/);
+  assert.ok(!r.uploaded.includes('AGE-ENCRYPTED'));
+  assert.equal(r.age, '');
+  assert.match(r.curlArgs.trim().split('\n')[0], /\.sql\.gz$/);
+});
+
+test('with BACKUP_AGE_RECIPIENT the dump and its counts are encrypted before the upload and named .age (#36)', { skip: !canRunBackup && 'bash or gzip not found' }, () => {
+  const r = backupRun(['dump'], { env: S3_ENV, shared: `BACKUP_AGE_RECIPIENT=${RECIPIENT}\n${S3_ENV}` });
+  assert.equal(r.status, 0, r.stderr);
+  const calls = r.curlArgs.trim().split('\n');
+  assert.equal(calls.length, 2);
+  assert.match(calls[0], /\/study-log\/study-.*\.sql\.gz\.age$/);
+  assert.match(calls[1], /\/study-log\/study-.*\.counts\.age$/);
+  assert.equal(r.uploaded.trim().split('\n').filter((l) => l.startsWith('AGE-ENCRYPTED')).length, 2, 'both uploaded files are encrypted');
+  assert.equal(r.age.trim().split('\n').length, 2);
+  assert.ok(r.age.includes(`-r ${RECIPIENT}`), 'only the public key is passed');
+  assert.ok(!r.stderr.includes('UNENCRYPTED'));
+  // The local dump stays a plain .sql.gz for the weekly restore check, and no temporary encrypted file is left.
+  assert.equal(r.files.filter((f) => f.endsWith('.sql.gz')).length, 1);
+  assert.deepEqual(r.files.filter((f) => f.includes('.age')), []);
+});
+
+test('a recipient that is set but unusable never falls back to a plain upload (#36)', { skip: !canRunBackup && 'bash or gzip not found' }, () => {
+  const bad = backupRun(['dump'], { env: S3_ENV + 'BACKUP_AGE_RECIPIENT=not-a-key\n' });
+  assert.equal(bad.status, 3);
+  assert.match(bad.stderr, /BACKUP_AGE_RECIPIENT is not an age public key/);
+  assert.equal(bad.curlArgs, '');
+  const missing = backupRun(['dump'], { env: S3_ENV + `BACKUP_AGE_RECIPIENT=${RECIPIENT}\n`, noAge: true });
+  assert.equal(missing.status, 3);
+  assert.match(missing.stderr, /age is not installed/);
+  assert.equal(missing.curlArgs, '');
+  assert.equal(missing.files.filter((f) => f.endsWith('.sql.gz')).length, 1, 'the local dump is kept');
+});
