@@ -56,6 +56,15 @@ An app may depend on a package only when its license is on this allow list (#106
 
 An app repo has one lockfile, the root `package-lock.json`. CI and both production Docker builds install from it (`docker build -f frontend/Dockerfile .` and `-f backend/Dockerfile .` use the repo root as the context, with `npm ci -w <workspace>`), so the versions CI checked are the versions in the production image (ADR-0022, #770). The earlier `frontend/` and `backend/` sub-lockfiles and `npm run lockfiles:sync` are gone.
 
+## Pin-bump checklist
+
+The sync only rewrites `package.json` fields. It never runs `npm install`, so after a pin bump in `versions.json` (the shared dependencies, the optional ones, `@sirloinbh/*`) every sync PR has a stale `package-lock.json` and `npm ci` fails in CI (docker-build, verify). Expect this each time (#1730):
+
+1. Merge the central bump PR. Say in its body that every sync PR needs a lockfile commit.
+2. In each sync PR, check out the branch in a clean clone, run `npm install --ignore-scripts` (lockfile only, no new package), and commit `package-lock.json` alone.
+3. Start the commit message with something other than `chore: sync central standards (project-standards@`, for example `chore: refresh the lockfile for <package> <version>`. The sync bot keeps a branch that has such a commit and does not overwrite it (#114, #367).
+4. Wait for CI, then merge. While a sync PR with a hand commit is open, central changes are not applied there: run the `sync` workflow after merging it.
+
 ## Automatic updates
 
 - Dependabot opens **version updates and security updates** ([ADR-0037](adr/0037-dependabot-version-updates-with-cooldown.md), #37; template `.github/dependabot.yml`). Version updates run weekly and only offer releases at least **14 days old** (`cooldown: default-days: 14`), which is the 14-day rule above made automatic. Our own `@sirloinbh/*` packages skip the cooldown (ADR-0004).
