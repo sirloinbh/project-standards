@@ -56,6 +56,14 @@ Not apps: services every app uses (ADR-0015). They hold a slot, and may use a re
 | 17 | shared-security | shared-security | admin.daysofme.com | web 8117, api 3117, db 15417 | Security service and admin console: the append-only security event store, alert rules, scheduled host checks, and the owner-only admin console at admin (ADR-0033). |
 | 18 | shared-billing | shared-billing | billing.daysofme.com | web 8118, api 3118, db 15418 | Billing service: plans, payments through a hosted checkout, webhooks and refunds. The session carries only the plan (ADR-0033 section 4). |
 
+## Sites
+
+Not apps: web pages behind the shared sign-in, with no API, database, or SSM keys (develop-skill#103).
+
+| Slot | Site | Repository | Address | Who may open it | Ports | Summary |
+|---|---|---|---|---|---|---|
+| 19 | develop-skill-wiki | develop-skill | wiki.daysofme.com | owner-only | web 8119 | Study notes wiki: a static site in one container that lets only the signed-in owner in (develop-skill#103). |
+
 Port formula: base value + slot. web 8100, api 3100, e2e api 3200, vite 5200, e2e web 5300, db 15400. Reserved ports (do not assign): 3000, 4173, 5173, 5432, 8080. Basis: [ADR-0006](adr/0006-port-slot-allocation.md)
 
 ## Shared values

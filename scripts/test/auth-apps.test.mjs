@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { authAppsProblems, parseApps } from '../lib/auth-apps.mjs';
+import { authAppsProblems, authListed, parseApps } from '../lib/auth-apps.mjs';
 import { repoStatus, renderCompliance } from '../lib/compliance.mjs';
 
 const COPY = `const APPS: Record<string, { name: string; mode: AppMode; sensitive?: true }> = {
@@ -22,6 +22,12 @@ test('a drifting copy lists a missing app, a different name, a different mode an
   const drift = COPY.replace("mode: 'owner-only'", "mode: 'open'").replace('Study Log', 'Study').concat("\n  'gone': { name: 'Gone', mode: 'open' },");
   const problems = authAppsProblems(drift, [...projects, { name: 'new', displayName: 'New', auth: { mode: 'owner-only' }, service: { subdomain: 'new' } }]);
   assert.deepEqual(problems, ['workout-memo mode open ≠ registry owner-only', 'study-log name "Study" ≠ registry "Study Log"', 'new is missing (registry mode owner-only)', 'gone is not in the registry']);
+});
+
+test('a site must be in the copy too, with its mode (develop-skill#103)', () => {
+  const listed = authListed({ projects: { projects, sites: [{ name: 'notes', displayName: 'Notes', subdomain: 'wiki', auth: { mode: 'owner-only' } }] } });
+  assert.deepEqual(authAppsProblems(COPY, listed), ['wiki is missing (registry mode owner-only)']);
+  assert.deepEqual(authAppsProblems(`${COPY}\n  'wiki': { name: 'Notes', mode: 'owner-only' },`, listed), []);
 });
 
 test('an unreadable copy is unknown, not a failure', () => {

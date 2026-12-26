@@ -1,6 +1,6 @@
 # Server reverse proxy and HTTPS
 
-One nginx on the Lightsail server takes 443 for all 8 apps and the shared services (registry `sharedServices`: the sign-in `auth`, [ADR-0015](adr/0015-shared-sign-in.md), and the AI service `ai`, [ADR-0017](adr/0017-ai-service-mcp-and-shell.md)) and forwards each subdomain to that app's web port on `127.0.0.1`. One Let's Encrypt wildcard certificate (`*.<root domain>`) covers every app, and certbot renews it through Route 53 DNS validation, so port 80 never has to be open to everyone ([ADR-0012](adr/0012-shared-domain-subdomains.md), #251).
+One nginx on the Lightsail server takes 443 for all 8 apps and the shared services (registry `sharedServices`: the sign-in `auth`, [ADR-0015](adr/0015-shared-sign-in.md), and the AI service `ai`, [ADR-0017](adr/0017-ai-service-mcp-and-shell.md)) and the sites (registry `sites`: the study notes `wiki`, sirloinbh/develop-skill#103) and forwards each subdomain to that app's web port on `127.0.0.1`. One Let's Encrypt wildcard certificate (`*.<root domain>`) covers every app, and certbot renews it through Route 53 DNS validation, so port 80 never has to be open to everyone ([ADR-0012](adr/0012-shared-domain-subdomains.md), #251).
 
 The config is generated from the registry, so nothing is edited by hand on the server. Each app publishes its web container only on `127.0.0.1:<ports.web>`, and its own nginx answers to its subdomain and takes the client IP from `X-Forwarded-For` (#254).
 
@@ -47,7 +47,7 @@ These go into the shared file `/opt/project-standards/.env` (ADR-0010). Write on
 
 ## Public URL probe (#1076)
 
-The `health` timer of each app only calls `127.0.0.1:<web port>`, so DNS, the certificate and the host nginx are not checked. `public-check.sh` (generated with the other proxy files from the registry, so a new app is covered by regenerating them) fills that gap for every active app and shared service ([research](research/uptime-gaps.md), option A).
+The `health` timer of each app only calls `127.0.0.1:<web port>`, so DNS, the certificate and the host nginx are not checked. `public-check.sh` (generated with the other proxy files from the registry, so a new app is covered by regenerating them) fills that gap for every active app, shared service and site ([research](research/uptime-gaps.md), option A).
 
 - **Every 5 minutes** (`public-check.timer`): `curl --resolve <host>:443:127.0.0.1 https://<host>/api/health` for each host: HTTP 200 within 10 seconds, through the real nginx, certificate, proxy and app. `--resolve` makes the request go to the server itself, so the firewall (which admits only `allowed_cidrs`) does not matter.
 - **Once an hour** (the run in the first 5 minutes of the hour, or `public-check.sh full`): `dig +short <host> @1.1.1.1` must return the server address, and the served certificate must have at least 14 days left (`openssl x509 -checkend`), a second line behind the `cert` check. A missing `dig` or an unknown server address skips the DNS part and says so in the ping body; it never fails the check.
@@ -121,6 +121,12 @@ Prerequisites: the domain is bought (#249), `rootDomain` is filled (#539), and t
 
 - If the proxy or the certificate breaks, all subdomains break together, sign-in included. The firewall never opened the app web ports, so the fallback is an SSH tunnel to the app's web port: `server-ssh -L <ports.web>:127.0.0.1:<ports.web>`, then `http://localhost:<ports.web>`.
 - An app that has not synced #254 yet sees every request as coming from the proxy, so its per-IP API rate limit (10 per second, burst 40) is shared by all its clients. With one user per app this does not matter.
+
+## Sites (sirloinbh/develop-skill#103)
+
+A site is a web page with no API, database or SSM keys. Its own container asks shared-auth who is calling before it serves a page, and answers `/api/health` without a session for the probe above. `apps.json` does not list sites: Terraform keeps their DNS record by hand (`wiki.tf` in shared-aws-infrastructure).
+
+While a site's name still points somewhere else, copy only `nginx/apps.conf`. The hourly run of `public-check.sh` compares DNS with the server address and would open a "wiki is down" issue, so copy `public-check.sh` after the DNS change.
 
 ## Adding an app to the proxy
 

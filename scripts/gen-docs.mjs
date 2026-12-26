@@ -50,6 +50,15 @@ export function renderProjects({ projects, platform, sync }) {
       lines.push(`| ${String(t.slot).padStart(2, '0')} | ${t.name} | ${t.repo} | ${host} | ${ports} | ${t.summary} |`);
     }
   }
+  const sites = [...(projects.sites ?? [])].sort((a, b) => a.slot - b.slot);
+  if (sites.length) {
+    lines.push('', '## Sites', '', 'Not apps: web pages behind the shared sign-in, with no API, database, or SSM keys (develop-skill#103).', '');
+    lines.push('| Slot | Site | Repository | Address | Who may open it | Ports | Summary |', '|---|---|---|---|---|---|---|');
+    for (const t of sites) {
+      const host = platform.rootDomain ? `${t.subdomain}.${platform.rootDomain}` : UNSET;
+      lines.push(`| ${String(t.slot).padStart(2, '0')} | ${t.name} | ${t.repo} | ${host} | ${t.auth.mode} | web ${t.ports.web} | ${t.summary} |`);
+    }
+  }
   const s = platform.portScheme;
   lines.push(
     '',

@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { authListed } from './lib/auth-apps.mjs';
 import { renderCompliance, renderEnvMatrix, repoStatus } from './lib/compliance.mjs';
 import { closeFinishedEpics, collectEpicState } from './lib/epics.mjs';
 import { classifyChecks } from './lib/sync-waves.mjs';
@@ -71,7 +72,7 @@ function localStatuses(data, local, now) {
     if (!dir) return { repo: target.repo, profile: target.profile, unknown: 'no local clone' };
     const read = (rel) => (fs.existsSync(path.join(dir, rel)) ? fs.readFileSync(path.join(dir, rel), 'utf8') : null);
     const korean = koreanStats(scannable(walk(dir)).map((p) => ({ path: p, text: read(p) ?? '' })));
-    return repoStatus({ target, project: projectOf(data, target), read, now, korean, paths: walk(dir), projects: data.projects.projects });
+    return repoStatus({ target, project: projectOf(data, target), read, now, korean, paths: walk(dir), projects: authListed(data) });
   });
 }
 
@@ -93,7 +94,7 @@ export async function remoteStatuses({ data, getClient, now = new Date() }) {
       // The security baseline (#1613) reads the app file, the nginx file, the migrations and the cross-user test files.
       await mapLimit(securityFiles(repo.paths()), repo.fetchText);
       if (target.repo === 'sirloinbh/shared-auth') await repo.fetchText(APPS_PATH);
-      const status = repoStatus({ target, project: projectOf(data, target), read: repo.read, pulls, now, korean, paths: repo.paths(), projects: data.projects.projects });
+      const status = repoStatus({ target, project: projectOf(data, target), read: repo.read, pulls, now, korean, paths: repo.paths(), projects: authListed(data) });
       // Settings are judged separately so a missing permission only blanks this column (#22).
       try {
         status.settings = evaluateSettings(await collectSettings(api, target.repo), target);

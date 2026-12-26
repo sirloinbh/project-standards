@@ -65,7 +65,7 @@ function run(args, { env = '', failHosts = [], dnsWrong = [], certOk = true, pin
 const skip = !hasBash && 'bash not found';
 
 test('the probe covers every active app and shared service from the registry, and the files are written for the server', () => {
-  const expected = [...data.projects.projects.filter((p) => p.status === 'active').map((p) => `${p.service.subdomain}.${domain}`), ...data.projects.sharedServices.map((s) => `${s.subdomain}.${domain}`)];
+  const expected = [...data.projects.projects.filter((p) => p.status === 'active').map((p) => `${p.service.subdomain}.${domain}`), ...[...data.projects.sharedServices, ...data.projects.sites].map((s) => `${s.subdomain}.${domain}`)];
   assert.ok(expected.length >= 10);
   assert.deepEqual([...hosts].sort(), [...expected].sort());
   assert.match(files.get('public-check.service'), /ExecStart=\/bin\/bash \/opt\/project-standards\/proxy\/public-check\.sh/);
