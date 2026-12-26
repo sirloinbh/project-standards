@@ -17,4 +17,4 @@ The owner decided on 2026-12-26 to serve the study notes wiki from the app serve
 
 ## On the server
 
-Nothing changes until the proxy files are copied. The order is in [server-proxy.md](../server-proxy.md) "Sites".
+Nothing changes until the wiki host is added to the proxy. The order is in [server-proxy.md](../server-proxy.md) "Sites".

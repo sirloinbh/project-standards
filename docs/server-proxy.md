@@ -126,7 +126,9 @@ Prerequisites: the domain is bought (#249), `rootDomain` is filled (#539), and t
 
 A site is a web page with no API, database or SSM keys. Its own container asks shared-auth who is calling before it serves a page, and answers `/api/health` without a session for the probe above. `apps.json` does not list sites: Terraform keeps their DNS record by hand (`wiki.tf` in shared-aws-infrastructure).
 
-While a site's name still points somewhere else, copy only `nginx/apps.conf`. The hourly run of `public-check.sh` compares DNS with the server address and would open a "wiki is down" issue, so copy `public-check.sh` after the DNS change.
+Until the server's `nginx/apps.conf` equals the generated one again (#1763), do not copy the generated file: add only the site's `server` block and its name on the port 80 redirect line to the server's file, then run `cert.sh reload`.
+
+While a site's name still points somewhere else, leave `public-check.sh` as it is. The hourly run of `public-check.sh` compares DNS with the server address and would open a "wiki is down" issue, so add the site to it after the DNS change.
 
 ## Adding an app to the proxy
 
