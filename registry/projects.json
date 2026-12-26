@@ -843,6 +843,18 @@
     { "name": "file-control", "label": "file-control", "href": "https://github.com/sirloinbh/file-control" },
     { "name": "develop-skill", "label": "develop-skill", "href": "https://wiki.daysofme.com/" }
   ],
+  "sites": [
+    {
+      "slot": 19,
+      "name": "develop-skill-wiki",
+      "repo": "develop-skill",
+      "subdomain": "wiki",
+      "displayName": "Study Notes Wiki",
+      "auth": { "mode": "owner-only" },
+      "summary": "Study notes wiki: a static site in one container that lets only the signed-in owner in (develop-skill#103).",
+      "ports": { "web": 8119 }
+    }
+  ],
   "sharedServices": [
     {
       "slot": 10,

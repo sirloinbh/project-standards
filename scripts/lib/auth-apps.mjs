@@ -14,6 +14,9 @@ export function parseApps(text) {
   return apps.size ? apps : null;
 }
 
+/** Everything shared-auth must list: the projects, and the sites in the same shape (develop-skill#103). */
+export const authListed = (data) => [...data.projects.projects, ...(data.projects.sites ?? []).map((s) => ({ name: s.name, displayName: s.displayName, auth: s.auth, service: { subdomain: s.subdomain } }))];
+
 /** Human-readable differences between the copy and the registry's projects (those with a service subdomain). Null when the copy is unreadable. */
 export function authAppsProblems(text, projects) {
   const apps = parseApps(text);

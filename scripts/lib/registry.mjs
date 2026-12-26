@@ -74,14 +74,15 @@ export function checkAll({ data, schemas }, { today = new Date().toISOString().s
   const { projects } = data.projects;
   const localTools = data.projects.localTools ?? [];
   const services = data.projects.sharedServices ?? [];
+  const sites = data.projects.sites ?? [];
   const { portScheme, reservedPorts } = data.platform;
 
   // Local tools share the slot sequence and port formula with apps (#435), but nothing else.
-  const holders = [...projects, ...localTools, ...services];
+  const holders = [...projects, ...localTools, ...services, ...sites];
   duplicates(holders.map((p) => [p.slot, p.name]), 'slot', errors);
   duplicates(holders.map((p) => [p.name, `slot ${p.slot}`]), 'project name', errors);
   // Apps share one look (ADR-0008), so the display name is the only thing that tells them apart.
-  duplicates(projects.map((p) => [p.displayName, p.name]), 'display name', errors);
+  duplicates([...projects, ...sites].map((p) => [p.displayName, p.name]), 'display name', errors);
   duplicates(
     projects.flatMap((p) => Object.entries(p.repos).map(([kind, repo]) => [repo, `${p.name}.${kind}`])),
     'repository',
@@ -93,13 +94,14 @@ export function checkAll({ data, schemas }, { today = new Date().toISOString().s
     errors,
   );
   // Shared services (ADR-0015) take one subdomain under rootDomain, and may use a reserved name such as auth.
-  duplicates([...projects.map((p) => [p.service.subdomain, p.name]), ...services.map((s) => [s.subdomain, s.name])], 'subdomain', errors);
+  duplicates([...projects.map((p) => [p.service.subdomain, p.name]), ...[...services, ...sites].map((s) => [s.subdomain, s.name])], 'subdomain', errors);
   duplicates(projects.map((p) => [serviceHost(p, data.platform), p.name]), 'service host', errors);
   for (const p of projects) {
     // Each app gets its own A record and nginx server block named after the app (ADR-0012).
     if (p.service.subdomain !== p.name) errors.push(`${p.name}: service.subdomain "${p.service.subdomain}" must equal name (ADR-0012)`);
     if (RESERVED_SUBDOMAINS.includes(p.service.subdomain)) errors.push(`${p.name}: service.subdomain "${p.service.subdomain}" is reserved`);
   }
+  for (const s of sites) if (RESERVED_SUBDOMAINS.includes(s.subdomain)) errors.push(`${s.name}: subdomain "${s.subdomain}" is reserved`);
   duplicates(projects.map((p) => [p.aws.prefix, p.name]), 'AWS prefix', errors);
   duplicates(
     holders.flatMap((p) => PORT_KINDS.map((kind) => [p.ports[kind], `${p.name}.${kind}`])),

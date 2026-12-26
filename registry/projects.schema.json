@@ -18,6 +18,11 @@
       "type": "array",
       "items": { "$ref": "#/$defs/switcherLink" }
     },
+    "sites": {
+      "description": "Web pages behind the shared sign-in that are not apps: no API, database, or SSM keys (develop-skill#103). They share the slot sequence and port formula, and get a proxy block and a public URL probe. Terraform keeps their DNS record, so apps.json does not list them.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/site" }
+    },
     "sharedServices": {
       "description": "Services every app uses, such as the shared sign-in (ADR-0015). Not apps: not counted among the 8 apps and not synced as one. They share the slot sequence and port formula with apps (ADR-0006) and may use a reserved subdomain.",
       "type": "array",
@@ -55,6 +60,26 @@
             "e2eWeb": { "$ref": "#/$defs/port" },
             "db": { "$ref": "#/$defs/port" }
           }
+        }
+      }
+    },
+    "site": {
+      "type": "object",
+      "required": ["slot", "name", "repo", "subdomain", "displayName", "auth", "summary", "ports"],
+      "additionalProperties": false,
+      "properties": {
+        "slot": { "type": "integer", "minimum": 1, "maximum": 99, "description": "Shares the slot sequence with projects. Never reassigned" },
+        "name": { "$ref": "#/$defs/slug", "description": "Also the folder on the server: /opt/<name>" },
+        "repo": { "$ref": "#/$defs/slug" },
+        "subdomain": { "type": "string", "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$", "description": "One DNS label under rootDomain, and the name the site gives shared-auth in X-Sirloinbh-App" },
+        "displayName": { "type": "string", "minLength": 1, "description": "Name on the sign-in page" },
+        "auth": { "$ref": "#/$defs/project/properties/auth", "description": "Required here: a site states its mode, so it is never open by accident" },
+        "summary": { "type": "string", "minLength": 5 },
+        "ports": {
+          "type": "object",
+          "required": ["web"],
+          "additionalProperties": false,
+          "properties": { "web": { "$ref": "#/$defs/port" } }
         }
       }
     },

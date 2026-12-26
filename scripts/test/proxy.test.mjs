@@ -23,7 +23,7 @@ test('every active app gets a server block for its subdomain and registry web po
     assert.match(block, /listen 443 ssl;/);
     assert.match(block, /Strict-Transport-Security/);
   }
-  assert.equal(proxyApps(data, domain).length, 16);
+  assert.equal(proxyApps(data, domain).length, 17);
 });
 
 test('study-log waits 300 s for /api/ on the shared proxy and no other app or path changes (#1114)', () => {
@@ -55,6 +55,13 @@ test('the AI service gets ai.<domain> on its registry web port (ADR-0017)', () =
   assert.match(block, /proxy_pass http:\/\/127\.0\.0\.1:8111;/);
   const redirect = conf.split('\n\n').find((b) => b.includes('return 301'));
   assert.ok(redirect.includes(`ai.${domain}`), 'HTTP redirects ai too');
+});
+
+test('the wiki site gets wiki.<domain> on its registry web port (develop-skill#103)', () => {
+  const block = conf.split(/\n\n(?=# )/).find((b) => b.includes(`server_name wiki.${domain};`));
+  assert.ok(block, 'wiki block');
+  assert.match(block, /proxy_pass http:\/\/127\.0\.0\.1:8119;/);
+  assert.ok(conf.split('\n\n').find((b) => b.includes('return 301')).includes(`wiki.${domain}`), 'HTTP redirects wiki too');
 });
 
 test('HTTP redirects only app names, and unknown names get nothing', () => {

@@ -154,6 +154,21 @@ test('shared services share slots, ports, and subdomains with apps, and need one
   assert.ok(!errors.some((e) => e.includes('is reserved')), 'a shared service may use a reserved subdomain');
 });
 
+// develop-skill#103: the wiki is a site, not an app.
+test('sites share slots, ports, subdomains and display names, may not use a reserved name, and must state who may open them', () => {
+  const [wiki] = original.data.projects.sites;
+  assert.deepEqual([wiki.name, wiki.slot, wiki.subdomain, wiki.auth, wiki.ports], ['develop-skill-wiki', 19, 'wiki', { mode: 'owner-only' }, { web: 8119 }]);
+  const { errors } = fixture((d) => {
+    d.projects.sites.push({ ...wiki, slot: 2, name: 'other-site', subdomain: 'study-log', displayName: 'Study Log', ports: { web: 8103 } }, { ...wiki, slot: 20, name: 'mail-site', subdomain: 'mail', displayName: 'Mail', ports: { web: 8120 } });
+  });
+  for (const start of ['slot "2" is used by study-log, other-site', 'subdomain "study-log" is used by study-log, other-site', 'display name "Study Log" is used by study-log, other-site', 'port "8103" is used by health-log.web, other-site.web', 'other-site.ports.web is 8103, expected 8102', 'mail-site: subdomain "mail" is reserved'])
+    assert.ok(errors.some((e) => e.startsWith(start)), `${start}\n${errors.join('\n')}`);
+  const missing = fixture((d) => {
+    delete d.projects.sites[0].auth;
+  });
+  assert.equal(missing.errors.length, 1, missing.errors.join('\n'));
+});
+
 test('display names must be unique because they are the only difference between apps', () => {
   const { errors } = fixture((d) => {
     byName(d, 'health-log').displayName = byName(d, 'study-log').displayName;
