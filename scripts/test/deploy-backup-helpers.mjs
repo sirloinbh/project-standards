@@ -48,7 +48,9 @@ export function backupRun(args, { env = '', shared = null, restored = 'public.a|
   const pathVar = process.platform === 'win32' ? `${posix(bin).replace(/^([A-Za-z]):/, (_, d) => `/${d.toLowerCase()}`)}:$PATH` : `${bin}:$PATH`;
   // The script goes in a file: a long command line with many quotes is mangled by Windows argument quoting.
   const scriptFile = path.join(dir, 'backup.sh');
-  fs.writeFileSync(scriptFile, `export PATH="${pathVar}"\n${script.replace(/^#!.*\n/, '')}`);
+  // noAge must also hide a real age on this machine, so `command -v age` finds nothing.
+  const hideAge = noAge ? 'command() { if [ "${2:-}" = age ]; then return 1; fi; builtin command "$@"; }\n' : '';
+  fs.writeFileSync(scriptFile, `export PATH="${pathVar}"\n${hideAge}${script.replace(/^#!.*\n/, '')}`);
   const r = spawnSync('bash', [posix(scriptFile), ...args], {
     encoding: 'utf8',
     env: { ...process.env, FAKE_LOG: posix(log), RESTORED: restored, FAIL_COUNTS: failCounts ? '1' : '', FAIL_DUMP: failDump ? '1' : '', FAIL_CURL: failCurl ? '1' : '', STANDARDS_ENV_FILE: posix(sharedFile) },
