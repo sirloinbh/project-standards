@@ -144,3 +144,14 @@ test('a recipient that is set but unusable never falls back to a plain upload (#
   assert.equal(missing.curlArgs, '');
   assert.equal(missing.files.filter((f) => f.endsWith('.sql.gz')).length, 1, 'the local dump is kept');
 });
+
+test('a failing age stops the S3 copy: its partial output is never uploaded (#1764)', { skip: !canRunBackup && 'bash or gzip not found' }, () => {
+  const r = backupRun(['dump'], { env: S3_ENV + `BACKUP_AGE_RECIPIENT=${RECIPIENT}\n`, failAge: true });
+  assert.equal(r.status, 3);
+  assert.match(r.stderr, /age could not encrypt study-.*\.sql\.gz/);
+  assert.equal(r.curlArgs, '', 'nothing is uploaded');
+  assert.ok(!r.stdout.includes('uploaded'));
+  assert.match(r.notify, /backup fail/);
+  assert.equal(r.files.filter((f) => f.endsWith('.sql.gz')).length, 1, 'the local dump is kept');
+  assert.deepEqual(r.files.filter((f) => f.includes('.age')), [], 'the partial file is removed');
+});

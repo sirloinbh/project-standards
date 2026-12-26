@@ -50,7 +50,7 @@ Threat C4: a dump holds people's health, money and journal data, and bucket encr
 3. **Put the public key on the server**: `BACKUP_AGE_RECIPIENT=age1...` in the shared file `/opt/project-standards/.env` (like the S3 pair; an app `.env` value is used only when it is missing there). The public key is not secret. From the next dump on, every app's S3 copy is `<file>.sql.gz.age` and `<file>.counts.age`.
 4. **Check**: run `bash /opt/{{project.name}}/deploy/backup.sh dump manual` as the app user. There is no "UNENCRYPTED" warning and the log says `uploaded {{project.name}}/<file>.sql.gz.age`.
 
-- A set but unusable `BACKUP_AGE_RECIPIENT` (not an `age1...` key, a post-quantum `age1pq1...` key, or `age` not installed) never falls back to a plain upload: the S3 copy fails (exit 3, the timer shows failed, a deploy goes on) and the local dump is kept.
+- A set but unusable `BACKUP_AGE_RECIPIENT` (not an `age1...` key, a post-quantum `age1pq1...` key, or `age` not installed), or an `age` that fails while it encrypts, never falls back to a plain upload: the S3 copy fails (exit 3, the timer shows failed, a deploy goes on) and the local dump is kept.
 - The local dump in `/var/backups/{{project.db.name}}` stays a plain `.sql.gz`: it is on the server already and the weekly restore check reads it.
 - Objects uploaded before the key was set stay unencrypted until the bucket's 30 days run out.
 - **Lost private key**: encrypted copies cannot be recovered. Generate a new pair, set the new public key, and keep the old private key for objects still within their 30 days. Rotating the key is the same steps: new pair, new public key on the server.
