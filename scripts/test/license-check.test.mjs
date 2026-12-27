@@ -89,3 +89,14 @@ test('the SBOM step gives the root package a version for the run, because npm sb
   assert.ok(ci.includes('> "$RUNNER_TEMP/sbom.cdx.json"'));
   assert.ok(!/path: sbom.cdx.json/.test(ci));
 });
+
+test('a failed upload of an optional artifact warns and does not stop the job (#1766)', () => {
+  const steps = read('.github/workflows/reusable-app-ci.yml').replaceAll('\r\n', '\n').split(/\n(?= {6}- )/);
+  for (const [name, id] of [['sbom', 'sbom-upload'], ['lighthouse-report', 'lighthouse-upload']]) {
+    const upload = steps.find((s) => s.includes(`name: ${name},`));
+    assert.match(upload, new RegExp(`^ {8}id: ${id}$`, 'm'), name);
+    assert.match(upload, /^ {8}continue-on-error: true$/m, name);
+    const warning = steps.find((s) => s.includes(`steps.${id}.outcome == 'failure'`));
+    assert.match(warning, /::warning title=Artifact upload::/, name);
+  }
+});
