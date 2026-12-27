@@ -71,3 +71,14 @@ test('the workflow runs on the first day of each quarter and is permission-scope
 test('the runbook has a Quarterly drill section', () => {
   assert.match(read('docs/runbooks/backup-restore.md'), /^## Quarterly drill/m);
 });
+
+test('the drill block of the runbook counts rows like backup.sh and never pipes the dump through PowerShell (shared-security#36)', () => {
+  const runbook = read('docs/runbooks/backup-restore.md');
+  const block = /## Quarterly drill[\s\S]*?```powershell\n([\s\S]*?)\n```/.exec(runbook)[1];
+  const flat = (sql) => sql.replace(/\s+/g, ' ').trim();
+  const inBlock = /@'\n([\s\S]*?)\n'@/.exec(block)[1];
+  const inBackup = /COUNT_SQL="([\s\S]*?)"/.exec(read('templates/deploy/deploy/backup.sh.tmpl'))[1];
+  assert.equal(flat(inBlock), flat(inBackup));
+  assert.doesNotMatch(block, /docker exec -i/);
+  assert.match(block, /set -o pipefail; gunzip/);
+});

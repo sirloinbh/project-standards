@@ -59,26 +59,66 @@ Threat C4: a dump holds people's health, money and journal data, and bucket encr
 
 The weekly restore check proves that the newest **local** dump restores. It does not prove that the off-server S3 copy can be downloaded and restored. On the first day of January, April, July and October the central `restore-drill` workflow opens one issue, "Quarterly restore drill <year>-Q<n>", with one checkbox for every app and shared service that has a database. Do the steps below for each item (personal AWS profile, Docker on the PC), write the result on the item, and fix this runbook where a step was wrong.
 
+Before you start: Docker Desktop is running, `age --version` and `aws --version` work, and the private key is in a file on this PC. Paste the whole block into PowerShell after setting its first lines. Start with one app; to do several, list them: `@('cert-manager', 'shared-auth')`.
+
 ```powershell
-# 1. Newest file and its row counts (the .counts file is uploaded with every dump). Encrypted copies end in .age
-aws s3 ls s3://<bucket>/{{project.name}}/ --profile {{project.db.name}}-personal
-aws s3 cp s3://<bucket>/{{project.name}}/<file>.sql.gz.age ./backups/ --profile {{project.db.name}}-personal
-aws s3 cp s3://<bucket>/{{project.name}}/<file>.counts.age ./backups/ --profile {{project.db.name}}-personal
-# 1b. Decrypt with the PRIVATE key (from the password manager or the offline copy; delete the key file afterwards)
-age -d -i backup-age-key.txt -o ./backups/<file>.sql.gz ./backups/<file>.sql.gz.age
-age -d -i backup-age-key.txt -o ./backups/<file>.counts ./backups/<file>.counts.age
-# 2. Scratch database (the same image as production, see versions.json)
-docker run -d --rm --name drill-{{project.name}} -e POSTGRES_PASSWORD=drill -e POSTGRES_DB=restore_check postgres:17-alpine
-# 3. Restore and time it
-Measure-Command { gunzip -c ./backups/<file>.sql.gz | docker exec -i drill-{{project.name}} psql -q -v ON_ERROR_STOP=1 -U postgres -d restore_check }
-# 4. Row counts for the comparison: the same query as backup.sh (COUNT_SQL), then compare with the .counts file
-docker exec drill-{{project.name}} psql -At -U postgres -d restore_check -c "select table_schema || '.' || table_name || '|' || (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', table_schema, table_name), false, true, '')))[1]::text from information_schema.tables where table_schema not in ('pg_catalog', 'information_schema') and table_type = 'BASE TABLE' order by 1" > ./backups/restored.counts
-# 5. Clean up: the dump holds personal data
-docker rm -f drill-{{project.name}}
-Remove-Item ./backups/<file>.sql.gz, ./backups/<file>.sql.gz.age, ./backups/<file>.counts, ./backups/<file>.counts.age, ./backups/restored.counts, backup-age-key.txt
+# Set these three lines. $key is the path of the private key file on this PC; it is only read here and never copied or uploaded.
+$apps = @('cert-manager')
+$key = 'C:\path\to\backup-age-key.txt'
+$awsProfile = 'workout-personal'
+
+foreach ($app in $apps) { & {
+  $ErrorActionPreference = 'Stop'
+  function Assert-Ok($step) { if ($LASTEXITCODE -ne 0) { throw "$app FAILED: $step (exit $LASTEXITCODE)" } }
+  $dir = Join-Path $env:TEMP "restore-drill-$app"
+  $box = "drill-$app"
+  if (Test-Path $dir) { throw "$dir is left from an earlier drill: look at it and delete it first" }
+  if (-not (Test-Path $key)) { throw "no key file at $key" }
+  New-Item -ItemType Directory $dir | Out-Null
+  try {
+    # 1. The newest encrypted dump and its row counts, from S3
+    $bucket = "$(& "$env:LOCALAPPDATA\sirloinbh-tools\server-ssh.ps1" 'sed -n s/^BACKUP_S3_BUCKET=//p /opt/project-standards/.env')".Trim()
+    $line = aws s3 ls "s3://$bucket/$app/" --profile $awsProfile | Where-Object { $_ -match '\.sql\.gz\.age$' } | Sort-Object | Select-Object -Last 1
+    if (-not $line) { throw "$app FAILED: no .sql.gz.age file in S3" }
+    $name = ($line -split '\s+')[-1] -replace '\.sql\.gz\.age$', ''
+    foreach ($ext in 'sql.gz', 'counts') {
+      aws s3 cp "s3://$bucket/$app/$name.$ext.age" "$dir\$name.$ext.age" --profile $awsProfile --only-show-errors; Assert-Ok "download $ext"
+      # 2. Decrypt with the private key
+      age -d -i $key -o "$dir\$name.$ext" "$dir\$name.$ext.age"; Assert-Ok "decrypt $ext"
+    }
+    # 3. A scratch database with the same image as production (versions.json) and no network
+    docker run -d --rm --network none --name $box -e POSTGRES_PASSWORD=drill -e POSTGRES_DB=restore_check postgres:17-alpine | Out-Null; Assert-Ok 'start postgres'
+    foreach ($i in 1..60) { docker exec $box pg_isready -q -h 127.0.0.1 -U postgres -d restore_check; if ($LASTEXITCODE -eq 0) { break }; Start-Sleep 1 }
+    Assert-Ok 'postgres did not become ready'
+    # 4. Restore inside the container. Do not pipe the dump through Windows PowerShell: it treats piped data as text.
+    docker cp "$dir\$name.sql.gz" "${box}:/tmp/dump.sql.gz"; Assert-Ok 'copy the dump'
+    $time = Measure-Command { docker exec $box sh -c 'set -o pipefail; gunzip -c /tmp/dump.sql.gz | psql -q -v ON_ERROR_STOP=1 -U postgres -d restore_check > /dev/null' | Out-Host }; Assert-Ok 'restore'
+    # 5. Compare the row counts with the ones saved with the dump (the same query as backup.sh)
+    [IO.File]::WriteAllText("$dir\counts.sql", @'
+select table_schema || '.' || table_name || '|' || (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', table_schema, table_name), false, true, '')))[1]::text
+from information_schema.tables where table_schema not in ('pg_catalog', 'information_schema') and table_type = 'BASE TABLE' order by 1
+'@)
+    docker cp "$dir\counts.sql" "${box}:/tmp/counts.sql"; Assert-Ok 'copy the count query'
+    $got = @(docker exec $box psql -At -v ON_ERROR_STOP=1 -U postgres -d restore_check -f /tmp/counts.sql); Assert-Ok 'count rows'
+    $want = @(Get-Content "$dir\$name.counts")
+    if (-not $got -or -not $want) { throw "$app FAILED: no tables to compare" }
+    $diff = Compare-Object $want $got
+    if ($diff) { $diff | Format-Table | Out-Host; throw "$app FAILED: row counts differ (<= saved with the dump, => restored)" }
+    "$app OK: $name, $($got.Count) tables match, restored in $([math]::Round($time.TotalSeconds, 1)) s"
+  } finally {
+    # 6. Remove the container and the decrypted files: they hold personal data. The key file is not touched.
+    docker ps -aq --filter "name=^$box$" | ForEach-Object { docker rm -f $_ | Out-Null }
+    Remove-Item -Recurse -Force $dir
+  }
+} }
 ```
 
-Compare `restored.counts` with the downloaded `.counts` file (they must be identical). If `gunzip` is not on the PC, use `7z` or `tar -xzOf`. Dumps from before the key was set have no `.age` suffix: skip step 1b for them. A dump with no `.counts` (or `.counts.age`) file in S3 is a finding: open an issue, because `backup.sh dump` uploads both.
+- **Success** is one line per app: `<app> OK: <file>, <n> tables match, restored in <n> s`. Write that line on the item. Anything else ends with `FAILED` and the step; the block then stops, and it has already removed the container and the decrypted files.
+- `no identity matched any of the recipients` means the key file is not the one that belongs to the server's `BACKUP_AGE_RECIPIENT`. `age-keygen -y <key file>` prints the public key of a file, to compare.
+- The warning `the encrypted file could be decrypted by a future quantum computer` is expected: the key is a classic one on purpose (see above).
+- If you took the key out of the password manager only for the drill, delete that file afterwards. Never paste the key, a dump or a count file anywhere.
+- `row counts differ` by a row or two in a busy table can be a write between the dump and the count. Run the drill with the next night's dump before you call it a failure.
+- A dump with no `.counts.age` file in S3, or a new `.sql.gz` without `.age`, is a finding: open an issue.
 
 `node scripts/restore-drill.mjs --dry-run` in the central repo prints the issue body that the next quarter will open.
 

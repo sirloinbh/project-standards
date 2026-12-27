@@ -41,13 +41,11 @@ Quarterly restore drill ${quarter}: prove that the newest off-server (S3) copy o
 The weekly restore check restores the newest **local** dump. Nothing else checks the S3 copy or runs the manual restore steps of [docs/runbooks/backup-restore.md](https://github.com/sirloinbh/project-standards/blob/main/docs/runbooks/backup-restore.md) on a schedule.
 
 ## Tasks
-Steps for each item below (runbook section "Quarterly drill"; this is a user step because it uses the personal AWS profile):
-1. List \`s3://<bucket>/<name>/\` with the personal profile and pick the newest \`.sql.gz.age\` (\`.sql.gz\` if it is not encrypted); download it and the \`.counts.age\` / \`.counts\` file with the same name.
-1b. Decrypt both with the private age key from the password manager or the offline copy: \`age -d -i <key file> -o <file> <file>.age\` (runbook "Encrypt the S3 copy"). Delete the key file afterwards. A \`.sql.gz\` object that is not \`.age\` after the key was set is a finding.
-2. Start a scratch database: \`docker run -d --rm --name drill-<name> -e POSTGRES_PASSWORD=drill -e POSTGRES_DB=restore_check ${postgresImage}\`.
-3. Restore: \`gunzip -c <file> | docker exec -i drill-<name> psql -q -v ON_ERROR_STOP=1 -U postgres -d restore_check\`. Note the time taken.
-4. Compare the row counts with the count file (the runbook has the query), then \`docker rm -f drill-<name>\`.
-5. Write the result on the item. If a step in the runbook was wrong or missing, fix the runbook in the same sitting.
+This is a user step: it uses the personal AWS profile and the private age key, which stays on your PC.
+1. Start Docker Desktop and have the private age key in a file on the PC.
+2. Open the runbook section "Quarterly drill", set the app names and the key path in its PowerShell block, and paste the block. It downloads the newest \`.sql.gz.age\` and \`.counts.age\`, decrypts them (\`age -d -i <key file>\`), restores into a scratch \`${postgresImage}\` container, compares the row counts, and removes the container and the decrypted files.
+3. Write the \`OK\` line, or the \`FAILED\` step, on the item. A new \`.sql.gz\` object that is not \`.age\` is a finding.
+4. If a step in the runbook was wrong or missing, fix the runbook in the same sitting.
 
 ${checklist}
 
