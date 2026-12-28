@@ -4,29 +4,54 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   createSender,
+  isPushServiceUrl,
   listSubscriptions,
+  MAX_SUBSCRIPTIONS_PER_USER,
   parseSubscription,
   pushPayload,
   registerPushRoutes,
   removeSubscription,
   saveSubscription,
-  sendToAll,
+  sendToUser,
   vapidFromEnv,
 } from '../../templates/web-push/backend/src/standard/web-push.ts';
 
+// A table keyed by (user, endpoint) that also applies the row-level security policy: a statement sees only the rows of
+// `app.user_id`, which lasts until the end of the transaction.
 function fakeDb() {
   const rows = new Map();
+  const statements = [];
   return {
     rows,
-    async query(text, values = []) {
-      if (text.startsWith('INSERT')) rows.set(values[0], { endpoint: values[0], p256dh: values[1], auth: values[2] });
-      else if (text.startsWith('DELETE')) rows.delete(values[0]);
-      else if (text.startsWith('SELECT')) return { rows: [...rows.values()] };
-      return { rows: [] };
+    statements,
+    async connect() {
+      let current;
+      const mine = () => [...rows.values()].filter((r) => r.user === current);
+      return {
+        release() {},
+        async query(text, values = []) {
+          statements.push({ text, values });
+          if (text.startsWith('SELECT set_config')) current = values[1];
+          else if (text === 'COMMIT' || text === 'ROLLBACK') current = undefined;
+          else if (text.startsWith('INSERT')) {
+            const [user, endpoint, p256dh, auth, limit] = values;
+            const key = `${user} ${endpoint}`;
+            if (user !== current) throw new Error('row-level security');
+            if (!rows.has(key) && mine().length >= limit) return { rows: [] };
+            rows.set(key, { user, endpoint, p256dh, auth });
+            return { rows: [{ endpoint }] };
+          } else if (text.startsWith('DELETE')) {
+            if (values[0] === current) rows.delete(`${values[0]} ${values[1]}`);
+          } else if (text.startsWith('SELECT')) {
+            return { rows: mine().filter((r) => r.user === values[0]) };
+          }
+          return { rows: [] };
+        },
+      };
     },
   };
 }
-const sub = (n) => ({ endpoint: `https://push.example.com/${n}`, keys: { p256dh: `p${n}`, auth: `a${n}` } });
+const sub = (n) => ({ endpoint: `https://fcm.googleapis.com/fcm/send/${n}`, keys: { p256dh: `p${n}`, auth: `a${n}` } });
 
 test('vapidFromEnv needs all three values', () => {
   assert.equal(vapidFromEnv({ VAPID_PUBLIC_KEY: 'a', VAPID_PRIVATE_KEY: 'b' }), undefined);
@@ -46,7 +71,7 @@ test('createSender sets the VAPID details once and sends with a TTL and a timeou
   const send = createSender({ publicKey: 'pub', privateKey: 'priv', subject: 'mailto:x@example.com' }, lib);
   await send(sub(1), '{}');
   assert.deepEqual(calls[0], ['vapid', 'mailto:x@example.com', 'pub', 'priv']);
-  assert.deepEqual(calls[1], ['send', 'https://push.example.com/1', '{}', { TTL: 21600, timeout: 10000 }]);
+  assert.deepEqual(calls[1], ['send', sub(1).endpoint, '{}', { TTL: 21600, timeout: 10000 }]);
 });
 
 test('pushPayload cuts long text and keeps the url on this origin', () => {
@@ -61,34 +86,59 @@ test('pushPayload cuts long text and keeps the url on this origin', () => {
 test('parseSubscription accepts a https subscription and refuses the rest', () => {
   assert.deepEqual(parseSubscription(sub(1)), sub(1));
   assert.equal(parseSubscription(null), undefined);
+  assert.equal(parseSubscription({ ...sub(1), endpoint: 'https://push.example.com/1' }), undefined);
   assert.equal(parseSubscription({ ...sub(1), endpoint: 'http://push.example.com/1' }), undefined);
   assert.equal(parseSubscription({ ...sub(1), endpoint: 'not a url' }), undefined);
   assert.equal(parseSubscription({ endpoint: sub(1).endpoint }), undefined);
   assert.equal(parseSubscription({ endpoint: sub(1).endpoint, keys: { p256dh: 'x' } }), undefined);
 });
 
-test('save, list and remove keep one row per endpoint', async () => {
-  const db = fakeDb();
-  await saveSubscription(db, sub(1));
-  await saveSubscription(db, sub(1));
-  await saveSubscription(db, sub(2));
-  assert.equal((await listSubscriptions(db)).length, 2);
-  await removeSubscription(db, sub(1).endpoint);
-  assert.deepEqual(await listSubscriptions(db), [sub(2)]);
+test('only the hosts of the browser push services are accepted', () => {
+  for (const url of ['https://fcm.googleapis.com/fcm/send/x', 'https://updates.push.services.mozilla.com/wpush/v2/x', 'https://web.push.apple.com/x', 'https://wns2-pn1p.notify.windows.com/w/?token=x']) {
+    assert.ok(isPushServiceUrl(url), url);
+  }
+  for (const url of ['https://10.0.0.1/x', 'https://localhost/x', 'https://fcm.googleapis.com.example.com/x', 'https://evilpush.apple.com/x', 'https://fcm.googleapis.com:8443/x', 'https://a:b@fcm.googleapis.com/x', 'http://fcm.googleapis.com/x']) {
+    assert.ok(!isPushServiceUrl(url), url);
+  }
 });
 
-test('sendToAll removes a gone subscription, counts a failure, and survives a stuck device', async () => {
+test('save, list and remove keep one row per user and endpoint, and name the user in every statement', async () => {
   const db = fakeDb();
-  for (const n of [1, 2, 3, 4]) await saveSubscription(db, sub(n));
+  await saveSubscription(db, 'a', sub(1));
+  await saveSubscription(db, 'a', sub(1));
+  await saveSubscription(db, 'a', sub(2));
+  assert.equal((await listSubscriptions(db, 'a')).length, 2);
+  await removeSubscription(db, 'a', sub(1).endpoint);
+  assert.deepEqual(await listSubscriptions(db, 'a'), [sub(2)]);
+  // Row-level security is skipped by some database roles, so the query itself must filter too.
+  for (const { text } of db.statements.filter((s) => /push_subscriptions/.test(s.text))) assert.match(text, /user_id/);
+  await assert.rejects(listSubscriptions(db, ''), /user id/);
+});
+
+test('a user cannot subscribe more devices than the cap, but a known one refreshes', async () => {
+  const db = fakeDb();
+  for (let n = 0; n < MAX_SUBSCRIPTIONS_PER_USER; n += 1) assert.equal(await saveSubscription(db, 'a', sub(n)), true);
+  assert.equal(await saveSubscription(db, 'a', sub(999)), false);
+  assert.equal(await saveSubscription(db, 'a', sub(0)), true);
+  assert.equal(await saveSubscription(db, 'b', sub(999)), true);
+});
+
+test('sendToUser removes a gone subscription, counts a failure, and survives a stuck device', async () => {
+  const db = fakeDb();
+  for (const n of [1, 2, 3, 4]) await saveSubscription(db, 'a', sub(n));
+  await saveSubscription(db, 'b', sub(9));
   const lines = [];
+  const asked = [];
   const send = async (target) => {
+    asked.push(target.endpoint);
     if (target.endpoint.endsWith('/2')) throw Object.assign(new Error('gone'), { statusCode: 410 });
-    if (target.endpoint.endsWith('/3')) throw new Error('boom https://push.example.com/3');
+    if (target.endpoint.endsWith('/3')) throw new Error('boom');
     if (target.endpoint.endsWith('/4')) return new Promise(() => {});
   };
-  const result = await sendToAll(db, send, { title: 'a', body: 'b' }, { timeoutMs: 20, log: (l) => lines.push(l) });
+  const result = await sendToUser(db, 'a', send, { title: 'a', body: 'b' }, { timeoutMs: 20, log: (l) => lines.push(l) });
   assert.deepEqual(result, { sent: 1, removed: 1, failed: 2 });
-  assert.equal((await listSubscriptions(db)).length, 3);
+  assert.ok(!asked.includes(sub(9).endpoint), "another user's device gets nothing");
+  assert.equal((await listSubscriptions(db, 'a')).length, 3);
   assert.equal(lines.length, 2);
 });
 
@@ -113,19 +163,28 @@ function fakeApp() {
   };
 }
 
-test('routes: config, subscribe, unsubscribe and test', async () => {
+test('routes: each user subscribes, tests and removes only their own devices', async () => {
   const db = fakeDb();
   const app = fakeApp();
   const sent = [];
   registerPushRoutes(app, { db, vapid: { publicKey: 'pub', privateKey: 'priv', subject: 'mailto:x@example.com' }, send: async (t) => sent.push(t.endpoint) });
+  const a = { user: { id: 'a' } };
+  const b = { user: { id: 'b' } };
   assert.deepEqual((await app.call('GET /api/push/config')).body, { enabled: true, publicKey: 'pub' });
-  assert.equal((await app.call('PUT /api/push/subscription', { body: { endpoint: 'x' } })).status, 400);
-  assert.equal((await app.call('PUT /api/push/subscription', { body: sub(1) })).status, 200);
-  assert.deepEqual((await app.call('POST /api/push/test')).body, { sent: 1, removed: 0, failed: 0 });
+  assert.equal((await app.call('PUT /api/push/subscription', { ...a, body: { endpoint: 'x' } })).status, 400);
+  assert.equal((await app.call('PUT /api/push/subscription', { ...a, body: { ...sub(1), endpoint: 'https://internal.example/x' } })).status, 400);
+  assert.equal((await app.call('PUT /api/push/subscription', { ...a, body: sub(1) })).status, 200);
+  assert.deepEqual((await app.call('POST /api/push/test', b)).body, { sent: 0, removed: 0, failed: 0 });
+  assert.deepEqual(sent, []);
+  assert.equal((await app.call('DELETE /api/push/subscription', { ...b, body: { endpoint: sub(1).endpoint } })).status, 200);
+  assert.deepEqual((await app.call('POST /api/push/test', a)).body, { sent: 1, removed: 0, failed: 0 });
   assert.deepEqual(sent, [sub(1).endpoint]);
-  assert.equal((await app.call('DELETE /api/push/subscription', { body: {} })).status, 400);
-  assert.equal((await app.call('DELETE /api/push/subscription', { body: { endpoint: sub(1).endpoint } })).status, 200);
-  assert.equal((await listSubscriptions(db)).length, 0);
+  assert.equal((await app.call('DELETE /api/push/subscription', { ...a, body: {} })).status, 400);
+  assert.equal((await app.call('DELETE /api/push/subscription', { ...a, body: { endpoint: sub(1).endpoint } })).status, 200);
+  assert.equal(db.rows.size, 0);
+  for (const key of ['PUT /api/push/subscription', 'DELETE /api/push/subscription', 'POST /api/push/test']) {
+    assert.equal((await app.call(key, { body: sub(1) })).status, 401, key);
+  }
 });
 
 test('routes: without VAPID keys push is off', async () => {
