@@ -486,15 +486,15 @@ test('a shared service is warned about a token tag on another service path (#182
   assert.match(found[0], /BILLING_API_TOKEN: .*belongs to shared-billing/);
 });
 
-test('an app-owned workflow with a tagged action or no permissions is reported (#1782)', () => {
+test('an app-owned workflow with a tagged action or no permissions is an error (#1782)', () => {
   const sha = 'a'.repeat(40);
   const clean = `name: x\npermissions:\n  contents: read\njobs:\n  a:\n    uses: sirloinbh/project-standards/.github/workflows/reusable-app-ci.yml@main\n  b:\n    steps:\n      - uses: actions/checkout@${sha} # v7.0.1\n      - uses: ./.github/actions/local\n      - uses: docker://alpine@sha256:${'b'.repeat(64)}\n      # - uses: actions/checkout@v4\n`;
   assert.deepEqual(checkWorkflowPins([{ file: '.github/workflows/ok.yml', text: clean }]), []);
   const loose = 'name: y\njobs:\n  a:\n    permissions:\n      contents: read\n    steps:\n      - uses: actions/checkout@v4\n      - name: node\n        uses: "actions/setup-node@v4"\n      - uses: docker://alpine:3\n';
   const found = checkWorkflowPins([{ file: '.github/workflows/y.yml', text: loose }]);
   assert.equal(found.length, 4);
-  assert.match(found[0], /y\.yml:7: actions\/checkout@v4/);
-  assert.match(found[1], /y\.yml:9: actions\/setup-node@v4/);
-  assert.match(found[2], /y\.yml:10: docker:\/\/alpine:3/);
-  assert.match(found[3], /top-level permissions/);
+  assert.deepEqual(found.map((p) => p.group), Array(4).fill('workflow'));
+  assert.deepEqual(found.map((p) => p.path), ['.github/workflows/y.yml:7', '.github/workflows/y.yml:9', '.github/workflows/y.yml:10', '.github/workflows/y.yml']);
+  assert.match(found[0].message, /^actions\/checkout@v4 /);
+  assert.match(found[3].message, /top-level permissions/);
 });
