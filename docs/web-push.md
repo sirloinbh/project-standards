@@ -4,8 +4,8 @@ The shared way for an app to remind the owner, for example a routine check-in, a
 
 | File | What it does |
 |---|---|
-| `backend/src/standard/web-push.ts` | VAPID keys from the environment, the `push_subscriptions` table SQL, save, list and remove per user, `sendToUser` with a per-device deadline that deletes a gone subscription (404, 410), `isPushServiceUrl`, and the routes `GET /api/push/config`, `PUT` and `DELETE /api/push/subscription`, `POST /api/push/test` |
-| `frontend/src/lib/web-push.ts` | `pushSupported`, `pushConfig`, `enablePush`, `disablePush`, `pushSubscribed`, `sendTestPush` for a settings screen |
+| `backend/src/standard/web-push.ts` | VAPID keys from the environment, the `push_subscriptions` table SQL, save, list and remove per user, `sendToUser` with a per-device deadline that deletes a gone subscription (404, 410), `isPushServiceUrl`, `removeAllSubscriptions`, and the routes `GET /api/push/config`, `PUT` and `DELETE /api/push/subscription`, `DELETE /api/push/subscriptions`, `POST /api/push/test` |
+| `frontend/src/lib/web-push.ts` | `pushSupported`, `pushConfig`, `enablePush`, `disablePush`, `pushSubscribed`, `disablePushEverywhere`, `sendTestPush` for a settings screen |
 
 The service worker already handles `push` and `notificationclick` (`sw.js`, [pwa.md](pwa.md)); its payload is `{ title, body, url }`, which `pushPayload` writes (the url stays on the app's origin).
 
@@ -26,7 +26,7 @@ The service worker already handles `push` and `notificationclick` (`sw.js`, [pwa
    The key pair is shared by every app (the browser ties a subscription to the key, and an app has its own origin and table, so sharing is safe). Creating and storing the pair is a user step: generate it once with `web-push generate-vapid-keys`.
 4. In the backend (`import { sendNotification, setVapidDetails } from 'web-push'`; the package has no default export in ESM): `const vapid = vapidFromEnv(); const send = vapid ? createSender(vapid, { sendNotification, setVapidDetails }) : undefined;` then `registerPushRoutes(app, { db: pool, vapid, send })` under `/api` after the auth middleware.
 5. A job names the user it sends to (today the owner, `OWNER_USER_ID`). Send from a job (pg-boss `schedule` with a cron and the `Asia/Seoul` time zone, [jobs.md](jobs.md)), not from `setInterval`: `await sendToUser(pool, ownerUserId, send, { title, body, url })`. A job must be safe to run twice ([ADR-0018](adr/0018-job-runner-pg-boss.md)): keep a "last sent" marker per day in `app_settings`.
-6. In the frontend: a settings section with the `lib/web-push.ts` functions (enable, disable, test button). On iOS the app must be on the home screen first.
+6. In the frontend: a settings section with the `lib/web-push.ts` functions (enable, disable, "turn off on all devices", test button). On iOS the app must be on the home screen first.
 
 ## One user per subscription
 
@@ -34,6 +34,12 @@ The service worker already handles `push` and `notificationclick` (`sw.js`, [pwa
 - The routes take the user from `req.user.id` and answer 401 without one. The test route reaches only the caller's devices.
 - Only the hosts of the browser push services are accepted (`PUSH_SERVICE_HOSTS`), and one user can subscribe at most 20 devices (`MAX_SUBSCRIPTIONS_PER_USER`). An app with its own subscription route uses `isPushServiceUrl` and the same cap.
 - An app with `AUTH_MODE=open` in shared-auth must have this module and the migration first.
+
+## Sign-out and lost devices
+
+- "Sign out" in the account menu first unsubscribes this device and removes its row (`push-sign-out.ts`, synced with the sign-in screen). It waits at most 2 seconds, so an unreachable server never blocks the sign-out.
+- For a lost or shared device, `DELETE /api/push/subscriptions` (`disablePushEverywhere()`) removes every device of the user from any signed-in device; `{ keepThisDevice: true }` keeps the current one.
+- Not covered: a session that expires, or a sign-out on the account center at `auth.<domain>`, leaves the subscription. Use "turn off on all devices".
 
 ## Migrating an existing table (home, news-digest)
 

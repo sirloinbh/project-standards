@@ -10,11 +10,13 @@ import {
   parseSubscription,
   pushPayload,
   registerPushRoutes,
+  removeAllSubscriptions,
   removeSubscription,
   saveSubscription,
   sendToUser,
   vapidFromEnv,
 } from '../../templates/web-push/backend/src/standard/web-push.ts';
+import { stopPushBeforeSignOut } from '../../templates/ui/frontend/src/push-sign-out.ts';
 
 // A table keyed by (user, endpoint) that also applies the row-level security policy: a statement sees only the rows of
 // `app.user_id`, which lasts until the end of the transaction.
@@ -40,6 +42,10 @@ function fakeDb() {
             if (!rows.has(key) && mine().length >= limit) return { rows: [] };
             rows.set(key, { user, endpoint, p256dh, auth });
             return { rows: [{ endpoint }] };
+          } else if (text.startsWith('DELETE') && text.includes('IS DISTINCT FROM')) {
+            const gone = mine().filter((r) => r.user === values[0] && r.endpoint !== values[1]);
+            for (const r of gone) rows.delete(`${r.user} ${r.endpoint}`);
+            return { rows: gone };
           } else if (text.startsWith('DELETE')) {
             if (values[0] === current) rows.delete(`${values[0]} ${values[1]}`);
           } else if (text.startsWith('SELECT')) {
@@ -193,4 +199,63 @@ test('routes: without VAPID keys push is off', async () => {
   assert.deepEqual((await app.call('GET /api/push/config')).body, { enabled: false, publicKey: null });
   assert.equal((await app.call('PUT /api/push/subscription', { body: sub(1) })).status, 503);
   assert.equal((await app.call('POST /api/push/test')).status, 503);
+});
+
+const routesOf = (db) => {
+  const routes = {};
+  const add = (method) => (path, handler) => {
+    routes[`${method} ${path}`] = handler;
+  };
+  registerPushRoutes({ get: add('GET'), put: add('PUT'), delete: add('DELETE'), post: add('POST') }, { db, vapid: { publicKey: 'p', privateKey: 'k', subject: 'mailto:x@example.com' } });
+  return async (route, user, body) => {
+    const res = { code: 200, status(code) { this.code = code; return this; }, json(value) { this.body = value; return this; } };
+    await routes[route]({ user: user ? { id: user } : undefined, body }, res, (error) => { throw error; });
+    return res;
+  };
+};
+
+test('one call removes every device of the caller, or all but the one in hand (#1832)', async () => {
+  const db = fakeDb();
+  for (const [user, n] of [['u1', 1], ['u1', 2], ['u1', 3], ['u2', 4]]) await saveSubscription(db, user, sub(n));
+  const call = routesOf(db);
+  assert.equal((await call('DELETE /api/push/subscriptions', undefined, {})).code, 401);
+  assert.equal((await call('DELETE /api/push/subscriptions', 'u1', { except: 5 })).code, 400);
+  assert.deepEqual((await call('DELETE /api/push/subscriptions', 'u1', { except: sub(2).endpoint })).body, { removed: 2 });
+  assert.deepEqual(await listSubscriptions(db, 'u1'), [sub(2)]);
+  assert.equal(await removeAllSubscriptions(db, 'u1'), 1);
+  assert.deepEqual(await listSubscriptions(db, 'u1'), []);
+  assert.deepEqual(await listSubscriptions(db, 'u2'), [sub(4)]);
+});
+
+const withBrowser = async (subscription, fetchImpl, run) => {
+  const before = { navigator: Object.getOwnPropertyDescriptor(globalThis, 'navigator'), fetch: globalThis.fetch };
+  const serviceWorker = { getRegistration: async () => ({ pushManager: { getSubscription: async () => subscription } }) };
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { serviceWorker } });
+  globalThis.fetch = fetchImpl;
+  try {
+    await run();
+  } finally {
+    Object.defineProperty(globalThis, 'navigator', before.navigator);
+    globalThis.fetch = before.fetch;
+  }
+};
+
+test("signing out removes this device's row and unsubscribes it (#1832)", async () => {
+  const db = fakeDb();
+  await saveSubscription(db, 'u1', sub(1));
+  await saveSubscription(db, 'u1', sub(2));
+  const call = routesOf(db);
+  let unsubscribed = false;
+  const subscription = { endpoint: sub(1).endpoint, unsubscribe: async () => { unsubscribed = true; } };
+  const server = async (url, init) => call(`${init.method} ${url}`, 'u1', JSON.parse(init.body));
+  await withBrowser(subscription, server, () => stopPushBeforeSignOut());
+  assert.equal(unsubscribed, true);
+  assert.deepEqual(await listSubscriptions(db, 'u1'), [sub(2)]);
+});
+
+test('a server that does not answer, or a failing browser, does not block the sign-out (#1832)', async () => {
+  const subscription = { endpoint: sub(1).endpoint, unsubscribe: async () => true };
+  await withBrowser(subscription, () => new Promise(() => {}), () => stopPushBeforeSignOut(20));
+  await withBrowser({ endpoint: 'x', unsubscribe: async () => { throw new Error('no'); } }, async () => { throw new Error('offline'); }, () => stopPushBeforeSignOut(20));
+  await withBrowser(null, async () => assert.fail('no request without a subscription'), () => stopPushBeforeSignOut(20));
 });
