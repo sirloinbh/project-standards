@@ -89,3 +89,36 @@ test('nginx writes the placeholder, not the token, for the request and the Refer
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// The whole generated host config, as nginx reads it: throwaway certificates, a temporary folder and unprivileged ports.
+const openssl = spawnSync('openssl', ['version']).status === 0;
+test('nginx -t accepts the whole generated proxy config', { skip: !(nginx && openssl) && 'nginx or openssl not found' }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'proxy-nginx-'));
+  try {
+    const key = path.join(dir, 'key.pem');
+    const cert = path.join(dir, 'cert.pem');
+    const made = spawnSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=example.com', '-keyout', key, '-out', cert], { encoding: 'utf8' });
+    assert.equal(made.status, 0, made.stderr);
+    const generated = renderProxy(loadAll(root).data, { domain: 'example.com' }).find((f) => f.path === 'nginx/apps.conf').content;
+    // `http2 on` needs nginx 1.25.1; the runner's nginx can be older, and the server runs the version of versions.json.
+    const version = /nginx\/(\d+)\.(\d+)\.(\d+)/.exec(spawnSync('nginx', ['-v'], { encoding: 'utf8' }).stderr).slice(1).map(Number);
+    const hasHttp2 = version[0] > 1 || version[1] > 25 || (version[1] === 25 && version[2] >= 1);
+    const apps = generated
+      .replace(/\/etc\/letsencrypt\/live\/[^/]+\/fullchain\.pem/g, cert)
+      .replace(/\/etc\/letsencrypt\/live\/[^/]+\/privkey\.pem/g, key)
+      .replace(/\/etc\/nginx\/allow\//g, `${dir}/`)
+      .replace(/\/var\/log\/nginx\//g, `${dir}/`)
+      .replace(/listen (\d+)/g, (_, port) => `listen 127.0.0.1:${20000 + (Number(port) % 10000)}`)
+      .replace(/^ *http2 on;\n/gm, (line) => (hasHttp2 ? line : ''));
+    assert.ok(apps.includes('limit_req zone=perip_req') && apps.includes(SECRET_ACCESS_LOG.split(' ').at(-1)), 'the limits and the masked log are in it');
+    fs.writeFileSync(path.join(dir, 'apps.conf'), apps);
+    const temp = ['client_body', 'proxy', 'fastcgi', 'uwsgi', 'scgi'].map((t) => `${t}_temp_path ${dir}/${t};`).join('\n');
+    const conf = path.join(dir, 'nginx.conf');
+    fs.writeFileSync(conf, `pid ${dir}/pid;\nevents {}\nhttp {\n${temp}\naccess_log off;\ninclude ${dir}/apps.conf;\n}\n`);
+    const checked = spawnSync('nginx', ['-t', '-p', dir, '-c', conf, '-e', `${dir}/error.log`], { encoding: 'utf8' });
+    assert.equal(checked.status, 0, checked.stderr);
+    assert.doesNotMatch(checked.stderr, /\[warn\]/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

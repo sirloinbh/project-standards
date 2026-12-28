@@ -138,6 +138,25 @@ geo $admin_allowed {
 
 `;
 
+// Per-address limits (sirloinbh/shared-security#88): this nginx is the one public entry point. They are wide enough for a
+// page load and for several people behind one address; the sign-in host gets a lower request rate. nginx counts each HTTP/2
+// request in flight as a connection.
+const AUTH_SERVICE = 'shared-auth';
+const LIMITS = `# Per-address limits and client timeouts for every server below.
+limit_conn_zone $binary_remote_addr zone=perip_conn:10m;
+limit_req_zone $binary_remote_addr zone=perip_req:10m rate=50r/s;
+limit_req_zone $binary_remote_addr zone=perip_auth:10m rate=10r/s;
+limit_conn perip_conn 100;
+limit_req zone=perip_req burst=200 nodelay;
+limit_conn_status 429;
+limit_req_status 429;
+client_header_timeout 15s;
+client_body_timeout 30s;
+`;
+// A limit_req in a server replaces the one above for that server.
+const authLimit = `  limit_req zone=perip_auth burst=60 nodelay;
+`;
+
 function nginxConf(domain, apps, origins = []) {
   const hasAdmin = apps.some((a) => a.name === ADMIN_SERVICE);
   const server = (app) => app.name === ADMIN_SERVICE ? adminServer(app) : `# ${app.name} (slot ${app.slot})
@@ -147,7 +166,7 @@ server {
   server_name ${app.host};
   # The app's own nginx sends nosniff and Referrer-Policy; HSTS belongs to the HTTPS layer.
   add_header Strict-Transport-Security "max-age=31536000" always;
-
+${app.name === AUTH_SERVICE ? authLimit : ''}
   location / {
 ${proxyHeaders(app)}
   }
@@ -169,6 +188,7 @@ ssl_session_cache shared:SSL:10m;
 ssl_session_timeout 1d;
 server_tokens off;
 
+${LIMITS}
 ${maps && `${maps}\n`}${hasAdmin ? adminGeo : ''}# A name that is not an app gets nothing: no redirect, no certificate.
 server {
   listen 80 default_server;

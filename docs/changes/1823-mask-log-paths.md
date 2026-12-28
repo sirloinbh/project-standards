@@ -20,5 +20,5 @@ Regenerate and copy the proxy files for the host proxy part.
 
 ## Checks
 
-- `node --test scripts/test/secret-paths.test.mjs scripts/test/backend-http.test.mjs scripts/test/deploy-report-errors.test.mjs`; the test that runs a real nginx runs on CI
+- `node --test scripts/test/secret-paths.test.mjs scripts/test/backend-http.test.mjs scripts/test/deploy-report-errors.test.mjs`; the tests that run a real nginx (the masked log, and `nginx -t` on the whole generated proxy config with throwaway certificates) run on CI
 - `npm run check`

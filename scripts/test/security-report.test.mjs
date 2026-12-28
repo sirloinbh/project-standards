@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { mapLimit } from '../lib/github-app.mjs';
 import { collectAll, collectKind, overdueCritical, renderReport, sortAlerts } from '../lib/security-report.mjs';
-import { reportRepos } from '../security-report.mjs';
+import { PRIVATE_REPO, reportRepos, run } from '../security-report.mjs';
 
 const now = new Date('2026-12-15T00:00:00Z');
 const dep = (number, severity, created) => ({ number, created_at: created, html_url: `https://x/${number}`, security_advisory: { severity, summary: `dep ${number}` } });
@@ -64,4 +64,43 @@ test('a title with a pipe or a backslash cannot break the table row', () => {
   const alert = { kind: 'dependabot', repo: 'o/a', number: 1, severity: 'high', createdAt: '2026-12-10T00:00:00Z', url: 'https://x/1', title: 'a|b\\c' };
   const { markdown } = renderReport([{ repo: 'o/a', results: { dependabot: [alert], 'code-scanning': [], 'secret-scanning': [] } }], now);
   assert.match(markdown, /a\\\|b\\\\c/);
+});
+
+const secretAlerts = async (_m, path) => (path.includes('/secret-scanning/') ? [{ number: 7, created_at: '2026-11-01T00:00:00Z', html_url: 'https://x/hidden-link', secret_type: 'HIDDEN-TITLE' }] : []);
+
+async function runWith({ alertsApi = secretAlerts, existing = [], failing = false } = {}) {
+  const lines = [];
+  const writes = [];
+  const gh = async (method, path, body) => {
+    if (failing) throw new Error(`HIDDEN-ERROR ${path}`);
+    if (method === 'GET') return existing;
+    writes.push({ method, path, body });
+    return {};
+  };
+  const code = await run({ alertsApi, repos: ['o/hidden-repo'], privateClient: async () => gh, print: (l) => lines.push(l), now });
+  return { code, output: lines.join('\n'), writes };
+}
+
+test('the public output is a neutral line and the list goes to the private repo', async () => {
+  const { code, output, writes } = await runWith();
+  assert.equal(code, 1);
+  assert.equal(output, '::error::security report: fail (see the private report)');
+  assert.equal(writes[0].path, `/repos/${PRIVATE_REPO}/issues`);
+  assert.match(writes[0].body.body, /o\/hidden-repo \| secret-scanning \| \[#7 HIDDEN-TITLE\]\(https:\/\/x\/hidden-link\)/);
+});
+
+test('an existing report issue is updated, with a comment only for overdue alerts', async () => {
+  const existing = [{ number: 5, title: 'Daily security report' }];
+  const overdue = await runWith({ existing });
+  assert.deepEqual(overdue.writes.map((w) => `${w.method} ${w.path.split('/issues/')[1]}`), ['PATCH 5', 'POST 5/comments']);
+  const clean = await runWith({ existing, alertsApi: async () => [] });
+  assert.equal(clean.code, 0);
+  assert.equal(clean.output, 'security report: pass');
+  assert.deepEqual(clean.writes.map((w) => w.method), ['PATCH']);
+});
+
+test('a failed private write fails the run without printing anything from the report', async () => {
+  const { code, output } = await runWith({ failing: true });
+  assert.equal(code, 1);
+  assert.equal(output, '::error::security report: fail (the private report could not be written)');
 });

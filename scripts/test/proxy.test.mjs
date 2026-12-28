@@ -171,3 +171,25 @@ test('a public origin port that is a registry port or used twice is refused', ()
   twice.projects.projects.find((p) => p.name === 'study-log').service.publicOrigin = { port: 8443, path: '/x', method: 'GET' };
   assert.throws(() => renderProxy(twice, { domain }), /used by two apps/);
 });
+
+test('every server has per-address connection and request limits and shorter client timeouts, lower for the sign-in', () => {
+  const head = conf.slice(0, conf.indexOf('server {'));
+  for (const line of [
+    'limit_conn_zone $binary_remote_addr zone=perip_conn:10m;',
+    'limit_req_zone $binary_remote_addr zone=perip_req:10m rate=50r/s;',
+    'limit_conn perip_conn 100;',
+    'limit_req zone=perip_req burst=200 nodelay;',
+    'limit_conn_status 429;',
+    'limit_req_status 429;',
+    'client_header_timeout 15s;',
+    'client_body_timeout 30s;',
+  ])
+    assert.ok(head.includes(line), line);
+  assert.match(head, /zone=perip_auth:10m rate=10r\/s;/);
+  const blocks = conf.split(/\n\n(?=# )/);
+  const auth = blocks.find((b) => b.includes(`server_name auth.${domain};`));
+  assert.match(auth, /limit_req zone=perip_auth burst=60 nodelay;/);
+  // Only the sign-in overrides the request limit; no server drops the connection limit or the timeouts.
+  assert.equal(conf.split('limit_req zone=').length - 1, 2);
+  assert.equal(conf.split('limit_conn perip_conn').length - 1, 1);
+});

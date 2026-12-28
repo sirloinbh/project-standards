@@ -17,3 +17,7 @@
 ## Not done
 
 - The report is not yet fed to the shared-security event store (#1604); it lands in the job summary only.
+
+## Changed later
+
+The report no longer goes to the job summary or an artifact: see `85-private-security-report.md`.
