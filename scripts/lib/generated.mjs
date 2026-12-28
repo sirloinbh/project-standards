@@ -18,6 +18,11 @@ const KINDS = {
       ...activeApps(data).map((p) => `  [${quote(p.name)}, ${p.ports.api}],`),
       '];',
       '',
+      '// Who may use each app: shared-ai offers a user who is not the owner no tool of an owner-only app (sirloinbh/shared-ai#107).',
+      "export const APP_MODES: Readonly<Record<string, 'open' | 'owner-only'>> = {",
+      ...activeApps(data).map((p) => `  ${quote(p.name)}: ${quote(p.auth?.mode ?? 'open')},`),
+      '};',
+      '',
     ].join('\n'),
   // shared-auth: who may sign in to which app, by subdomain (#1816). Sites are listed in the same shape.
   'auth-apps-ts': (data) =>

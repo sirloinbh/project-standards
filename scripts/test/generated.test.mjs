@@ -68,3 +68,10 @@ test('the generated file may sit under a neverTouch pattern only through neverTo
 test('an unknown generated kind is an error', () => {
   assert.throws(() => renderGeneratedFiles({ generatedFiles: { 'x.txt': 'nope' } }, data), /unknown kind "nope"/);
 });
+
+test('shared-ai gets the access mode of every app it can call (sirloinbh/shared-ai#107)', () => {
+  const [file] = planned('shared-ai').filter((f) => f.path === 'backend/src/apps.generated.ts');
+  const modes = file.content.split('APP_MODES')[1];
+  const apps = data.projects.projects.filter((p) => p.status === 'active');
+  for (const p of apps) assert.ok(modes.includes(`  '${p.name}': '${p.auth?.mode ?? 'open'}',`), p.name);
+});
