@@ -85,3 +85,11 @@ test('the report adds sign-in counts only when the api logs have sign-in lines, 
 
   assert.match(reportRun([], { logs: signInLine('refused_not_allowed') + '\n' }).notify, /^ping\|report\|ok\|.* errors=0 signins=0 refused=1 /, 'refusals do not fail the day');
 });
+
+test('a token or id in an error path is not sent off the server (#1823)', { skip: !has('bash') && 'bash not found' }, () => {
+  const token = 'Zm9vYmFyMTIzNDU2Nzg5MGFiY2RlZmdoaWprbG1ubw';
+  const logs = [errLine('req-1', 500, `/api/share/${token}`), errLine('req-2', 500, '/api/recurring-transactions/12'), errLine('req-3', 500, '/api/share/[token]')].join('\n') + '\n';
+  const run = reportRun([], { logs });
+  assert.ok(!run.notify.includes(token));
+  assert.match(run.notify, /\[req-1 500 \/api\/share\/\[redacted\], req-2 500 \/api\/recurring-transactions\/12, req-3 500 \/api\/share\/\[token\]\]/);
+});

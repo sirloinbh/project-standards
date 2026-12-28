@@ -189,6 +189,11 @@
                 "method": { "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"], "description": "The only HTTP method passed through (HEAD is allowed with GET by nginx)" }
               }
             },
+            "secretPaths": {
+              "type": "array",
+              "items": { "type": "string", "pattern": "^(/[A-Za-z0-9_-]+)*/:[A-Za-z]+(/[A-Za-z0-9_-]+)*$" },
+              "description": "Paths with one secret segment, such as /api/share/:token. The app's nginx and the host proxy log the segment as [name]; the app passes the same patterns to createRequestLog (#1823)"
+            },
             "apiTimeoutSec": { "type": "integer", "minimum": 60, "maximum": 600, "description": "Seconds the shared host proxy waits for a slow /api/ call (nginx proxy_read_timeout and proxy_send_timeout on that app's /api/ location). Optional; without it the nginx default of 60 s applies. Set it to the API's own time budget plus a margin (#1114)" }
           }
         },

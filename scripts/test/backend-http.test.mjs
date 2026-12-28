@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { EventEmitter } from 'node:events';
-import { createErrorHandler, errorHandler, HttpError, ID_PATTERN, MAX_ISSUES, notFound, parseId, requestLog, serviceDate } from '../../templates/app/backend/src/standard/http.ts';
+import { createErrorHandler, createRequestLog, errorHandler, HttpError, ID_PATTERN, loggedPath, MAX_ISSUES, notFound, parseId, requestLog, serviceDate } from '../../templates/app/backend/src/standard/http.ts';
 
 function fakeResponse() {
   const res = Object.assign(new EventEmitter(), { statusCode: 0, body: undefined, locals: {}, headers: {}, writableFinished: true });
@@ -269,4 +269,25 @@ test('requestLog on a real server: a client that hangs up before the handler ans
   const byPath = Object.fromEntries(lines.map((l) => [l.path, l]));
   assert.deepEqual([byPath['/ok'].status, byPath['/ok'].level, byPath['/ok'].aborted], [200, 'info', undefined]);
   assert.deepEqual([byPath['/slow'].status, byPath['/slow'].level, byPath['/slow'].aborted], [499, 'warn', true]);
+});
+
+test('a masked route logs a placeholder for its secret segment (#1823)', () => {
+  const mask = ['/api/share/:token'];
+  assert.equal(loggedPath('/api/share/s3cret-Token_1', mask), '/api/share/[token]');
+  assert.equal(loggedPath('/API/Share/s3cret/?x=1', mask), '/API/Share/[token]/');
+  assert.equal(loggedPath('/api/share/s3cret/items', mask), '/api/share/[token]/items');
+  assert.equal(loggedPath('/api/share-links/4', mask), '/api/share-links/4');
+  assert.equal(loggedPath('/api/share', mask), '/api/share');
+  assert.equal(loggedPath('/api/share/abc'), '/api/share/abc', 'no mask, no change');
+  const lines = [];
+  const original = console.log;
+  console.log = (line) => lines.push(line);
+  try {
+    const res = { locals: {}, statusCode: 200, writableFinished: true, setHeader() {}, on: (_event, done) => done() };
+    createRequestLog({ mask })({ method: 'GET', originalUrl: '/api/share/s3cret', get: () => undefined }, res, () => {});
+  } finally {
+    console.log = original;
+  }
+  assert.equal(JSON.parse(lines[0]).path, '/api/share/[token]');
+  assert.ok(!lines[0].includes('s3cret'));
 });

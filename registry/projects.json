@@ -526,7 +526,8 @@
       },
       "service": {
         "domain": null,
-        "subdomain": "dev-career-portfolio"
+        "subdomain": "dev-career-portfolio",
+        "secretPaths": ["/api/share/:token", "/share/:token"]
       },
       "aws": {
         "prefix": null
