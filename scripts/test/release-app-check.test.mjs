@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { appMatrix, appSteps, checkApp, cloneEnv, KNIP_ENV, makeClone, pinChanged, scrub, summary, takeCloneToken, verifyRelease } from '../release-app-check.mjs';
+import { appMatrix, appSteps, checkApp, cloneEnv, KNIP_ENV, makeClone, pinChanged, PRIVATE_APPS, scrub, summary, takeCloneToken, verifyRelease } from '../release-app-check.mjs';
 import { loadAll } from '../lib/registry.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -212,6 +212,29 @@ test('no workflow job with the sync App key installs packages or runs app code',
     const jobs = fs.readFileSync(path.join(dir, name), 'utf8').split(/^jobs:$/m)[1]?.split(/^ {2}(?=[\w-]+:\s*$)/m) ?? [];
     for (const job of jobs.filter((j) => j.includes('SYNC_APP_PRIVATE_KEY'))) {
       assert.doesNotMatch(job, /\bnpm (ci|install|run|test|exec)\b(?! check)|release-app-check\.mjs --app/, `${name}: ${job.split(':')[0]}`);
+    }
+  }
+});
+
+test('a private app shows pass or fail and the step name, never its output or an error message', () => {
+  assert.deepEqual(PRIVATE_APPS, ['job-hunt']);
+  const workflow = fs.readFileSync(path.join(root, '.github/workflows/design-system-release-check.yml'), 'utf8');
+  for (const app of PRIVATE_APPS) assert.ok(workflow.includes(`matrix.app == '${app}'`), 'the workflow gives the read token to the same apps');
+  const fail = (args) => ({ ok: false, output: `HIDDEN-SOURCE ${args.join(' ')}` });
+  for (const [options, step] of [
+    [{ run: (command, args) => (args.includes('lint') ? fail(args) : { ok: true, output: '' }) }, 'lint'],
+    [{ run: () => { throw new Error('HIDDEN-SOURCE'); } }, 'install'],
+    [{ clone: () => { throw new Error('HIDDEN-SOURCE'); } }, 'clone'],
+  ]) {
+    const { work, clone } = fixture();
+    try {
+      const result = checkApp({ data, app: 'job-hunt', work, clone, ...options });
+      assert.deepEqual(result, { app: 'job-hunt', ok: false, step });
+      const text = summary({ pin: { version: '1.0.0' }, result });
+      assert.ok(!text.includes('HIDDEN'), text);
+      assert.match(text, new RegExp(`job-hunt: failed\\n\\nFailed at \\*\\*${step}\\*\\*`));
+    } finally {
+      fs.rmSync(work, { recursive: true, force: true });
     }
   }
 });

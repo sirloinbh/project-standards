@@ -105,34 +105,48 @@ export function takeCloneToken(env = process.env) {
   return token;
 }
 
+/** Apps whose repo is private. This repo's logs and summaries are public, so their results show the step name only. */
+export const PRIVATE_APPS = ['job-hunt'];
+
 /**
  * Renders this checkout's sync files for one app into a fresh clone and runs the app steps (install, format check, lint, frontend typecheck and tests,
  * and knip where the app makes it strict).
- * Returns { app, ok, step?, tail? }; `step` and `tail` (the end of the output) name why it failed.
+ * Returns { app, ok, step?, tail? }; `step` and `tail` (the end of the output) name why it failed. A private app has no `tail`:
+ * output and error messages can quote its files.
  */
 export function checkApp({ data, app, work, clone = defaultClone, run = defaultRun, centralSha = '0'.repeat(40) }) {
   const target = data.sync.targets.find((t) => t.project === app);
   if (!target) throw new Error(`unknown app: ${app}`);
-  const dir = path.join(work, app);
-  clone(target.repo, dir);
-  const read = (rel) => (fs.existsSync(path.join(dir, rel)) ? fs.readFileSync(path.join(dir, rel), 'utf8') : null);
-  const plan = planTarget({ root, data, target, centralSha, readExisting: read });
-  for (const file of plan.files) {
-    fs.mkdirSync(path.dirname(path.join(dir, file.path)), { recursive: true });
-    fs.writeFileSync(path.join(dir, file.path), file.content);
+  const hidden = PRIVATE_APPS.includes(app);
+  let step = 'clone';
+  try {
+    const dir = path.join(work, app);
+    clone(target.repo, dir);
+    step = 'render';
+    const read = (rel) => (fs.existsSync(path.join(dir, rel)) ? fs.readFileSync(path.join(dir, rel), 'utf8') : null);
+    const plan = planTarget({ root, data, target, centralSha, readExisting: read });
+    for (const file of plan.files) {
+      fs.mkdirSync(path.dirname(path.join(dir, file.path)), { recursive: true });
+      fs.writeFileSync(path.join(dir, file.path), file.content);
+    }
+    const project = data.projects.projects.find((p) => p.name === app);
+    for (const [name, [command, args], env] of appSteps(project)) {
+      step = name;
+      const result = run(command, args, dir, env);
+      if (!result.ok) return { app, ok: false, step, ...(hidden ? {} : { tail: result.output.trim().split('\n').slice(-TAIL_LINES).join('\n') }) };
+    }
+    return { app, ok: true };
+  } catch (error) {
+    if (hidden) return { app, ok: false, step };
+    throw error;
   }
-  const project = data.projects.projects.find((p) => p.name === app);
-  for (const [step, [command, args], env] of appSteps(project)) {
-    const result = run(command, args, dir, env);
-    if (!result.ok) return { app, ok: false, step, tail: result.output.trim().split('\n').slice(-TAIL_LINES).join('\n') };
-  }
-  return { app, ok: true };
 }
 
 /** Markdown for the job summary. */
 export function summary({ pin, result }) {
   const head = `### design-system v${pin.version} on ${result.app}: ${result.ok ? 'passed' : 'failed'}`;
   if (result.ok) return `${head}\n\nThe app installs, passes its format check and lint, typechecks, and passes its frontend tests (and knip where strict) with this release.\n`;
+  if (result.tail === undefined) return `${head}\n\nFailed at **${result.step}**. The output of a private app is not shown here: run that step in a local clone.\n`;
   return `${head}\n\nFailed at **${result.step}**. The end of its output:\n\n\`\`\`\n${result.tail}\n\`\`\`\n\nFix the release in design-system (or add the app change a major release needs) before the pin moves.\n`;
 }
 
