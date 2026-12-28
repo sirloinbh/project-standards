@@ -131,7 +131,10 @@
           "additionalProperties": false,
           "required": ["mode"],
           "description": "Who may use the app once shared-auth is open to sign-ups (ADR-0033, #1592). Absent means open.",
-          "properties": { "mode": { "enum": ["open", "owner-only"], "description": "open: any signed-in user. owner-only: only the owner role; a user gets 403" } }
+          "properties": {
+            "mode": { "enum": ["open", "owner-only"], "description": "open: any signed-in user. owner-only: only the owner role; a user gets 403" },
+            "sensitive": { "type": "boolean", "description": "The app holds health or body data, so shared-auth also asks for the sensitive-data consent" }
+          }
         },
         "slot": { "type": "integer", "minimum": 1, "maximum": 99, "description": "Never reassigned, even after retirement" },
         "status": { "enum": ["active", "retired"] },
