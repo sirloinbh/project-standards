@@ -32,6 +32,7 @@
    - Spend comes from the jobs' own records: shared-ai's `ai_usage` for B, and the `usage` field of each response for A. Cost uses a price table kept in config. The Console Cost page stays the bill (ADR-0019).
 4. **Cycle dates are settings, not secrets.** `CLAUDE_CREDIT_BUDGET_USD` and `CLAUDE_CREDIT_CYCLE_DAY` (day of the month the credit renews, Asia/Seoul) per consumer. B: 200 and 20. A: 200 and the day the owner reads from the company Console (until then the 1st).
 5. **Claude is used in every report**, including the daily brief (this replaces ADR-0035 decision 5 and its "Claude in every report" row). The template figures stay the source of truth; the Claude text is added on top.
+6. **Audit security findings are not published** (sirloinbh/shared-security#87). Most audited repos and the workflow log of this repo are public. A finding of type security, or of a type the script does not know, is filed as an issue in the private sirloinbh/shared-security repo. The public log and job summary show only how many there were. If that filing fails, they are filed nowhere: the run fails and the finding is read in the Claude Console session.
 
 ## Options not taken
 

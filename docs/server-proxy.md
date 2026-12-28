@@ -20,6 +20,20 @@ The config is generated from the registry, so nothing is edited by hand on the s
 - **Port 443 is open to everyone** (shared-aws-infrastructure#132, applied 2026-11-28, for the Android app in workout-memo#110). The IP allow list no longer protects HTTPS, and nginx has no allow list of its own, so the shared sign-in ([ADR-0015](adr/0015-shared-sign-in.md)) and each app's own auth are the only protection: an app must register auth before its `/api` routes (see "Adding an app to the proxy"). Port 80 stays limited to `allowed_cidrs`. A `service.publicOrigin` port (8443 for money-ledger, opened to everyone in shared-aws-infrastructure#118 and #129): anyone can reach it, so the generated block passes only the exact path and method and never the app's web port. Setting the field in the registry does not open the port; the firewall rule is separate.
 - Security headers other than HSTS (`X-Content-Type-Options`, `Referrer-Policy`) come from each app's own nginx.
 
+## Per-address limits (shared-security#88)
+
+`nginx/apps.conf` limits each client address on every server. A request over a limit gets 429.
+
+| Limit | Value |
+|---|---|
+| Requests in flight (`limit_conn`; HTTP/2 counts each one) | 100 |
+| Request rate (`limit_req`) | 50 per second, burst 200 |
+| Request rate on the sign-in host `auth` | 10 per second, burst 60 |
+| `client_header_timeout` | 15 s |
+| `client_body_timeout` (between two reads, not the whole upload) | 30 s |
+
+These are in addition to the `/api/` limit of each app's own nginx. The apps check sessions over the internal Docker network (`AUTH_INTERNAL_URL`), so those calls do not pass this proxy. If many people behind one address meet 429, raise the numbers in `scripts/lib/proxy.mjs` and copy the config again.
+
 ## Admin host allow list (#1614)
 
 `admin.<root domain>` (shared-security, ADR-0033 section 5) is not for the internet at large. Its server block passes only two paths to the app on `127.0.0.1:8117`: `/admin` (and below it), and `/api/health` for the server's own probe (`public-check.sh` calls it through `--resolve ... 127.0.0.1`). Every other path, and `/admin` from an address that is not on the list, gets nginx's plain 404, so the host does not show what lives behind it. `X-Forwarded-For` is replaced with the address nginx saw, so a client cannot forge it.

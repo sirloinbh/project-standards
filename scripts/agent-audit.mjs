@@ -1,7 +1,7 @@
 // Scheduled repo audit by a Claude Managed Agent on credit A (ADR-0036, #1720). Each run picks the next repos in a fixed
 // rotation, mounts each one (public, read-only) in a Managed Agents session, asks the agent to find at most a few real,
 // verified problems, and files them as issues in that repo under one "agent audit" epic, skipping titles that are
-// already open. Spend follows the pace of ADR-0036: this cycle's spend is the sum of the sessions of the audit agent
+// already open. Security findings are filed in the private PRIVATE_REPO instead, and only their number is printed. Spend follows the pace of ADR-0036: this cycle's spend is the sum of the sessions of the audit agent
 // (their `usage`), and the level picks the model, the number of repos and the cost cap of each session.
 //
 //   node scripts/agent-audit.mjs                run the due audits (needs ANTHROPIC_API_KEY_AGENTS, SYNC_APP_ID, SYNC_APP_PRIVATE_KEY)
@@ -21,6 +21,7 @@ const AGENT_NAME = 'sirloinbh-repo-audit';
 const ENV_NAME = 'sirloinbh-repo-audit';
 const EPIC_TITLE = 'Findings from the scheduled agent audit';
 const MAX_FINDINGS = 5;
+export const PRIVATE_REPO = 'sirloinbh/shared-security';
 const SESSION_TIMEOUT_MS = 40 * 60_000;
 const POLL_MS = 15_000;
 
@@ -108,6 +109,7 @@ export function auditPrompt(repo) {
     `Audit the repository ${repo}, cloned read-only at /workspace/repo. Read AGENTS.md (and AGENTS.project.md if present) first; they say how this repo is built and which rules apply.`,
     'Look for real problems that a maintainer would fix: security issues, correctness bugs, broken accessibility, missing input checks, dead or duplicated code, and broken rules from AGENTS.md. Run read-only commands only (ls, cat, grep, find, git log). Do not install packages or run the app.',
     `Report at most ${MAX_FINDINGS} findings, most important first. Each one must be verified in the code: give the file paths and line numbers and say exactly what goes wrong and when. Leave out style opinions and anything you are not sure about. Zero findings is a good answer when nothing is wrong.`,
+    'Use the type "security" for anything a person could abuse (access control, injection, data or secret exposure, missing input checks, missing limits), and whenever you are unsure. Describe such a problem only in its own security finding, never in another one.',
     'Finish with one fenced ```json block and nothing after it, in this shape:',
     '{"findings":[{"title":"Short imperative issue title, at most 80 characters","severity":"high|medium|low","type":"security|feature|chore|docs","body":"Markdown: what is wrong, where (path:line), how it fails, and a suggested fix"}]}',
   ].join('\n');
@@ -120,7 +122,13 @@ const TYPES = new Set(['security', 'feature', 'chore', 'docs']);
 export function parseFindings(text) {
   const blocks = [...String(text).matchAll(/```json\s*([\s\S]*?)```/g)];
   if (blocks.length === 0) throw new Error('the agent answer has no json block');
-  const data = JSON.parse(blocks.at(-1)[1]);
+  let data;
+  try {
+    data = JSON.parse(blocks.at(-1)[1]);
+  } catch {
+    // The parser's own message quotes the text, and the text can describe a security problem.
+    throw new Error('the json block of the agent answer does not parse');
+  }
   if (!Array.isArray(data?.findings)) throw new Error('the json block has no findings list');
   return data.findings
     .filter((f) => f && typeof f.title === 'string' && f.title.trim() && typeof f.body === 'string' && f.body.trim())
@@ -129,7 +137,7 @@ export function parseFindings(text) {
       title: f.title.trim().slice(0, 120),
       body: f.body.trim(),
       priority: SEVERITY_PRIORITY[f.severity] ?? 'priority/P3',
-      type: TYPES.has(f.type) ? `type/${f.type}` : 'type/chore',
+      type: TYPES.has(f.type) ? `type/${f.type}` : 'type/security',
     }));
 }
 
@@ -163,6 +171,11 @@ export function issueBody(finding, repo, sessionId) {
     '- Parent issue: (linked epic) agent audit',
     `- Found by the scheduled agent audit of ${repo} (sirloinbh/project-standards#1720, Managed Agents session ${sessionId}). The agent can be wrong: close the issue as not planned if the finding does not hold.`,
   ].join('\n');
+}
+
+/** Security findings (an unknown or missing type counts as one) apart from the ones that may be public. */
+export function splitFindings(findings) {
+  return { open: findings.filter((f) => f.type !== 'type/security'), secret: findings.filter((f) => f.type === 'type/security') };
 }
 
 // ---- Claude Managed Agents ----
@@ -289,18 +302,42 @@ async function openTitles(gh, repo) {
   return titles;
 }
 
-async function fileFindings(gh, repo, findings, sessionId) {
+async function fileFindings(gh, repo, findings, sessionId, audited = repo) {
   const fresh = newFindings(findings, await openTitles(gh, repo));
   if (fresh.length === 0) return [];
   const epic = await ensureEpic(gh, repo);
   const filed = [];
   for (const f of fresh) {
-    const body = issueBody(f, repo, sessionId).replace('(linked epic)', `#${epic.number}`);
+    const body = issueBody(f, audited, sessionId).replace('(linked epic)', `#${epic.number}`);
     const issue = await gh('POST', `/repos/${repo}/issues`, { title: f.title, body, labels: [f.priority, f.type, 'area/app'] });
     await gh('POST', `/repos/${repo}/issues/${epic.number}/sub_issues`, { sub_issue_id: issue.id });
     filed.push(issue.html_url);
   }
   return filed;
+}
+
+/**
+ * Reports and files the findings of one repo. Nothing about a security finding reaches `report`; they are only
+ * counted in `tally`. When they cannot be filed privately they are counted as unfiled and filed nowhere.
+ * `clientFor(repo)` gives a GitHub client that can write issues in that repo.
+ */
+export async function publishFindings({ repo, findings, sessionId, dryRun, clientFor, report, tally }) {
+  const { open, secret } = splitFindings(findings);
+  for (const f of open) report(`  - [${f.priority}] ${f.title}`);
+  tally.security += secret.length;
+  if (dryRun) return;
+  if (secret.length > 0) {
+    try {
+      const name = repo.split('/')[1];
+      const titled = secret.map((f) => ({ ...f, title: `${f.title} (${name})` }));
+      await fileFindings(await clientFor(PRIVATE_REPO), PRIVATE_REPO, titled, sessionId, repo);
+    } catch {
+      // No error text: a GitHub error answer can repeat parts of the request.
+      tally.unfiled += secret.length;
+    }
+  }
+  if (open.length === 0) return;
+  for (const url of await fileFindings(await clientFor(repo), repo, open, sessionId)) report(`  - filed ${url}`);
 }
 
 // ---- main ----
@@ -334,22 +371,25 @@ if (isMain) {
     const config = JSON.parse(fs.readFileSync(path.join(root, 'sync.config.json'), 'utf8'));
     const repos = only ? [only.includes('/') ? only : `sirloinbh/${only}`] : rotation(auditRepos(config), now, plan.repos);
     let failed = 0;
+    const tally = { security: 0, unfiled: 0 };
+    const clientFor = async (target) => {
+      const { token } = await getInstallationToken({ appId: process.env.SYNC_APP_ID, privateKey: process.env.SYNC_APP_PRIVATE_KEY, repo: target, permissions: { issues: 'write' } });
+      return createClient({ token });
+    };
     for (const repo of repos) {
       try {
         const result = await runSession(api, ids, repo, plan.capCents);
         const findings = parseFindings(result.text);
-        report(`- ${repo}: ${findings.length} finding(s) with ${plan.model} (session ${result.id}, ${result.stop})`);
-        for (const f of findings) report(`  - [${f.priority}] ${f.title}`);
-        if (!dryRun && findings.length > 0) {
-          const { token } = await getInstallationToken({ appId: process.env.SYNC_APP_ID, privateKey: process.env.SYNC_APP_PRIVATE_KEY, repo, permissions: { issues: 'write' } });
-          for (const url of await fileFindings(createClient({ token }), repo, findings, result.id)) report(`  - filed ${url}`);
-        }
+        report(`- ${repo}: ${splitFindings(findings).open.length} public finding(s) with ${plan.model} (session ${result.id}, ${result.stop})`);
+        await publishFindings({ repo, findings, sessionId: result.id, dryRun, clientFor, report, tally });
       } catch (error) {
         failed++;
         report(`- ${repo}: failed (${error.message})`);
       }
     }
-    if (failed === repos.length) process.exitCode = 1;
+    report(`agent-audit: ${tally.security} security finding(s) in this run, ${dryRun ? 'none filed (dry run)' : `${tally.security - tally.unfiled} handled privately, ${tally.unfiled} not filed`}`);
+    if (tally.unfiled > 0) report('agent-audit: read the unfiled findings in the Claude Console sessions above');
+    if (failed === repos.length || tally.unfiled > 0) process.exitCode = 1;
   }
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${summary.join('\n')}\n`);
 }

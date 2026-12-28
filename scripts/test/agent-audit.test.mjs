@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { auditPrompt, auditRepos, cycleBounds, issueBody, newFindings, paceLevel, parseFindings, planFor, rotation, sessionCostUsd } from '../agent-audit.mjs';
+import { PRIVATE_REPO, auditPrompt, auditRepos, cycleBounds, issueBody, newFindings, paceLevel, parseFindings, planFor, publishFindings, rotation, sessionCostUsd } from '../agent-audit.mjs';
 
 test('a session costs the larger of its list cost and its token estimate', () => {
   const tokens = { input_tokens: 1_000_000, output_tokens: 100_000, cache_read_input_tokens: 0, cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 0 } };
@@ -54,7 +54,7 @@ test('the findings come from the last json block, checked and capped at five', (
   const findings = parseFindings(answer);
   assert.equal(findings.length, 5);
   assert.deepEqual(findings[0], { title: 'Escape the search term in the SQL query', body: 'src/a.ts:10 builds SQL from input.', priority: 'priority/P1', type: 'type/security' });
-  assert.deepEqual([findings[1].priority, findings[1].type], ['priority/P3', 'type/chore']);
+  assert.deepEqual([findings[1].priority, findings[1].type], ['priority/P3', 'type/security']);
   assert.throws(() => parseFindings('no block'), /no json block/);
   assert.deepEqual(parseFindings('```json\n{"findings":[]}\n```'), []);
 });
@@ -70,4 +70,70 @@ test('the issue body follows the task template and names the session', () => {
   assert.match(body, /Priority: P2/);
   assert.match(body, /session sesn_1/);
   assert.match(auditPrompt('sirloinbh/x'), /at most 5 findings/);
+});
+
+const answer = (findings) => `\`\`\`json\n${JSON.stringify({ findings })}\n\`\`\``;
+const mixed = () =>
+  parseFindings(
+    answer([
+      { title: 'HIDDEN-A', severity: 'high', type: 'security', body: 'HIDDEN-BODY' },
+      { title: 'HIDDEN-B', severity: 'low', type: 'something-new', body: 'HIDDEN-BODY' },
+      { title: 'Visible chore', severity: 'low', type: 'chore', body: 'x' },
+    ]),
+  );
+
+/** A fake GitHub per repo that records every write; `failing` repos refuse all calls. */
+function fakeGitHub(failing = []) {
+  const writes = [];
+  const clientFor = async (repo) => async (method, path, body) => {
+    if (failing.includes(repo)) throw new Error(`refused: ${JSON.stringify(body ?? {})} HIDDEN-ERROR`);
+    if (method === 'GET') return [];
+    writes.push({ repo, path, body });
+    return { number: writes.length, id: writes.length, html_url: `https://github.com/${repo}/issues/${writes.length}` };
+  };
+  return { writes, clientFor };
+}
+
+async function publish(options) {
+  const lines = [];
+  const tally = { security: 0, unfiled: 0 };
+  await publishFindings({ repo: 'sirloinbh/x', findings: mixed(), sessionId: 'sesn_1', dryRun: false, report: (l) => lines.push(l), tally, ...options });
+  return { log: lines.join('\n'), tally };
+}
+
+test('security findings, unknown types included, are filed only in the private repo and never printed', async () => {
+  const gh = fakeGitHub();
+  const { log, tally } = await publish({ clientFor: gh.clientFor });
+  assert.deepEqual(tally, { security: 2, unfiled: 0 });
+  assert.ok(!log.includes('HIDDEN') && !log.includes(PRIVATE_REPO), log);
+  assert.match(log, /Visible chore/);
+  const publicWrites = gh.writes.filter((w) => w.repo !== PRIVATE_REPO);
+  assert.ok(publicWrites.length > 0 && !JSON.stringify(publicWrites).includes('HIDDEN'));
+  const hidden = gh.writes.filter((w) => w.repo === PRIVATE_REPO && JSON.stringify(w.body).includes('HIDDEN'));
+  assert.deepEqual(hidden.map((w) => w.body.title), ['HIDDEN-A (x)', 'HIDDEN-B (x)']);
+  assert.match(hidden[0].body.body, /audit of sirloinbh\/x /);
+});
+
+test('when the private filing fails, security findings are only counted and filed nowhere', async () => {
+  const gh = fakeGitHub([PRIVATE_REPO]);
+  const { log, tally } = await publish({ clientFor: gh.clientFor });
+  assert.deepEqual(tally, { security: 2, unfiled: 2 });
+  assert.ok(!log.includes('HIDDEN'), log);
+  assert.ok(!JSON.stringify(gh.writes).includes('HIDDEN'));
+  assert.match(log, /filed https:\/\/github\.com\/sirloinbh\/x\//);
+});
+
+test('a dry run prints no security title and writes nothing', async () => {
+  const gh = fakeGitHub();
+  const { log, tally } = await publish({ clientFor: gh.clientFor, dryRun: true });
+  assert.equal(tally.security, 2);
+  assert.ok(!log.includes('HIDDEN'), log);
+  assert.equal(gh.writes.length, 0);
+});
+
+test('a broken json block is reported without quoting the answer', () => {
+  assert.throws(
+    () => parseFindings('```json\n{"findings":[{"title":"HIDDEN" oops}]}\n```'),
+    (error) => !error.message.includes('HIDDEN'),
+  );
 });

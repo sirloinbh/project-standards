@@ -94,3 +94,25 @@ export function renderReport(collected, now = new Date()) {
   if (unreadable.length) lines.push('', '## Not readable', '', `"?" above means the token cannot read these, or the feature is off: ${unreadable.join(', ')}.`);
   return { markdown: `${lines.join('\n')}\n`, alerts, overdue, unreadable };
 }
+
+export const REPORT_TITLE = 'Daily security report';
+const MAX_BODY = 60_000; // GitHub refuses an issue body over 65536 characters
+
+/**
+ * Writes the report into the one open issue titled REPORT_TITLE in `repo`, creating it first if needed. An edit sends no
+ * notification, so overdue critical alerts also add a comment.
+ */
+export async function publishPrivately(gh, repo, { markdown, overdue }) {
+  const body = markdown.length > MAX_BODY ? `${markdown.slice(0, MAX_BODY)}\n\n(cut off: the list is too long for one issue)\n` : markdown;
+  const open = await gh('GET', `/repos/${repo}/issues?state=open&labels=type%2Fsecurity&per_page=100`);
+  if (!Array.isArray(open)) throw new Error('the issues of the private repo cannot be read');
+  const found = open.find((i) => i.title === REPORT_TITLE);
+  if (!found) {
+    await gh('POST', `/repos/${repo}/issues`, { title: REPORT_TITLE, body, labels: ['type/security'] });
+    return;
+  }
+  await gh('PATCH', `/repos/${repo}/issues/${found.number}`, { body });
+  if (overdue.length === 0) return;
+  const list = overdue.map((a) => `${a.repo}#${a.number}`).join(', ');
+  await gh('POST', `/repos/${repo}/issues/${found.number}/comments`, { body: `Critical alerts open for more than ${OVERDUE_DAYS} days: ${list}` });
+}
