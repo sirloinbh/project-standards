@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { appMatrix, appSteps, checkApp, cloneEnv, cloneToken, KNIP_ENV, makeClone, pinChanged, scrub, summary, verifyRelease } from '../release-app-check.mjs';
+import { appMatrix, appSteps, checkApp, cloneEnv, KNIP_ENV, makeClone, pinChanged, scrub, summary, takeCloneToken, verifyRelease } from '../release-app-check.mjs';
 import { loadAll } from '../lib/registry.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -191,31 +191,27 @@ test('without a token the clone is anonymous and a failed clone never prints the
   assert.equal(scrub('nothing here', null), 'nothing here');
 });
 
-test('the App token is read-only, for one repo, masked in the log, and the key leaves the environment before the app steps (#1674)', async () => {
-  const env = { SYNC_APP_ID: '123', SYNC_APP_PRIVATE_KEY: '-----BEGIN PRIVATE KEY-----x', OTHER: 'kept' }; // secret-scan:allow fake test value
-  const asked = [];
-  const logged = [];
-  const token = await cloneToken({ repo: 'sirloinbh/job-hunt', env, getToken: async (o) => (asked.push(o), { token: 'ghs_abc' }), log: { log: (m) => logged.push(m), warn: (m) => logged.push(m) } });
-  assert.equal(token, 'ghs_abc');
-  assert.deepEqual(asked, [{ appId: '123', privateKey: '-----BEGIN PRIVATE KEY-----x', repo: 'sirloinbh/job-hunt', permissions: { contents: 'read' } }]); // secret-scan:allow fake test value
-  assert.deepEqual(logged, ['::add-mask::ghs_abc']);
-  assert.deepEqual(env, { OTHER: 'kept' }, 'the key and the app id are gone');
+test('the clone token leaves the environment before the app steps', () => {
+  const env = { APP_READ_TOKEN: 'ghs_abc', OTHER: 'kept' };
+  assert.equal(takeCloneToken(env), 'ghs_abc');
+  assert.deepEqual(env, { OTHER: 'kept' });
+  assert.equal(takeCloneToken({ APP_READ_TOKEN: '' }), null);
+  assert.equal(takeCloneToken({}), null);
 });
 
-test('missing App settings, or an App that cannot reach the repo, fall back to an anonymous clone with a warning that has no secret (#1674)', async () => {
-  assert.equal(await cloneToken({ repo: 'sirloinbh/home', env: {}, getToken: async () => assert.fail('not asked') }), null);
-  const logged = [];
-  const env = { SYNC_APP_ID: '1', SYNC_APP_PRIVATE_KEY: 'PRIVATE KEY' };
-  const token = await cloneToken({ repo: 'sirloinbh/job-hunt', env, getToken: async () => { throw new Error('the sync App is not installed on sirloinbh/job-hunt'); }, log: { log() {}, warn: (m) => logged.push(m) } });
-  assert.equal(token, null);
-  assert.match(logged[0], /cloning anonymously/);
-  assert.ok(!JSON.stringify(logged).includes('PRIVATE KEY'));
-  assert.equal(env.SYNC_APP_PRIVATE_KEY, undefined);
-});
-
-test('the release check passes the App id and key to the app job only (#1674)', () => {
+test('no job of the release check holds the sync App key, and only the private app gets the read token', () => {
   const text = fs.readFileSync(path.join(root, '.github/workflows/design-system-release-check.yml'), 'utf8');
-  assert.match(text, /SYNC_APP_ID: \$\{\{ vars\.SYNC_APP_ID \}\}/);
-  assert.match(text, /SYNC_APP_PRIVATE_KEY: \$\{\{ secrets\.SYNC_APP_PRIVATE_KEY \}\}/);
-  assert.equal(text.split('SYNC_APP_PRIVATE_KEY:').length - 1, 1, 'one place only');
+  assert.ok(!text.includes('SYNC_APP'), 'the App settings are not referenced');
+  assert.match(text, /APP_READ_TOKEN: \$\{\{ matrix\.app == 'job-hunt' && secrets\.RELEASE_CHECK_READ_TOKEN \|\| '' \}\}/);
+  assert.equal(text.split('secrets.').length - 1, 1, 'one secret, one place');
+});
+
+test('no workflow job with the sync App key installs packages or runs app code', () => {
+  const dir = path.join(root, '.github/workflows');
+  for (const name of fs.readdirSync(dir)) {
+    const jobs = fs.readFileSync(path.join(dir, name), 'utf8').split(/^jobs:$/m)[1]?.split(/^ {2}(?=[\w-]+:\s*$)/m) ?? [];
+    for (const job of jobs.filter((j) => j.includes('SYNC_APP_PRIVATE_KEY'))) {
+      assert.doesNotMatch(job, /\bnpm (ci|install|run|test|exec)\b(?! check)|release-app-check\.mjs --app/, `${name}: ${job.split(':')[0]}`);
+    }
+  }
 });

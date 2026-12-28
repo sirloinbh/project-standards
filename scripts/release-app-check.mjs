@@ -11,7 +11,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolveDesignSystem } from './lib/design-system.mjs';
-import { getInstallationToken } from './lib/github-app.mjs';
 import { loadAll } from './lib/registry.mjs';
 import { planTarget } from './lib/sync-plan.mjs';
 
@@ -96,25 +95,14 @@ export function makeClone({ token = null, spawn = spawnSync } = {}) {
 const defaultClone = makeClone();
 
 /**
- * The installation token for cloning one app repo, from the sync GitHub App (SYNC_APP_ID, SYNC_APP_PRIVATE_KEY), limited to that
- * repository and to `contents: read`. Null when the App settings are missing (local runs) or the App cannot reach the repo: public
- * repos still clone anonymously. The key is removed from the environment afterwards so the app's own install, lint and test
- * steps never inherit it; the token is masked in the Actions log.
+ * The read-only token for cloning a private app (APP_READ_TOKEN), or null: public repos clone anonymously. It is removed from the
+ * environment so the app's own install, lint and test steps do not inherit it. The sync App key is never used here: a job that
+ * runs app code must not hold it.
  */
-export async function cloneToken({ repo, env = process.env, getToken = getInstallationToken, log = console }) {
-  const appId = env.SYNC_APP_ID;
-  const privateKey = env.SYNC_APP_PRIVATE_KEY;
-  delete env.SYNC_APP_PRIVATE_KEY;
-  delete env.SYNC_APP_ID;
-  if (!appId || !privateKey) return null;
-  try {
-    const { token } = await getToken({ appId, privateKey, repo, permissions: { contents: 'read' } });
-    log.log(`::add-mask::${token}`);
-    return token;
-  } catch (error) {
-    log.warn(`release-app-check: no App token for ${repo} (${error.message}); cloning anonymously`);
-    return null;
-  }
+export function takeCloneToken(env = process.env) {
+  const token = env.APP_READ_TOKEN || null;
+  delete env.APP_READ_TOKEN;
+  return token;
 }
 
 /**
@@ -168,9 +156,7 @@ if (isMain) {
       // The PR's own release, fetched like the sync does, so the check sees exactly what the apps would get.
       data.designSystemRelease = resolveDesignSystem({ pin: data.versions['design-system'], cacheDir: path.join(root, '.local/design-system') });
       if (!data.designSystemRelease) throw new Error('the design-system pin has no version, so there is no release to check');
-      const target = data.sync.targets.find((t) => t.project === arg('--app'));
-      const token = target ? await cloneToken({ repo: target.repo }) : null;
-      const result = checkApp({ data, app: arg('--app'), work: path.resolve(arg('--work')), clone: makeClone({ token }) });
+      const result = checkApp({ data, app: arg('--app'), work: path.resolve(arg('--work')), clone: makeClone({ token: takeCloneToken() }) });
       const text = summary({ pin: data.versions['design-system'], result });
       if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, text);
       console.log(text);
