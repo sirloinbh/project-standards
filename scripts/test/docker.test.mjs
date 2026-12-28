@@ -22,7 +22,7 @@ test('Dockerfiles use the pinned images and npm from versions.json', () => {
     assert.match(study[file], /^FROM node:24\.21\.0-alpine AS build$/m, file);
     assert.match(study[file], /npm install --global npm@11\.19\.0 --ignore-scripts/, file);
   }
-  assert.match(study['frontend/Dockerfile'], /^FROM nginx:1\.27-alpine$/m);
+  assert.ok(study['frontend/Dockerfile'].split('\n').includes(`FROM ${data.versions.images.nginx}`));
 });
 
 test('the package token reaches npm ci only through the BuildKit secret', () => {

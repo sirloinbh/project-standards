@@ -25,12 +25,26 @@
       "additionalProperties": false,
       "properties": {
         "node": { "$ref": "#/$defs/image" },
-        "nginx": { "$ref": "#/$defs/image" },
+        "nginx": { "$ref": "#/$defs/pinnedImage", "description": "Web image, pinned by digest (#1820)" },
         "certbot": { "$ref": "#/$defs/pinnedImage", "description": "Certificate image for the server reverse proxy (certbot dns-route53, ADR-0012). Pinned by digest (#251)" },
         "postgres": { "$ref": "#/$defs/image" },
         "devcontainerNode": { "$ref": "#/$defs/pinnedImage", "description": "Dev Container(features.devcontainer)의 Node 이미지. git이 있는 bookworm을 쓰고 digest로 고정한다. Node 버전은 node와 같아야 한다(#282)" },
         "playwright": { "$ref": "#/$defs/pinnedImage", "description": "화면 비교(features.e2eVisual)용 Playwright 컨테이너. 태그를 다시 push해도 글꼴·브라우저가 바뀌지 않게 digest로 고정한다. 버전은 앱의 @playwright/test와 같아야 한다" },
         "zap": { "$ref": "#/$defs/pinnedImage", "description": "OWASP ZAP image of the weekly baseline scan (#1610). Pinned by digest, so a re-pushed tag cannot change the scan" }
+      }
+    },
+    "imageReview": {
+      "type": "object",
+      "description": "Base image branches that stop getting fixes: the compliance report flags an entry once reviewBy has passed (#1820)",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["branch", "reviewBy", "note"],
+        "additionalProperties": false,
+        "properties": {
+          "branch": { "type": "string", "pattern": "^\\d+\\.\\d+$" },
+          "reviewBy": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+          "note": { "type": "string", "minLength": 1 }
+        }
       }
     },
     "runner": {
