@@ -46,3 +46,17 @@
 - **Where the key lives**: the app's own `/opt/<app>/.env` (`SECRETS_AWS_ACCESS_KEY_ID`, `SECRETS_AWS_SECRET_ACCESS_KEY`, written by `scripts/server-key.sh create secrets-<name> /opt/<app>/.env`), not the shared `/opt/project-standards/.env`. `deploy/ssm-get.sh` takes the pair from the app's `.env` first and, only while the app has no pair of its own, from the shared file; `remote-deploy.sh` prints one warning in that case. Both halves always come from the same file.
 - **Not changed**: SSM names, the `@ssm=` tags, `pull`/`check`/`set` for the owner's PC, rotation (change only the SSM value).
 - **Consequences**: a leaked app key exposes that app's parameters (and the shared ones it may read), not the others. The shared reader `sirloinbh-apps-secrets-reader` and its key in `/opt/project-standards/.env` are removed after every app deploys with its own key (the owner's step, then a small PR in shared-aws-infrastructure). The fallback is removed from the templates in the same follow-up. Rotating a key is per app (`server-key.sh rotate secrets-<name>`).
+
+## Amendment: a token two services share (2026-12-28, #1827)
+
+- **Why**: some services read a token under the path of the service that checks it (`/sirloinbh/<callee>/...`). With one reader key per app that read is denied, and the service starts without the token.
+- **Decision**: the caller keeps its own copy under its own path, `/sirloinbh/<caller>/<name>`, and the service that checks it keeps its copy under `/sirloinbh/<callee>/<name>`. A `.env.example` tags only the repo's own path or `/sirloinbh/shared/<name>`.
+- **Shared path**: only for a value that many apps need anyway (an external API key). Not for service tokens: every reader key may read all of `/sirloinbh/shared/*` until `app_secret_shared_names` is filled.
+- **Rotation**: set the new value in both parameters, then deploy the checking service first and the caller after it.
+- **Check**: `standards-check` warns in a shared service about a tag on another app's path. Apps already fail on it.
+
+| Option | Good | Bad |
+|---|---|---|
+| Copy under the caller's path (chosen) | No IAM change; only the two services can read it | Two parameters to rotate together |
+| One `/sirloinbh/shared/<name>` | One parameter | Readable by every app key until the shared names are listed; needs an infrastructure change to narrow |
+| IAM grant on the other service's path | One parameter, no new name | Infrastructure change for every pair; breaks "a key reads its own path" |

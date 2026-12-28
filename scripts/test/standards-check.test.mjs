@@ -10,6 +10,7 @@ import { loadAll, serviceHost } from '../lib/registry.mjs';
 import { ADOPTION_RULES, checkAdoption, checkApi, checkComposeDeploy, checkComposeWarnings, checkFileNames, checkKoreanScreenText, checkMinFontSize, checkZodArrays, formatReport, rangeVersions, runCheck } from '../standards-check.mjs';
 import { renderProfile } from '../lib/templates.mjs';
 import { buildVars } from '../lib/vars.mjs';
+import { parseEnvExample, ssmServiceWarnings } from '../lib/env-tags.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const { data } = loadAll(root);
@@ -476,4 +477,11 @@ test('an app that opts in with features.koreanUi keeps Korean screen text (#1578
     write(MANIFEST_PATH, JSON.stringify(manifest, null, 2));
   };
   assert.ok(!check(korean).problems.some((p) => p.group === 'screen text'));
+});
+
+test('a shared service is warned about a token tag on another service path (#1827)', () => {
+  const env = '# @secret @ssm=/sirloinbh/shared-billing/internal-api-token\nBILLING_API_TOKEN=\n# @secret @ssm=/sirloinbh/shared-auth/own\nOWN=\n# @secret @ssm=/sirloinbh/shared/key\nKEY=\n';
+  const found = ssmServiceWarnings(parseEnvExample(env), 'shared-auth');
+  assert.equal(found.length, 1);
+  assert.match(found[0], /BILLING_API_TOKEN: .*belongs to shared-billing/);
 });
