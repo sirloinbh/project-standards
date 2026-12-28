@@ -69,6 +69,8 @@ test('a file name loses its path, control characters and dots in front', () => {
   assert.equal(cleanFileName('.htaccess'), 'htaccess');
   assert.equal(cleanFileName('a\u0000b\nc.png'), 'abc.png');
   assert.equal(cleanFileName('x";filename=evil.exe'), 'xfilename=evil.exe');
+  assert.equal(cleanFileName('photo\u202Egpj.exe'), 'photogpj.exe');
+  assert.equal(cleanFileName('\u2066a\u2069\u200Fb\u061Cc.png'), 'abc.png');
   assert.equal(cleanFileName('<img src=x>.png'), 'img src=x.png');
   assert.equal(cleanFileName('   '), 'file');
   assert.equal(cleanFileName('...'), 'file');
