@@ -135,3 +135,51 @@ test('each missing setting is listed per container (#32)', () => {
   assert.deepEqual(composeHardening('name: x\n'), { services: 0, gaps: [] });
   assert.ok(securityFiles(['a']).includes('compose.yaml'));
 });
+
+// The forms below are copied from the apps' migrations, app.ts files and tests (#1813).
+const LOOP = `
+CREATE TABLE goals (item text PRIMARY KEY);
+CREATE TABLE audit_log (id bigserial PRIMARY KEY);
+DO $$
+DECLARE tbl text;
+BEGIN
+  FOREACH tbl IN ARRAY ARRAY[
+    'audit_log', 'goals'
+  ] LOOP
+    EXECUTE format('ALTER TABLE %I ADD COLUMN IF NOT EXISTS user_id text', tbl);
+    EXECUTE format('UPDATE %I SET user_id = $1 WHERE user_id IS NULL', tbl) USING owner;
+    EXECUTE format(
+      'ALTER TABLE %I ALTER COLUMN user_id SET DEFAULT coalesce(nullif(current_setting(''app.user_id'', true), ''''), ''local'')',
+      tbl);
+    EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', tbl);
+  END LOOP;
+END
+$$;
+`;
+
+test('tables protected in a migration loop are counted, and one left out of it is not (#1813)', () => {
+  assert.deepEqual(rlsStatus([LOOP]), { userTables: ['goals', 'audit_log'], protectedTables: ['goals', 'audit_log'], rlsStatements: 2 });
+  const missed = 'CREATE TABLE reminders (id int, user_id text NOT NULL);';
+  const rls = rlsStatus([LOOP, missed]);
+  assert.deepEqual(rls.userTables.filter((t) => !rls.protectedTables.includes(t)), ['reminders']);
+  const paths = ['database/migrations/001.sql', 'database/migrations/002.sql'];
+  const read = (p) => ({ [paths[0]]: LOOP, [paths[1]]: missed })[p] ?? null;
+  assert.equal(securityCells(securityBaseline({ read, paths }))[2], '✗ 2/3 user tables');
+});
+
+test('the health check is not a route before the sign-in, and a router mounted with app.use is one (#1813)', () => {
+  const guard = "  if (options.auth) app.use('/api', options.auth);\n";
+  const health = "  app.get('/api/health', async (_req, res) => {});\n";
+  const parser = "  app.use('/api/backup/restore', express.raw({ limit: '5mb' }));\n";
+  assert.equal(signInBeforeRoutes(`${health}${parser}${guard}  app.use('/api/foods', foodsRouter(pool, today));\n`), true);
+  assert.equal(signInBeforeRoutes(`  app.use('/api/foods', foodsRouter(pool));\n${guard}`), false);
+  assert.equal(signInBeforeRoutes(`  app.use(\n    '/api/ledger/entries/csv',\n    entryCsvRouter(pool, { today }),\n  );\n${guard}`), false);
+  assert.equal(signInBeforeRoutes(`  app.get('/api/healthz', h);\n${guard}`), false);
+});
+
+test("the apps' own two-user database test counts as a cross-user test (#1813)", () => {
+  const file = 'backend/test/user-scope.integration.test.ts';
+  const cell = (text) => securityCells(securityBaseline({ read: (p) => (p === file ? text : null), paths: [file] }))[3];
+  assert.equal(cell("CREATE ROLE ${role} LOGIN PASSWORD 'pw' NOSUPERUSER NOBYPASSRLS; runAsUser('user-a'); runAsUser('user-b');"), '✓');
+  assert.equal(cell("test('scope', () => { userScope('user-a'); userScope('user-b'); })"), '✗');
+});
