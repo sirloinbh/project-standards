@@ -78,6 +78,7 @@ Launch order. Cards marked "launch blocker" must be done before the first outsid
 | 2 | #1321 per-user data in every app | P3 → **P2**, launch blocker (a second user would otherwise see the owner's data) |
 | 3 | #1323 terms, privacy policy, consent, export and deletion | P3 → **P2**, launch blocker; add separate consent for sensitive data and the abroad-transfer disclosure |
 | 4 | #1326 request, sign-up and storage limits | P3 → **P2**, launch blocker for open sign-up |
+| 4a | sirloinbh/shared-security#90 per-user Web Push subscriptions | Launch blocker: before `AUTH_MODE=open`, every app with push has the per-user module and table ([web-push.md](../web-push.md)) |
 | 5 | #1322 per-user AI budget | P3 → **P2**, launch blocker (cost) |
 | 6 | #1325 monitoring and off-server backups | P3 → **P2** (users' data, breach and loss duties) |
 | 7 | #1324 staging | P3, stays; before the first paid user |
