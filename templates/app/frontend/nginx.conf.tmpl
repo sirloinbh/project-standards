@@ -34,7 +34,7 @@ map $host $csp {
   default "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:$csp_auth https://lh3.googleusercontent.com https://avatars.githubusercontent.com; font-src 'self' data:; connect-src 'self'$csp_services; worker-src 'self'; manifest-src 'self'; form-action 'self'$csp_auth; base-uri 'none'; object-src 'none'; frame-ancestors 'none'";
 }
 
-server {
+{{service.secretLogMaps}}server {
   listen 80 default_server;
   # On the server, the shared proxy forwards https://{{service.host}} here (ADR-0012, #254).
   # default_server still answers 127.0.0.1:{{project.ports.web}} for local runs and health checks.
@@ -44,7 +44,7 @@ server {
   set_real_ip_from 127.0.0.1;
   set_real_ip_from 172.16.0.0/12;
   real_ip_header X-Forwarded-For;
-  root /usr/share/nginx/html;
+  root /usr/share/nginx/html;{{service.secretLogUse}}
   location /api/ {
     # Request body limit for uploads (#589): registry service.apiBodyMb, default 1m (the nginx default).
     client_max_body_size {{service.bodyLimit}};

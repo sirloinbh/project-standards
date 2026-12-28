@@ -8,6 +8,7 @@
 // features.darkOnly (ADR-0011), otherwise the light one (ADR-0008). theme.offlineMeta and theme.offlineStyle
 // are the offline page's colour lines: the renderer has no conditionals, so the variants live here.
 import fs from 'node:fs';
+import { SECRET_ACCESS_LOG, secretLogMaps } from './secret-paths.mjs';
 import path from 'node:path';
 import { serviceHost } from './registry.mjs';
 
@@ -107,13 +108,19 @@ export function dependabotIgnores(versions) {
   };
 }
 
+// Both are empty without service.secretPaths, so other apps' nginx.conf does not change (#1823).
+function secretLogVars(patterns) {
+  const maps = secretLogMaps(patterns);
+  return { secretLogMaps: maps && `${maps}\n`, secretLogUse: maps && `\n  ${SECRET_ACCESS_LOG}` };
+}
+
 export function buildVars(data, target, { centralSha, workflowSha = centralSha } = {}) {
   const project = targetProject(data, target);
   return {
     project,
     versions: data.versions,
     platform: data.platform,
-    service: target.project ? { host: serviceHost(project, data.platform), bodyLimit: `${project.service.apiBodyMb ?? 1}m` } : undefined,
+    service: target.project ? { host: serviceHost(project, data.platform), bodyLimit: `${project.service.apiBodyMb ?? 1}m`, ...secretLogVars(project.service.secretPaths) } : undefined,
     apps: { list: appsList(data) },
     // `true` or `false` as text for templates/app/eslint.config.mjs.tmpl (#1346): the app's features.boundaries, off when unset.
     // The phone-width Playwright project as text, or an empty string when features.mobileE2e is off (#1424).
