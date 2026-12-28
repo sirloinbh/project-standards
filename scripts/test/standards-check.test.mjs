@@ -7,7 +7,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { buildManifest, MANIFEST_PATH } from '../lib/manifest.mjs';
 import { loadAll, serviceHost } from '../lib/registry.mjs';
-import { ADOPTION_RULES, checkAdoption, checkApi, checkComposeDeploy, checkComposeWarnings, checkFileNames, checkKoreanScreenText, checkMinFontSize, checkZodArrays, formatReport, rangeVersions, runCheck } from '../standards-check.mjs';
+import { ADOPTION_RULES, checkAdoption, checkApi, checkComposeDeploy, checkComposeWarnings, checkFileNames, checkKoreanScreenText, checkMinFontSize, checkZodArrays, formatReport, rangeVersions, runCheck, checkWorkflowPins } from '../standards-check.mjs';
 import { renderProfile } from '../lib/templates.mjs';
 import { buildVars } from '../lib/vars.mjs';
 
@@ -476,4 +476,17 @@ test('an app that opts in with features.koreanUi keeps Korean screen text (#1578
     write(MANIFEST_PATH, JSON.stringify(manifest, null, 2));
   };
   assert.ok(!check(korean).problems.some((p) => p.group === 'screen text'));
+});
+
+test('an app-owned workflow with a tagged action or no permissions is reported (#1782)', () => {
+  const sha = 'a'.repeat(40);
+  const clean = `name: x\npermissions:\n  contents: read\njobs:\n  a:\n    uses: sirloinbh/project-standards/.github/workflows/reusable-app-ci.yml@main\n  b:\n    steps:\n      - uses: actions/checkout@${sha} # v7.0.1\n      - uses: ./.github/actions/local\n      - uses: docker://alpine@sha256:${'b'.repeat(64)}\n      # - uses: actions/checkout@v4\n`;
+  assert.deepEqual(checkWorkflowPins([{ file: '.github/workflows/ok.yml', text: clean }]), []);
+  const loose = 'name: y\njobs:\n  a:\n    permissions:\n      contents: read\n    steps:\n      - uses: actions/checkout@v4\n      - name: node\n        uses: "actions/setup-node@v4"\n      - uses: docker://alpine:3\n';
+  const found = checkWorkflowPins([{ file: '.github/workflows/y.yml', text: loose }]);
+  assert.equal(found.length, 4);
+  assert.match(found[0], /y\.yml:7: actions\/checkout@v4/);
+  assert.match(found[1], /y\.yml:9: actions\/setup-node@v4/);
+  assert.match(found[2], /y\.yml:10: docker:\/\/alpine:3/);
+  assert.match(found[3], /top-level permissions/);
 });
