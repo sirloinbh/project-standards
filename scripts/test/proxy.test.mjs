@@ -193,3 +193,8 @@ test('every server has per-address connection and request limits and shorter cli
   assert.equal(conf.split('limit_req zone=').length - 1, 2);
   assert.equal(conf.split('limit_conn perip_conn').length - 1, 1);
 });
+
+test('the proxy image can read the wildcard include of the admin allow list inside geo (#1820)', () => {
+  const [, major, minor] = /^nginx:(\d+)\.(\d+)/.exec(data.versions.images.nginx).map(Number);
+  assert.ok(major > 1 || minor >= 30, 'nginx before 1.30 reads `include admin-*.conf` in a geo block as one file name and refuses the config');
+});

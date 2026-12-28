@@ -30,8 +30,19 @@ test('the infra repo gets apps.json with the apps, the reserved subdomains, and 
   assert.deepEqual(json.secretApps, [...json.apps, 'shared-auth', 'shared-ai', 'shared-security', 'shared-billing']);
 });
 
-test('shared-auth and the apps get neither generated file', () => {
-  for (const repo of ['shared-auth', 'workout-memo']) {
+test('shared-auth gets the app list with names, modes and the sensitive flag (#1816)', () => {
+  const file = planned('shared-auth').find((f) => f.path === 'backend/src/apps.generated.ts');
+  assert.match(file.content, /^\/\/ Managed file\./);
+  assert.match(file.content, /^  'workout-memo': \{ name: 'FORM · My Workout Log', mode: 'owner-only', sensitive: true \},$/m);
+  assert.match(file.content, /^  'wiki': \{ name: 'Study Notes Wiki', mode: 'owner-only' \},$/m);
+  // A new owner-only app reaches shared-auth without a hand edit.
+  const added = structuredClone(data);
+  added.projects.projects.push({ ...added.projects.projects[0], name: 'new-app', displayName: 'New App', service: { subdomain: 'new-app' }, auth: { mode: 'owner-only' } });
+  assert.match(planned('shared-auth', added).find((f) => f.path === 'backend/src/apps.generated.ts').content, /^  'new-app': \{ name: 'New App', mode: 'owner-only' \},$/m);
+});
+
+test('the apps get neither generated file', () => {
+  for (const repo of ['workout-memo']) {
     const paths = planned(repo).map((f) => f.path);
     assert.ok(!paths.includes('apps.json') && !paths.includes('backend/src/apps.generated.ts'), repo);
   }

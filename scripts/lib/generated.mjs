@@ -1,6 +1,8 @@
 // Files the sync generates from registry data instead of copying a template (#705).
 // sync.config.json lists them per target in `generatedFiles` ({ "<target path>": "<kind>" }), so adding an
 // app is one edit in registry/projects.json and every repo that lists the app reads it from a managed file.
+import { authListed } from './auth-apps.mjs';
+
 
 const NOTE = 'Generated from registry/projects.json in sirloinbh/project-standards. Do not edit here; change the registry.';
 const quote = (v) => `'${String(v).replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`;
@@ -15,6 +17,18 @@ const KINDS = {
       'export const REGISTRY_APPS: readonly (readonly [string, number])[] = [',
       ...activeApps(data).map((p) => `  [${quote(p.name)}, ${p.ports.api}],`),
       '];',
+      '',
+    ].join('\n'),
+  // shared-auth: who may sign in to which app, by subdomain (#1816). Sites are listed in the same shape.
+  'auth-apps-ts': (data) =>
+    [
+      `// Managed file. ${NOTE}`,
+      '// The display name and access mode of each app, by subdomain. `sensitive` apps also need the sensitive-data consent.',
+      "export const APPS: Readonly<Record<string, { name: string; mode: 'open' | 'owner-only'; sensitive?: true }>> = {",
+      ...authListed(data)
+        .filter((p) => p.service?.subdomain && p.status !== 'retired')
+        .map((p) => `  ${quote(p.service.subdomain)}: { name: ${quote(p.displayName ?? p.title ?? p.name)}, mode: ${quote(p.auth?.mode ?? 'open')}${p.auth?.sensitive ? ', sensitive: true' : ''} },`),
+      '};',
       '',
     ].join('\n'),
   // Terraform reads this with jsondecode(file("apps.json")): `apps` are the app subdomains, `sharedServices`

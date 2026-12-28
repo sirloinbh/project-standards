@@ -6,8 +6,14 @@ const SQL_PATH = /^database\/migrations\/[^/]+\.sql$/;
 const APP_PATH = 'backend/src/app.ts';
 const NGINX_PATH = 'frontend/nginx.conf';
 const COMPOSE_PATH = 'compose.yaml';
-/** Test files that can hold the cross-user test (docs/user-data.md names the helper `crossUserProblems`). */
+/** Test files that can hold the cross-user test (see `isCrossUserTest`). */
 const CROSS_USER_TEST_PATH = /^(backend|test|tests)\/.*(user[-_.]?(data|isolation|scope)|cross[-_.]?user)[^/]*\.test\.[cm]?[jt]s$/i;
+
+/**
+ * A cross-user test: the shared helper `crossUserProblems` (docs/user-data.md), or the apps' own form, two users against
+ * a database role that row-level security applies to.
+ */
+const isCrossUserTest = (text) => /\bcrossUserProblems\b/.test(text) || (/\bNOBYPASSRLS\b/.test(text) && /\buser-?a\b/i.test(text) && /\buser-?b\b/i.test(text));
 
 /** The files the baseline reads, from a list of repo paths. The remote report fetches these before judging. */
 export function securityFiles(paths) {
@@ -18,6 +24,19 @@ const stripSqlComments = (sql) => sql.replace(/--[^\n]*/g, '').replace(/\/\*[\s\
 const ident = String.raw`(?:public\.)?"?([a-z_][a-z0-9_]*)"?`;
 
 /**
+ * Writes out the loops the apps use in their migrations, so the table checks see one statement per table:
+ * `FOREACH tbl IN ARRAY ARRAY['a', 'b'] LOOP ... EXECUTE format('ALTER TABLE %I ...', tbl) ... END LOOP`
+ * becomes `ALTER TABLE a ...; ALTER TABLE b ...;`. A list that is not written as literals is left alone.
+ */
+function expandTableLoops(sql) {
+  return sql.replace(/foreach\s+\w+\s+in\s+array\s+array\s*\[([^\]]*)\]\s*loop\b([\s\S]*?)\bend\s+loop\b/gi, (whole, list, body) => {
+    const tables = [...list.matchAll(/'([a-z_][a-z0-9_]*)'/gi)].map((m) => m[1]);
+    const statements = [...body.matchAll(/format\(\s*'(\s*alter\s+table\s+%I\s(?:[^']|'')*)'/gi)].map((m) => m[1]);
+    return `${whole}\n${tables.flatMap((table) => statements.map((s) => `${s.replace('%I', table)};`)).join('\n')}\n`;
+  });
+}
+
+/**
  * Tables with a user_id column and the tables with row-level security enabled, from the migration files in order.
  * Returns { userTables: string[], protectedTables: string[], rlsStatements: number }.
  */
@@ -26,7 +45,7 @@ export function rlsStatus(migrations) {
   const enabled = new Set();
   let statements = 0;
   for (const raw of migrations) {
-    const sql = stripSqlComments(raw);
+    const sql = expandTableLoops(stripSqlComments(raw));
     for (const m of sql.matchAll(new RegExp(String.raw`create\s+table\s+(?:if\s+not\s+exists\s+)?${ident}\s*\(([\s\S]*?)\)\s*;`, 'gi'))) {
       created.set(m[1].toLowerCase(), created.get(m[1].toLowerCase()) || /\buser_id\b/i.test(m[2]));
     }
@@ -46,12 +65,13 @@ export function rlsStatus(migrations) {
   return { userTables, protectedTables: userTables.filter((t) => enabled.has(t)), rlsStatements: statements };
 }
 
-/** True when the app mounts the sign-in guard on /api before any other /api route (health is exempt inside the guard). */
+/** True when the app mounts the sign-in guard on /api before any other /api route or router (/api/health is public). */
 export function signInBeforeRoutes(appText) {
   if (!appText) return null;
   const guard = /app\.use\(\s*['"]\/api['"]\s*,\s*(?:options\.)?auth\b/.exec(appText);
   if (!guard) return false;
-  const route = /app\.(?:get|post|put|patch|delete|all)\(\s*['"]\/api\//.exec(appText);
+  // The health check is public on purpose. `app.use` counts when it mounts a router; middleware (a body parser) does not.
+  const route = /app\.(?:(?:get|post|put|patch|delete|all)\(\s*['"]\/api\/(?!health['"/])|use\(\s*['"]\/api\/(?!health['"/])[^'"]*['"]\s*,[^;]*?[Rr]outer\b)/.exec(appText);
   return !route || route.index > guard.index;
 }
 
@@ -96,7 +116,7 @@ export function securityBaseline({ read, paths }) {
     signIn: signInBeforeRoutes(read(APP_PATH)),
     csp: nginx === null ? null : /add_header\s+Content-Security-Policy\b/i.test(nginx),
     rls: migrations ? rlsStatus(migrations) : null,
-    crossUser: tests ? tests.some((t) => t.includes('crossUserProblems')) : null,
+    crossUser: tests ? tests.some(isCrossUserTest) : null,
     containers: composeHardening(read(COMPOSE_PATH)),
   };
 }

@@ -118,7 +118,9 @@ export function planTarget({ root, data, target, centralSha, workflowSha = centr
 
   const packages = Object.fromEntries(profile.packages.map((name) => [name, data.versions.packages[name] ?? null]));
   const registry = target.project && project ? { ports: project.ports, db: project.db, host: serviceHost(project, data.platform), ...(project.features?.koreanUi ? { koreanUi: true } : {}) } : null;
-  const manifest = buildManifest({ centralSha, profile: target.profile, project: target.project, files: kept, packages, registry });
+  // A shared service has no project: its repo name is its SSM name (ADR-0014), which the standards check needs.
+  const service = target.profile === 'service' ? target.repo.split('/')[1] : null;
+  const manifest = buildManifest({ centralSha, profile: target.profile, project: target.project, files: kept, packages, registry, service });
 
   const files = [];
   const fieldsPending = [];

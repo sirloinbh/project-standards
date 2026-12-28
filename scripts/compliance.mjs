@@ -205,7 +205,7 @@ if (isMain) {
   const centralSha = process.env.GITHUB_SHA ?? 'local';
   const latencyFile = path.join(root, LATENCY_PATH);
   const latency = fs.existsSync(latencyFile) ? JSON.parse(fs.readFileSync(latencyFile, 'utf8')) : null;
-  const meta = { generatedAt: now.toISOString().slice(0, 16).replace('T', ' ') + ' UTC', centralSha, now, latency };
+  const meta = { generatedAt: now.toISOString().slice(0, 16).replace('T', ' ') + ' UTC', centralSha, now, latency, imageReview: data.versions.imageReview };
   const write = (reports) => {
     for (const [rel, text] of Object.entries(reports)) fs.writeFileSync(path.join(root, rel), text);
     console.log(`wrote ${Object.keys(reports).join(', ')}`);

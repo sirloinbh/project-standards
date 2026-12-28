@@ -5,6 +5,7 @@ import { publicCheckScript, publicCheckService, publicCheckTimer } from './publi
 import { signalsScript } from './signals.mjs';
 import { adminAllowScript, ADMIN_ALLOW_PARAM, ADMIN_SERVICE } from './admin-allow.mjs';
 import { serviceHost } from './registry.mjs';
+import { SECRET_ACCESS_LOG, secretLogMaps } from './secret-paths.mjs';
 
 export const PROXY_DIR = '/opt/project-standards/proxy';
 export const SHARED_ENV = '/opt/project-standards/.env';
@@ -18,7 +19,7 @@ export function proxyApps(data, domain) {
     .map((p) => {
       // The one wildcard certificate covers only names directly under the root domain.
       if (p.service.domain && p.service.domain !== domain) throw new Error(`${p.name}: service.domain "${p.service.domain}" is not covered by the *.${domain} certificate`);
-      return { name: p.name, slot: p.slot, host: serviceHost(p, { rootDomain: domain }), port: p.ports.web, apiPort: p.ports.api, apiTimeoutSec: p.service.apiTimeoutSec, apiBodyMb: p.service.apiBodyMb, publicOrigin: p.service.publicOrigin };
+      return { name: p.name, slot: p.slot, host: serviceHost(p, { rootDomain: domain }), port: p.ports.web, apiPort: p.ports.api, apiTimeoutSec: p.service.apiTimeoutSec, apiBodyMb: p.service.apiBodyMb, publicOrigin: p.service.publicOrigin, secretPaths: p.service.secretPaths };
     });
   const services = [...(data.projects.sharedServices ?? []), ...(data.projects.sites ?? [])].map((s) => ({ name: s.name, slot: s.slot, host: `${s.subdomain}.${domain}`, port: s.ports.web }));
   return [...apps, ...services].sort((a, b) => a.slot - b.slot);
@@ -170,6 +171,11 @@ ${app.name === AUTH_SERVICE ? authLimit : ''}
 ${proxyHeaders(app)}
   }
 ${apiLocation(app)}}`;
+  // Apps with secret paths log them masked: in their own server, and in the HTTP redirect, which sees the same paths.
+  const secretPaths = [...new Set(apps.flatMap((a) => a.secretPaths ?? []))];
+  const maps = secretLogMaps(secretPaths);
+  const maskedServer = (app) =>
+    app.secretPaths?.length ? server(app).replace(`  server_name ${app.host};`, () => `  server_name ${app.host};\n  ${SECRET_ACCESS_LOG}`) : server(app);
   return `${HEADER}
 # Port 443 is open to everyone (shared-aws-infrastructure#132, ADR-0012), so nothing here limits who can
 # connect: every app must register its own auth before its /api routes. nginx has no allow list.
@@ -183,7 +189,7 @@ ssl_session_timeout 1d;
 server_tokens off;
 
 ${LIMITS}
-${hasAdmin ? adminGeo : ''}# A name that is not an app gets nothing: no redirect, no certificate.
+${maps && `${maps}\n`}${hasAdmin ? adminGeo : ''}# A name that is not an app gets nothing: no redirect, no certificate.
 server {
   listen 80 default_server;
   return 444;
@@ -195,11 +201,11 @@ server {
 
 server {
   listen 80;
-  server_name ${apps.map((a) => a.host).join(' ')};
+  server_name ${apps.map((a) => a.host).join(' ')};${maps && `\n  ${SECRET_ACCESS_LOG}`}
   return 301 https://$host$request_uri;
 }
 
-${apps.map(server).join('\n\n')}
+${apps.map(maskedServer).join('\n\n')}
 ${publicOriginSection(origins)}`;
 }
 

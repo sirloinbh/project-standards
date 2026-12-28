@@ -86,3 +86,7 @@ An entry from before a deploy is no longer in `docker compose logs`, and the rep
 ## Later
 
 - A shared logger package (`pino`, or `@sirloinbh/logging`) is not used yet: the middleware is about 30 lines with Node built-ins, and the logs go to `docker compose logs`. Revisit when log collection is decided (#554); installing a package follows [dependency-policy.md](dependency-policy.md).
+
+## Secret path segments (#1823)
+
+A path that carries a secret, such as a share link, is logged with a placeholder. List the pattern in the registry (`service.secretPaths`, for the app's nginx and the host proxy) and pass the same patterns to the API: `app.use(createRequestLog({ mask: ['/api/share/:token'] }))` instead of `app.use(requestLog)`. The daily report also sends any long segment with a digit or a capital as `[redacted]`. nginx's error log still quotes the request line.

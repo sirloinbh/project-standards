@@ -74,8 +74,8 @@ export function repoStatus({ target, project, read, pulls = [], now = new Date()
     korean,
     strictest: strictestStatus(read),
     security: target.profile === 'app' ? securityBaseline({ read, paths }) : null,
-    // shared-auth keeps a copy of the registry's app list (#1651); null elsewhere or when the file is unreadable.
-    authApps: target.repo === 'sirloinbh/shared-auth' && projects ? authAppsProblems(read(APPS_PATH), projects) : null,
+    // shared-auth keeps a copy of the registry's app list (#1651) until it reads the generated file (#1816); null elsewhere.
+    authApps: target.repo === 'sirloinbh/shared-auth' && projects ? (authAppsProblems(read(APPS_PATH), projects) ?? ['unknown: apps.ts could not be read']) : null,
   };
 }
 
@@ -141,7 +141,14 @@ export function strictestCell(s) {
   return s.strictest.adopted === s.strictest.total ? '✓' : `△ ${s.strictest.adopted}/${s.strictest.total}`;
 }
 
-export function renderCompliance(statuses, { generatedAt, centralSha, history = null, now = null }) {
+/** Lines for the base image branches whose review date has passed (versions.json imageReview, #1820). */
+export function overdueImages(imageReview, today) {
+  return Object.entries(imageReview ?? {})
+    .filter(([, r]) => r.reviewBy < today)
+    .map(([name, r]) => `- ✗ ${name} ${r.branch}: review was due ${r.reviewBy}. ${r.note}.`);
+}
+
+export function renderCompliance(statuses, { generatedAt, centralSha, history = null, now = null, imageReview = null }) {
   const lines = [
     '# Compliance status',
     '',
@@ -226,6 +233,8 @@ export function renderCompliance(statuses, { generatedAt, centralSha, history = 
       lines.push('');
     }
   }
+  const overdue = overdueImages(imageReview, (now ?? new Date()).toISOString().slice(0, 10));
+  if (overdue.length) lines.push('', '## Base images', '', 'Move `images` and `imageReview` in `versions.json` to a supported branch.', '', ...overdue, '');
   lines.push(...renderTrend(history));
   lines.push('', 'To fix, follow "When standards-check fails in a sub-repo" in the [README](../README.md).', '');
   return lines.join('\n');

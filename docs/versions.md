@@ -14,7 +14,7 @@ Tool and package versions set centrally. To change them, follow the [dependency 
 | Terraform | >= 1.6.0 (CI 1.16.5) |
 | GitHub runner | `ubuntu-24.04` |
 | Image node | `node:24.21.0-alpine` |
-| Image nginx | `nginx:1.27-alpine` |
+| Image nginx | `nginx:1.30-alpine` (digest pinned) |
 | Image certbot | `certbot/dns-route53:v5.9.0` (digest pinned) |
 | Image postgres | `postgres:17-alpine` |
 | Image devcontainerNode | `node:24.21.0-bookworm` (digest pinned) |

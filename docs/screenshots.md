@@ -9,7 +9,7 @@ An app with `features.screenshots` in the registry gets current screenshots of i
 | `e2e/readme-screenshots.spec.ts` | Managed spec. Runs only with `README_SCREENSHOTS=1`, only against a database whose name ends in `_test`. Seeds, then shoots each screen: desktop 1280x800 and phone 390x844, light and dark, into `docs/screenshots/<name>-<device>-<scheme>.png` |
 | `.github/workflows/screenshots.yml` | Managed. Every Sunday 03:00 KST and on demand, calls the central `reusable-app-screenshots.yml` |
 
-The reusable workflow runs the spec in the pinned Playwright container (same fonts as the visual tests), commits the images to the branch `chore/readme-screenshots` (replaced on each run) and opens or updates one PR.
+The reusable workflow runs the spec in the pinned Playwright container (same fonts as the visual tests) with a read-only token and hands `docs/screenshots/` over as an artifact. A second job, which installs nothing, commits its PNG files (other file types are left out) to the branch `chore/readme-screenshots` (replaced on each run), and a third opens or updates one PR.
 
 ## What the app writes
 

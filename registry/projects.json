@@ -4,7 +4,7 @@
     {
       "slot": 1,
       "status": "active",
-      "auth": { "mode": "owner-only" },
+      "auth": { "mode": "owner-only", "sensitive": true },
       "name": "workout-memo",
       "icon": "Dumbbell",
       "title": "Workout Log",
@@ -147,7 +147,7 @@
     {
       "slot": 3,
       "status": "active",
-      "auth": { "mode": "owner-only" },
+      "auth": { "mode": "owner-only", "sensitive": true },
       "name": "health-log",
       "icon": "HeartPulse",
       "title": "Health Log",
@@ -526,7 +526,8 @@
       },
       "service": {
         "domain": null,
-        "subdomain": "dev-career-portfolio"
+        "subdomain": "dev-career-portfolio",
+        "secretPaths": ["/api/share/:token", "/share/:token"]
       },
       "aws": {
         "prefix": null

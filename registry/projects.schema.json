@@ -131,7 +131,10 @@
           "additionalProperties": false,
           "required": ["mode"],
           "description": "Who may use the app once shared-auth is open to sign-ups (ADR-0033, #1592). Absent means open.",
-          "properties": { "mode": { "enum": ["open", "owner-only"], "description": "open: any signed-in user. owner-only: only the owner role; a user gets 403" } }
+          "properties": {
+            "mode": { "enum": ["open", "owner-only"], "description": "open: any signed-in user. owner-only: only the owner role; a user gets 403" },
+            "sensitive": { "type": "boolean", "description": "The app holds health or body data, so shared-auth also asks for the sensitive-data consent" }
+          }
         },
         "slot": { "type": "integer", "minimum": 1, "maximum": 99, "description": "Never reassigned, even after retirement" },
         "status": { "enum": ["active", "retired"] },
@@ -188,6 +191,11 @@
                 "path": { "type": "string", "pattern": "^/[A-Za-z0-9._~/-]*$", "description": "Exact request path, starting with /" },
                 "method": { "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"], "description": "The only HTTP method passed through (HEAD is allowed with GET by nginx)" }
               }
+            },
+            "secretPaths": {
+              "type": "array",
+              "items": { "type": "string", "pattern": "^(/[A-Za-z0-9_-]+)*/:[A-Za-z]+(/[A-Za-z0-9_-]+)*$" },
+              "description": "Paths with one secret segment, such as /api/share/:token. The app's nginx and the host proxy log the segment as [name]; the app passes the same patterns to createRequestLog (#1823)"
             },
             "apiTimeoutSec": { "type": "integer", "minimum": 60, "maximum": 600, "description": "Seconds the shared host proxy waits for a slow /api/ call (nginx proxy_read_timeout and proxy_send_timeout on that app's /api/ location). Optional; without it the nginx default of 60 s applies. Set it to the API's own time budget plus a margin (#1114)" }
           }

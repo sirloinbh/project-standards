@@ -6,12 +6,15 @@
   "terraform": { "required": ">= 1.6.0", "cli": "1.16.5" },
   "images": {
     "node": "node:24.21.0-alpine",
-    "nginx": "nginx:1.27-alpine",
+    "nginx": "nginx:1.30-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce",
     "certbot": "certbot/dns-route53:v5.9.0@sha256:2ba9a556fab15b5d3226a8c081108f8e27bed02794f4e54257fc8358cc053c1d",
     "postgres": "postgres:17-alpine",
     "devcontainerNode": "node:24.21.0-bookworm@sha256:3d27e5c11e5786e309ec3e03f93ae536eb36e6e5eb3714d5eb3300a36157add0",
     "playwright": "mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27",
     "zap": "ghcr.io/zaproxy/zaproxy:stable@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c"
+  },
+  "imageReview": {
+    "nginx": { "branch": "1.30", "reviewBy": "2027-04-30", "note": "nginx.org replaces its stable branch about every April; a replaced branch gets no more fixes" }
   },
   "runner": "ubuntu-24.04",
   "windowsRunner": "windows-2025",
@@ -19,6 +22,7 @@
     "checkout": { "repo": "actions/checkout", "version": "v7.0.1", "sha": "3d3c42e5aac5ba805825da76410c181273ba90b1" },
     "setupNode": { "repo": "actions/setup-node", "version": "v7.1.0", "sha": "949feb2413d6458794dcd2491c4babbbce0c15c1" },
     "uploadArtifact": { "repo": "actions/upload-artifact", "version": "v7.0.2", "sha": "cf430e030ddbb5b0abf93d22962f4752f3646cd9" },
+    "downloadArtifact": { "repo": "actions/download-artifact", "version": "v8.0.2", "sha": "9000827ccba6bdab643e8b6fd33ac0654aef8333" },
     "setupTerraform": { "repo": "hashicorp/setup-terraform", "version": "v4.0.1", "sha": "dfe3c3f87815947d99a8997f908cb6525fc44e9e" },
     "fetchMetadata": { "repo": "dependabot/fetch-metadata", "version": "v3.1.0", "sha": "25dd0e34f4fe68f24cc83900b1fe3fe149efef98" }
   },
