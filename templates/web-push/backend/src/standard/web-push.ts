@@ -1,5 +1,5 @@
 // Shared Web Push for the apps (#1315): VAPID keys from the environment, the subscription table, a send to one user's
-// subscribed devices with a deadline, and the four routes the settings screen needs. The app installs the `web-push`
+// subscribed devices with a deadline, and the routes the settings screen needs. The app installs the `web-push`
 // package itself and passes its `sendNotification` in; this file imports only types, so the central repository tests
 // it with a fake and it does not pin a web-push version. Docs: docs/web-push.md in project-standards.
 //
@@ -191,6 +191,21 @@ export async function removeSubscription(
   );
 }
 
+/** Every device of one user, or every one but `except` (the device the user is holding). Returns how many went. */
+export async function removeAllSubscriptions(
+  db: PushDb,
+  userId: string,
+  except?: string,
+): Promise<number> {
+  const { rows } = await asUser(db, userId, (client) =>
+    client.query(
+      'DELETE FROM push_subscriptions WHERE user_id = $1 AND endpoint IS DISTINCT FROM $2 RETURNING endpoint',
+      [userId, except ?? null],
+    ),
+  );
+  return rows.length;
+}
+
 export async function listSubscriptions(db: PushDb, userId: string): Promise<PushTarget[]> {
   const { rows } = await asUser(db, userId, (client) =>
     client.query(
@@ -266,8 +281,9 @@ export type PushRoutesOptions = {
 
 /**
  * `GET /api/push/config` → `{ enabled, publicKey }`, `PUT /api/push/subscription` (a `PushSubscription.toJSON()`),
- * `DELETE /api/push/subscription` (`{ endpoint }`) and `POST /api/push/test` (sends a test message to the caller's
- * devices). Register them after `app.use('/api', auth)` and `express.json()`: the last three answer 401 without
+ * `DELETE /api/push/subscription` (`{ endpoint }`), `DELETE /api/push/subscriptions` (all of the caller's devices, or all
+ * but `{ except }`) and `POST /api/push/test` (sends a test message to the caller's
+ * devices). Register them after `app.use('/api', auth)` and `express.json()`: all but the first answer 401 without
  * `req.user.id`.
  */
 export function registerPushRoutes(app: Express, options: PushRoutesOptions): void {
@@ -312,6 +328,20 @@ export function registerPushRoutes(app: Express, options: PushRoutesOptions): vo
     try {
       await removeSubscription(db, userId, endpoint);
       res.json({ ok: true });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.delete('/api/push/subscriptions', async (req: Request, res: Response, next) => {
+    const userId = userOf(req);
+    if (!userId) return signedOut(res);
+    const except = (req.body as { except?: unknown } | undefined)?.except;
+    if (except !== undefined && (typeof except !== 'string' || !except || except.length > 2048)) {
+      return res.status(400).json({ error: 'Send the endpoint to keep, or nothing' });
+    }
+    try {
+      res.json({ removed: await removeAllSubscriptions(db, userId, except) });
     } catch (error) {
       next(error);
     }

@@ -23,7 +23,7 @@ test('AccountActions renders the shared AccountMenu with what the session holds'
 test('"My account" goes to the account center and returns to this page; sign-out returns to the app origin', () => {
   assert.match(account, /accountHref=\{accountUrl\(origin, window\.location\.href\)\}/);
   assert.match(source, /\/account\?returnTo=\$\{encodeURIComponent\(returnTo\)\}/);
-  assert.match(account, /onSignOut=\{\(\) => window\.location\.assign\(signOutUrl\(origin, window\.location\.origin\)\)\}/);
+  assert.match(source, /onSignOut=\{\(\) =>\s*void stopPushBeforeSignOut\(\)\.then\(\(\) =>\s*window\.location\.assign\(signOutUrl\(origin, window\.location\.origin\)\)/);
 });
 
 test('there is no sign-in, no menu: AccountActions returns nothing without a user or an auth origin', () => {
