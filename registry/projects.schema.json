@@ -254,6 +254,19 @@
         },
         "skills": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/slug" }, "description": "Project-specific skills. Excluded from sync" },
         "ghcr": { "$ref": "#/$defs/ghcr" },
+        "rlsExceptions": {
+          "type": "array",
+          "description": "Tables with a user_id that stay without row-level security on purpose (compliance report, docs/user-data.md)",
+          "items": {
+            "type": "object",
+            "required": ["table", "reason"],
+            "additionalProperties": false,
+            "properties": {
+              "table": { "type": "string", "pattern": "^[a-z_][a-z0-9_]*$" },
+              "reason": { "type": "string", "minLength": 20 }
+            }
+          }
+        },
         "allowedDifferences": {
           "type": "array",
           "items": {

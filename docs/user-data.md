@@ -12,7 +12,7 @@ Every app table gets a `user_id`, every query is scoped to the signed-in user, a
 2. **Every query is scoped twice.** The query itself says `WHERE user_id = $1` (or inserts the id), and RLS enforces the same. Neither replaces the other: the query rule keeps plans and errors clear, RLS stops a forgotten `WHERE`.
 3. **The user is set per request, per transaction.** A route runs its queries in `withUser(pool, userIdOf(req), ...)`, which does `set_config('app.user_id', ..., true)`. The setting lasts for that transaction only, so a pooled connection never carries a user into the next request. A query outside `withUser` sees no rows.
 4. **The app role skips nothing.** The app connects as a role that is not a superuser and does not own the tables (the migration also uses `FORCE ROW LEVEL SECURITY`, which covers the owner). Migrations and jobs that need every row run as the owner role, on purpose.
-5. **A shared table stays shared.** Reference data that is the same for everyone (a security list, exchange rates) has no `user_id` and no policy.
+5. **A shared table stays shared.** Reference data that is the same for everyone (a security list, exchange rates) has no `user_id` and no policy. A table that has a `user_id` and stays without a policy on purpose is named with its reason in the project's `rlsExceptions` in `registry/projects.json`; the compliance report then does not count it as a gap.
 
 ## Migration recipe
 

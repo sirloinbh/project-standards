@@ -73,7 +73,7 @@ export function repoStatus({ target, project, read, pulls = [], now = new Date()
     envProblems: project && envText ? envMismatches(env, project) : [],
     korean,
     strictest: strictestStatus(read),
-    security: target.profile === 'app' ? securityBaseline({ read, paths }) : null,
+    security: target.profile === 'app' ? securityBaseline({ read, paths, exceptions: project?.rlsExceptions }) : null,
     // shared-auth keeps a copy of the registry's app list (#1651) until it reads the generated file (#1816); null elsewhere.
     authApps: target.repo === 'sirloinbh/shared-auth' && projects ? (authAppsProblems(read(APPS_PATH), projects) ?? ['unknown: apps.ts could not be read']) : null,
   };
@@ -176,7 +176,7 @@ export function renderCompliance(statuses, { generatedAt, centralSha, history = 
       '',
       '## Security baseline',
       '',
-      'What every app must keep before other users sign in (ADR-0033, #1613), read from the repo files: the sign-in guard mounted on `/api` before any route, the managed CSP in `frontend/nginx.conf`, row-level security on every table with a `user_id` ([user-data.md](user-data.md)), the cross-user data test, and container hardening in `compose.yaml` (no-new-privileges, cap_drop ALL, read-only root filesystem except Postgres; threat H1, [conventions/containers.md](conventions/containers.md); report only for now). `—` means the file is not readable here. A `✗` is a launch blocker: register it as an issue in the app repo.',
+      'What every app must keep before other users sign in (ADR-0033, #1613), read from the repo files: the sign-in guard mounted on `/api` before any route, the managed CSP in `frontend/nginx.conf`, row-level security on every table with a `user_id` except those listed with a reason in `rlsExceptions` of `registry/projects.json` ([user-data.md](user-data.md)), the cross-user data test, and container hardening in `compose.yaml` (no-new-privileges, cap_drop ALL, read-only root filesystem except Postgres; threat H1, [conventions/containers.md](conventions/containers.md); report only for now). `—` means the file is not readable here. A `✗` is a launch blocker: register it as an issue in the app repo.',
       '',
       '| Repo | Sign-in before /api | CSP | Row-level security | Cross-user test | Container hardening |',
       '|---|---|---|---|---|---|',
