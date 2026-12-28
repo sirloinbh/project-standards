@@ -141,7 +141,14 @@ export function strictestCell(s) {
   return s.strictest.adopted === s.strictest.total ? '✓' : `△ ${s.strictest.adopted}/${s.strictest.total}`;
 }
 
-export function renderCompliance(statuses, { generatedAt, centralSha, history = null, now = null }) {
+/** Lines for the base image branches whose review date has passed (versions.json imageReview, #1820). */
+export function overdueImages(imageReview, today) {
+  return Object.entries(imageReview ?? {})
+    .filter(([, r]) => r.reviewBy < today)
+    .map(([name, r]) => `- ✗ ${name} ${r.branch}: review was due ${r.reviewBy}. ${r.note}.`);
+}
+
+export function renderCompliance(statuses, { generatedAt, centralSha, history = null, now = null, imageReview = null }) {
   const lines = [
     '# Compliance status',
     '',
@@ -226,6 +233,8 @@ export function renderCompliance(statuses, { generatedAt, centralSha, history = 
       lines.push('');
     }
   }
+  const overdue = overdueImages(imageReview, (now ?? new Date()).toISOString().slice(0, 10));
+  if (overdue.length) lines.push('', '## Base images', '', 'Move `images` and `imageReview` in `versions.json` to a supported branch.', '', ...overdue, '');
   lines.push(...renderTrend(history));
   lines.push('', 'To fix, follow "When standards-check fails in a sub-repo" in the [README](../README.md).', '');
   return lines.join('\n');

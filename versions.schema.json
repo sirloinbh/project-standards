@@ -33,6 +33,20 @@
         "zap": { "$ref": "#/$defs/pinnedImage", "description": "OWASP ZAP image of the weekly baseline scan (#1610). Pinned by digest, so a re-pushed tag cannot change the scan" }
       }
     },
+    "imageReview": {
+      "type": "object",
+      "description": "Base image branches that stop getting fixes: the compliance report flags an entry once reviewBy has passed (#1820)",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["branch", "reviewBy", "note"],
+        "additionalProperties": false,
+        "properties": {
+          "branch": { "type": "string", "pattern": "^\\d+\\.\\d+$" },
+          "reviewBy": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+          "note": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
     "runner": {
       "type": "string",
       "pattern": "^ubuntu-\\d+\\.\\d+$",
