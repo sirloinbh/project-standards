@@ -23,6 +23,7 @@ These are the steps an agent cannot do for you (secrets, remote account settings
 | 16 | Apply the git CLI branch rules on the other work PC | 5 min | #361 | `OneDrive\문서\github` PC done (2026-10-31). `Documents\GitHub` PC not done |
 | 17 | Uninstall the retired `sirloinbh-standards` Claude Code plugin on each PC ([tools.md](tools.md), "Claude Code plugin for repos outside sync") | 2 min | #948 | Not done (added 2026-11-21) |
 | 18 | Create the fine-grained operations token and put it in SSM (uptime issues #1077, deployment records #1087) | 10 min | #1077, #1087 | Not done (added 2026-11-26) |
+| 20 | Install the sync GitHub App on shared-security, then enable `agent-audit.yml` | 3 min | sirloinbh/shared-security#87, #85 | Not done (added 2026-12-28) |
 
 Rows 0, 15 and 16 are local PC state that the agent cannot check, so they keep their last known status. Every other row's issue is closed. The sections below are the step-by-step instructions as they were; they are kept for reference and for setting up another PC. Open user steps now live in issues labelled `needs-user` (for example #573); list them with `gh issue list --label needs-user`.
 
@@ -348,6 +349,15 @@ Delete the local branches that are already merged. First bring main up to date w
 - project-standards: `docs/240-research-decisions`, `feat/303-workspace-lockfiles`, `feat/304-shared-dependency-versions`, `feat/308-eslint-config-1-1`, `feat/309-backend-http-standard`, `feat/310-frontend-api-standard`, `feat/311-confirm-dialog-notice`, `docs/307-zod4-research`, `docs/312-api-ui-code-rules`, `feat/313-std-communication`, `fix/326-zod-unbounded-arrays`, `chore/328-eslint-config-1-1-rollout`, `docs/328-pending-user-steps`, `chore/323-gitignore-tool-outputs`, `docs/248-domain-research`, `docs/328-user-steps-done` (after the PR for this document is merged)
 - study-log: `fix/121-content-order-limit`
 - The 8 apps: steps 12 and 13 used only branchless working folders, so no new local branches were created. If `git branch` shows `chore/standards-sync-*` or `docs/313-skill-cleanup`, they are merged and safe to delete
+
+## 20. Install the sync GitHub App on shared-security (#1835, #1837)
+
+**Why it is needed:** the agent audit and the daily security report write their private issues in `sirloinbh/shared-security`. The App is not installed there, so both fail at that step. Until it is done, `agent-audit.yml` stays disabled.
+
+1. On GitHub, as `sirloinbh`: Settings > Applications > the sync App (`project-standards-sync`) > Configure.
+2. Under "Repository access", add `sirloinbh/shared-security` and save. The App needs **Issues: Read and write**; it already has that permission ([github-app.md](github-app.md)).
+3. Then enable the workflow: `gh workflow enable agent-audit.yml -R sirloinbh/project-standards` (or the Actions page).
+4. See it work: run the security report workflow once and check that its issue appears in `shared-security`.
 
 ## 18. Create the operations token and put it in SSM (#1077, #1087)
 
