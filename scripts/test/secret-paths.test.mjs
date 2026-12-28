@@ -103,10 +103,14 @@ test('nginx -t accepts the whole generated proxy config', { skip: !(nginx && ope
     // `http2 on` needs nginx 1.25.1; the runner's nginx can be older, and the server runs the version of versions.json.
     const version = /nginx\/(\d+)\.(\d+)\.(\d+)/.exec(spawnSync('nginx', ['-v'], { encoding: 'utf8' }).stderr).slice(1).map(Number);
     const hasHttp2 = version[0] > 1 || version[1] > 25 || (version[1] === 25 && version[2] >= 1);
+    // A wildcard `include` inside `geo` needs nginx 1.30; an older nginx gets the list file by name.
+    const hasGeoWildcard = version[0] > 1 || version[1] >= 30;
+    if (!hasGeoWildcard) fs.writeFileSync(path.join(dir, 'admin-allowed.conf'), '192.0.2.1 1;\n');
     const apps = generated
       .replace(/\/etc\/letsencrypt\/live\/[^/]+\/fullchain\.pem/g, cert)
       .replace(/\/etc\/letsencrypt\/live\/[^/]+\/privkey\.pem/g, key)
       .replace(/\/etc\/nginx\/allow\//g, `${dir}/`)
+      .replace('admin-*.conf', hasGeoWildcard ? 'admin-*.conf' : 'admin-allowed.conf')
       .replace(/\/var\/log\/nginx\//g, `${dir}/`)
       .replace(/listen (\d+)/g, (_, port) => `listen 127.0.0.1:${20000 + (Number(port) % 10000)}`)
       .replace(/^ *http2 on;\n/gm, (line) => (hasHttp2 ? line : ''));
