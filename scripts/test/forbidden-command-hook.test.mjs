@@ -167,3 +167,22 @@ test('Claude Code runs the hook for shell and file-edit tools, and the central r
   assert.equal(read('.claude/hooks/block-forbidden-commands.mjs'), read(HOOK));
   assert.equal(read('.claude/settings.json'), read('templates/common/.claude/settings.json.tmpl'));
 });
+
+test('a command wrapped over lines is judged like the one-line form', () => {
+  const wrapped = {
+    'git push \\\norigin main': 'push to main',
+    'git push \\\r\n  origin main': 'push to main',
+    'git push origin ma\\\nin': 'push to main',
+    'git push `\norigin main': 'push to main',
+    'git push `\r\n  --force origin feat/1': 'force push',
+    'git push \\\n --force origin feat/1': 'force push',
+    'bash -c "git push \\\n origin main"': 'push to main',
+    'gh pr merge 1 --merge \\\n --delete-branch': 'pr merge --delete-branch',
+    // PowerShell ends a command after a trailing backslash, so the next line is judged on its own too.
+    'cd C:\\work\\\ngit push origin main': 'push to main',
+  };
+  for (const [command, reason] of Object.entries(wrapped)) {
+    assert.ok(check(command)?.includes(reason), JSON.stringify(command));
+  }
+  assert.equal(check('git push -u \\\n origin feat/1'), null);
+});
