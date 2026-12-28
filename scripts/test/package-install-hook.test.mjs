@@ -273,3 +273,14 @@ test('both guard hooks still block when started through a junction or symlink (#
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('a command wrapped over lines is split like the one-line form', () => {
+  assert.deepEqual(splitCommands('npm \\\n update foo')[0], ['npm', 'update', 'foo']);
+  assert.deepEqual(splitCommands('npm `\r\n update foo')[0], ['npm', 'update', 'foo']);
+  assert.deepEqual(splitCommands('npm up\\\r\ndate foo')[0], ['npm', 'update', 'foo']);
+  assert.deepEqual(splitCommands('echo "a\\\nb"'), [['echo', 'ab']]);
+  assert.deepEqual(splitCommands("echo 'a\\\nb'"), [['echo', 'a\\\nb']]);
+  for (const command of ['npm \\\n update foo', 'npm `\n update foo', 'npm ci \\\n --ignore-scripts=false']) {
+    assert.ok(findInstall(command), JSON.stringify(command));
+  }
+});
