@@ -44,3 +44,12 @@ test('only the shared-auth status carries the check and the report lists it', ()
   assert.match(text, /## Shared-auth app list/);
   assert.match(text, /✗ sirloinbh\/shared-auth: study-log name/);
 });
+
+test('a shared-auth that imports the generated list cannot drift (#1816)', () => {
+  assert.deepEqual(authAppsProblems("import { APPS } from './apps.generated.js';\n", [{ name: 'a', service: { subdomain: 'a' } }]), []);
+});
+
+test('an apps.ts that cannot be read shows as unknown in the report (#1816)', () => {
+  const status = (text) => repoStatus({ target: { repo: 'sirloinbh/shared-auth', profile: 'service' }, project: null, read: (p) => (p === 'backend/src/apps.ts' ? text : null), pulls: [], now: new Date(), projects: [] });
+  assert.deepEqual(status('const APPS = makeApps();').authApps, ['unknown: apps.ts could not be read']);
+});

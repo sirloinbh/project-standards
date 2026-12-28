@@ -17,8 +17,12 @@ export function parseApps(text) {
 /** Everything shared-auth must list: the projects, and the sites in the same shape (develop-skill#103). */
 export const authListed = (data) => [...data.projects.projects, ...(data.projects.sites ?? []).map((s) => ({ name: s.name, displayName: s.displayName, auth: s.auth, service: { subdomain: s.subdomain } }))];
 
+/** True when shared-auth takes its list from the generated file, so there is no hand copy that could differ. */
+export const readsGenerated = (text) => /^import\s[^;]*['"]\.\/apps\.generated\.js['"]/m.test(text ?? '');
+
 /** Human-readable differences between the copy and the registry's projects (those with a service subdomain). Null when the copy is unreadable. */
 export function authAppsProblems(text, projects) {
+  if (readsGenerated(text)) return [];
   const apps = parseApps(text);
   if (!apps) return null;
   const problems = [];

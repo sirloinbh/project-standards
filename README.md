@@ -49,8 +49,9 @@ To preview the result merged with local clones, run something like `node scripts
    node scripts/scaffold.mjs <name> --out ..\<name>     # only a new or empty folder is allowed
    cd ..\<name>; git init -b main
    ```
-8. **[User]** Approve the dependency install. The versions are the same pinned versions as in the [dependency policy](docs/dependency-policy.md) table, and `.npmrc` blocks install scripts. After approval, run `npm install --ignore-scripts` to create the lockfile.
-9. Get `npm run format` (aligns doc tables) and `npm run check` to pass, make the first commit, and push to the umbrella repo. After that, rule changes arrive as sync PRs.
+8. An app that holds health or body data sets `auth.sensitive`. shared-auth gets the app list (name, mode, sensitive) as the generated `backend/src/apps.generated.ts` with its sync PR; until it reads that file, also add the app to its `backend/src/apps.ts`.
+9. **[User]** Approve the dependency install. The versions are the same pinned versions as in the [dependency policy](docs/dependency-policy.md) table, and `.npmrc` blocks install scripts. After approval, run `npm install --ignore-scripts` to create the lockfile.
+10. Get `npm run format` (aligns doc tables) and `npm run check` to pass, make the first commit, and push to the umbrella repo. After that, rule changes arrive as sync PRs.
 
 ## Changing a rule
 

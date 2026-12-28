@@ -74,8 +74,8 @@ export function repoStatus({ target, project, read, pulls = [], now = new Date()
     korean,
     strictest: strictestStatus(read),
     security: target.profile === 'app' ? securityBaseline({ read, paths }) : null,
-    // shared-auth keeps a copy of the registry's app list (#1651); null elsewhere or when the file is unreadable.
-    authApps: target.repo === 'sirloinbh/shared-auth' && projects ? authAppsProblems(read(APPS_PATH), projects) : null,
+    // shared-auth keeps a copy of the registry's app list (#1651) until it reads the generated file (#1816); null elsewhere.
+    authApps: target.repo === 'sirloinbh/shared-auth' && projects ? (authAppsProblems(read(APPS_PATH), projects) ?? ['unknown: apps.ts could not be read']) : null,
   };
 }
 

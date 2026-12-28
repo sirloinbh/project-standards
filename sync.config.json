@@ -47,7 +47,7 @@
     { "repo": "sirloinbh/job-hunt", "wave": 2, "profile": "app", "project": "job-hunt" },
     { "repo": "sirloinbh/design-system", "wave": 1, "profile": "design-system", "project": null },
     { "repo": "sirloinbh/shared-aws-infrastructure", "profile": "infra", "project": null, "autoMergeSync": true, "generatedFiles": { "apps.json": "apps-json" } },
-    { "repo": "sirloinbh/shared-auth", "profile": "service", "project": null, "autoMergeSync": true },
+    { "repo": "sirloinbh/shared-auth", "profile": "service", "project": null, "autoMergeSync": true, "generatedFiles": { "backend/src/apps.generated.ts": "auth-apps-ts" } },
     { "repo": "sirloinbh/shared-ai", "profile": "service", "project": null, "generatedFiles": { "backend/src/apps.generated.ts": "apps-ts" } },
     { "repo": "sirloinbh/shared-security", "profile": "service", "project": null },
     { "repo": "sirloinbh/shared-billing", "profile": "service", "project": null },
