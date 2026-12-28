@@ -218,6 +218,13 @@ services:
     # The apps publish their web ports on the host, so the proxy shares the host network.
     network_mode: host
     restart: unless-stopped
+    # nginx starts as root to bind ports 80 and 443 and runs its workers as nginx; it writes only to the tmpfs paths
+    # (project-standards docs/conventions/containers.md, threat H1).
+    read_only: true
+    tmpfs: [/var/cache/nginx, /run, /tmp]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, NET_BIND_SERVICE]
+    security_opt: ['no-new-privileges:true']
     volumes:
       - ./nginx/apps.conf:/etc/nginx/conf.d/default.conf:ro
       # The admin host allow list (#1614) is written here by admin-allow.sh; a directory, so a replaced file shows up.
@@ -227,6 +234,10 @@ services:
     image: ${versions.images.certbot}
     # Runs only from cert.sh, never with \`up\`.
     profiles: [certbot]
+    # It writes the certificates and its own state, so its filesystem stays writable.
+    cap_drop: [ALL]
+    cap_add: [DAC_OVERRIDE]
+    security_opt: ['no-new-privileges:true']
     # cert.sh exports these from CERTBOT_AWS_* in the shared server file.
     environment:
       - AWS_ACCESS_KEY_ID
