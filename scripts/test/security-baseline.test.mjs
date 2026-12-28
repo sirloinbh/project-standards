@@ -183,3 +183,13 @@ test("the apps' own two-user database test counts as a cross-user test (#1813)",
   assert.equal(cell("CREATE ROLE ${role} LOGIN PASSWORD 'pw' NOSUPERUSER NOBYPASSRLS; runAsUser('user-a'); runAsUser('user-b');"), '✓');
   assert.equal(cell("test('scope', () => { userScope('user-a'); userScope('user-b'); })"), '✗');
 });
+
+test('a table named as an exception does not count as a gap; an unnamed one still does (shared-security#105)', () => {
+  const files = {
+    'database/migrations/001.sql': 'CREATE TABLE a (user_id text); CREATE TABLE keys (user_id text); ALTER TABLE a ENABLE ROW LEVEL SECURITY;',
+  };
+  const cell = (exceptions) => securityCells(securityBaseline({ read: (p) => files[p] ?? null, paths: Object.keys(files), exceptions }))[2];
+  assert.equal(cell(undefined), '✗ 1/2 user tables');
+  assert.equal(cell([{ table: 'keys', reason: 'x' }]), '✓ (1 excepted)');
+  assert.equal(cell([{ table: 'other', reason: 'x' }]), '✗ 1/2 user tables');
+});

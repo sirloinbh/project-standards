@@ -105,17 +105,20 @@ export function composeHardening(text) {
 
 /**
  * The baseline of an app repo: { signIn, csp, rls, crossUser }. Each value is true, false, or null when the file it
- * needs is not readable (not scanned). `rls` is { userTables, protectedTables, rlsStatements } or null.
+ * needs is not readable (not scanned). `rls` is { userTables, protectedTables, rlsStatements, excepted } or null.
+ * `exceptions` is the app's `rlsExceptions` in registry/projects.json: tables that stay without a policy on purpose.
  * `paths` is the list of repo file paths (null when it is not known: then RLS and the cross-user test stay null).
  */
-export function securityBaseline({ read, paths }) {
+export function securityBaseline({ read, paths, exceptions = [] }) {
   const nginx = read(NGINX_PATH);
   const migrations = paths ? paths.filter((p) => SQL_PATH.test(p)).sort().map((p) => read(p)).filter((t) => t !== null) : null;
   const tests = paths ? paths.filter((p) => CROSS_USER_TEST_PATH.test(p)).map((p) => read(p)).filter((t) => t !== null) : null;
+  const status = migrations ? rlsStatus(migrations) : null;
+  const named = new Set(exceptions.map((e) => e.table));
   return {
     signIn: signInBeforeRoutes(read(APP_PATH)),
     csp: nginx === null ? null : /add_header\s+Content-Security-Policy\b/i.test(nginx),
-    rls: migrations ? rlsStatus(migrations) : null,
+    rls: status && { ...status, excepted: status.userTables.filter((t) => named.has(t) && !status.protectedTables.includes(t)) },
     crossUser: tests ? tests.some(isCrossUserTest) : null,
     containers: composeHardening(read(COMPOSE_PATH)),
   };
@@ -128,10 +131,11 @@ export function securityCells(b) {
   if (!b) return ['—', '—', '—', '—', '—'];
   let rls = '—';
   if (b.rls) {
-    const { userTables, protectedTables, rlsStatements } = b.rls;
+    const { userTables, protectedTables, rlsStatements, excepted = [] } = b.rls;
+    const needed = userTables.length - excepted.length;
     if (rlsStatements === 0) rls = '✗ none';
-    else if (protectedTables.length < userTables.length) rls = `✗ ${protectedTables.length}/${userTables.length} user tables`;
-    else rls = '✓';
+    else if (protectedTables.length < needed) rls = `✗ ${protectedTables.length}/${needed} user tables`;
+    else rls = excepted.length ? `✓ (${excepted.length} excepted)` : '✓';
   }
   const c = b.containers;
   const containers = !c ? '—' : c.services === 0 ? '—' : c.gaps.length ? `✗ ${c.gaps.length} gaps: ${c.gaps.slice(0, 3).join(', ')}${c.gaps.length > 3 ? ', …' : ''}` : '✓';

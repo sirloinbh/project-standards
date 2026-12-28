@@ -353,6 +353,10 @@
         "money-ledger-implementation",
         "money-ledger-testing"
       ],
+      "rlsExceptions": [
+        { "table": "idempotency_keys", "reason": "Every query is keyed by user_id, and the purge job deletes the expired keys of every user." },
+        { "table": "app_people", "reason": "Holds only the shared-auth user id; a background job reads it to know whom to run for." }
+      ],
       "allowedDifferences": []
     },
     {
@@ -423,6 +427,9 @@
         "cert-manager-implementation",
         "cert-manager-testing"
       ],
+      "rlsExceptions": [
+        { "table": "idempotency_keys", "reason": "Every query is keyed by user_id, and the purge job deletes the expired keys of every user." }
+      ],
       "allowedDifferences": []
     },
     {
@@ -491,6 +498,9 @@
         "plan-routine-foundation",
         "plan-routine-implementation",
         "plan-routine-testing"
+      ],
+      "rlsExceptions": [
+        { "table": "idempotency_keys", "reason": "Every query is keyed by user_id, and the purge job deletes the expired keys of every user." }
       ],
       "allowedDifferences": []
     },
