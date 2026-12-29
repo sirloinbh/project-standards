@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { heldByWave, renderCompliance, waveCell } from '../lib/compliance.mjs';
 import { remoteStatuses } from '../compliance.mjs';
+import { tarGz } from './fake-github.mjs';
 
 const CENTRAL = 'abcdef1234567';
 const status = (repo, wave, { checks, centralSha = '1111111' } = {}) => ({
@@ -38,7 +39,7 @@ test('the report shows each target wave and the held cell, and marks the red syn
 test('the sync PR CI state is read through check runs and stays unknown without the Checks permission', async () => {
   const data = { projects: { projects: [] }, sync: { targets: [{ repo: 'o/a', wave: 1, profile: 'service', project: null }, { repo: 'o/b', wave: 2, profile: 'service', project: null }] } };
   const pull = { number: 7, html_url: 'https://github.com/o/a/pull/7', created_at: '2026-11-22T00:00:00Z', head: { ref: 'chore/standards-sync-abc1234', sha: 'deadbeef' } };
-  const getClient = async (repo) => async (method, path) => {
+  const getClient = async (repo) => Object.assign(async (method, path) => {
     if (path.endsWith(`/repos/${repo}`)) return { full_name: repo, default_branch: 'main' };
     if (path.includes('/git/ref/')) return { object: { sha: 'c1' } };
     if (path.includes('/git/commits/')) return { tree: { sha: 't1' } };
@@ -49,7 +50,7 @@ test('the sync PR CI state is read through check runs and stays unknown without 
       return { check_runs: [{ name: 'verify', status: 'completed', conclusion: 'failure' }] };
     }
     return null;
-  };
+  }, { archive: async () => tarGz([]) });
   const statuses = await remoteStatuses({ data, getClient, now: new Date('2026-11-23T00:00:00Z') });
   const a = statuses.find((s) => s.repo === 'o/a');
   assert.equal(a.wave, 1);

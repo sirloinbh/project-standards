@@ -105,7 +105,10 @@ If you suspect the key was exposed, change the order. **Delete the old key first
 
 ## Rate limits (#464)
 
-`sync.yml` and `compliance.yml` read each downstream repo through the App's REST API. Each file is one request, and a repo has 100 or more managed files.
+`sync.yml` and `compliance.yml` read each downstream repo through the App's REST API. The App's installation has about 5,000 requests an hour, shared by both workflows.
+
+- `compliance.yml` downloads each repo as one archive (`GET /repos/{repo}/tarball/{sha}`), because an app has about 500 managed files and one request per file was more than 8,000 a run (#1799). The end of its log says how many requests it sent. A test limits the number per repo.
+- `sync.yml` downloads only the files it has to merge, one request each.
 
 - The shared client (`createClient` in `scripts/lib/github-app.mjs`) retries a `429`, or a `403` that says "rate limit". It waits for `retry-after`, then until `x-ratelimit-reset`, then 1, 2, 4 minutes. It gives up after 3 retries or when the wait would be longer than 15 minutes. A `403` for missing permissions is not retried.
 - File downloads run at most 4 at a time (`mapLimit`). GitHub's docs name many concurrent requests as a cause of secondary rate limits.

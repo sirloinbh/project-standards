@@ -59,11 +59,11 @@ export function countKoreanLines(file, text, allow = DEFAULT_ALLOW) {
 export const scannable = (paths) => paths.filter((p) => fileKind(p)).sort((a, b) => Number(fileKind(a) === 'code') - Number(fileKind(b) === 'code'));
 
 /**
- * Korean-text status for one repo. `files` is [{ path, text }]; `partial` marks a capped scan.
- * Returns { markdownFiles, commentLines, files: [path of each file with Korean], partial }.
+ * Korean-text status for one repo. `files` is [{ path, text }].
+ * Returns { markdownFiles, commentLines, files: [path of each file with Korean] }.
  */
-export function koreanStats(files, { allow = DEFAULT_ALLOW, partial = false } = {}) {
-  const out = { markdownFiles: 0, commentLines: 0, files: [], partial };
+export function koreanStats(files, { allow = DEFAULT_ALLOW } = {}) {
+  const out = { markdownFiles: 0, commentLines: 0, files: [] };
   for (const { path: file, text } of files) {
     const n = countKoreanLines(file, text, allow);
     if (!n) continue;

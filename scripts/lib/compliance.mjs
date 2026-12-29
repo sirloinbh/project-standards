@@ -128,8 +128,8 @@ function settingsCell(s) {
 /** One cell for the Korean-text column (#493): a warning (not a failure) while translation is in progress. */
 export function koreanCell(k) {
   if (!k) return '—';
-  if (!k.markdownFiles && !k.commentLines) return k.partial ? '✓ (partial scan)' : '✓';
-  return `△ ${k.markdownFiles} md, ${k.commentLines} comments${k.partial ? ' (partial scan)' : ''}`;
+  if (!k.markdownFiles && !k.commentLines) return '✓';
+  return `△ ${k.markdownFiles} md, ${k.commentLines} comments`;
 }
 
 /** One cell for the epic structure column (#1065): work issues that have no parent epic. */
