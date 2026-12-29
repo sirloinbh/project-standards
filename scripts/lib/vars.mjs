@@ -144,7 +144,8 @@ export function buildVars(data, target, { centralSha, workflowSha = centralSha }
     // The phone-width Playwright project as text, or an empty string when features.mobileE2e is off (#1424).
     e2e: { mobileProject: project?.features?.mobileE2e === true ? MOBILE_PROJECT : '' },
     sw: { shareTarget: project?.features?.shareTarget === true ? SHARE_TARGET_SW : '' },
-    manifest: { shareTarget: project?.features?.shareTarget === true ? SHARE_TARGET : '' },
+    // The language of the screen text, as in the app's index.html (#1804).
+    manifest: { lang: project?.features?.koreanUi === true ? 'ko' : 'en', shareTarget: project?.features?.shareTarget === true ? SHARE_TARGET : '' },
     lint: { boundaries: project?.features?.boundaries === true ? 'true' : 'false' },
     // The `extends` value of the managed tsconfig.json files (#1506): the entry preset alone, or the entry preset and the strictest
     // preset when features.strictestTsconfig is on.
