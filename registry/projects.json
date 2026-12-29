@@ -766,7 +766,8 @@
         "darkOnly": false,
         "jobs": true,
         "aiShell": true,
-        "webPush": true
+        "webPush": true,
+        "userData": true
       },
       "skills": [
         "home-foundation",
