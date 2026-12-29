@@ -32,7 +32,8 @@
         "domain": null,
         "subdomain": "workout-memo",
         "apiBodyMb": 3,
-        "largeBodies": [{ "path": "/api/backup/preview", "mb": 11 }, { "path": "/api/backup/restore", "mb": 11 }]
+        "largeBodies": [{ "path": "/api/backup/preview", "mb": 11 }, { "path": "/api/backup/restore", "mb": 11 }],
+        "csp": { "wasm": true }
       },
       "aws": {
         "prefix": null
@@ -545,7 +546,8 @@
         "subdomain": "dev-career-portfolio",
         "apiBodyMb": 6,
         "largeBodies": [{ "path": "/api/data/import", "mb": 100 }],
-        "secretPaths": ["/api/share/:token", "/share/:token"]
+        "secretPaths": ["/api/share/:token", "/share/:token"],
+        "csp": { "styleHosts": ["https://fonts.googleapis.com"], "fontHosts": ["https://fonts.gstatic.com"] }
       },
       "aws": {
         "prefix": null
