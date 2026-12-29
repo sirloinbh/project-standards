@@ -38,6 +38,7 @@ test('the manifest makes every app installable with its registry name', () => {
     assert.doesNotMatch(manifest.description, /(me|login|exposure)/i);
     assert.ok(manifest.description.length <= 120, project.name);
     assert.equal(manifest.display, 'standalone');
+    assert.equal(manifest.lang, project.name === 'job-hunt' ? 'ko' : 'en', project.name); // features.koreanUi (#1804)
     assert.equal(manifest.start_url, '/');
     const sizes = manifest.icons.map((i) => `${i.sizes}:${i.purpose}`);
     assert.ok(sizes.includes('192x192:any') && sizes.includes('512x512:any') && sizes.includes('512x512:maskable'));
