@@ -1,4 +1,4 @@
-<!-- Generated file. Do not edit it by hand. Made by scripts/compliance.mjs from the GitHub API, 2026-12-04 22:23 UTC -->
+<!-- Generated file. Do not edit it by hand. Made by scripts/compliance.mjs from the GitHub API, 2026-12-29 14:32 UTC -->
 # Engineering numbers
 
 Made by the daily compliance run (#1306). A `-` means the value could not be read.
@@ -7,22 +7,24 @@ Made by the daily compliance run (#1306). A `-` means the value could not be rea
 
 | Repo | Merged PRs | Merged in 30 days | CI on main (successful ci runs) | Backend line coverage | Frontend line coverage |
 |---|---|---|---|---|---|
-| sirloinbh/workout-memo | 352 | 253 | 7.5 min (median of 20) | 96.38% | 94.29% |
-| sirloinbh/study-log | 337 | 245 | 6.6 min (median of 20) | 96.7% | 95.14% |
-| sirloinbh/health-log | 248 | 220 | 3.7 min (median of 20) | 95.93% | 94.86% |
-| sirloinbh/life-journal | 195 | 152 | 4.6 min (median of 20) | 97.6% | 93.98% |
-| sirloinbh/money-ledger | 266 | 238 | 7.5 min (median of 20) | 96.2% | 93.02% |
-| sirloinbh/cert-manager | 186 | 135 | 3.1 min (median of 20) | 93.65% | 94.06% |
-| sirloinbh/plan-routine | 246 | 191 | 5 min (median of 20) | 93.06% | 94.71% |
-| sirloinbh/dev-career-portfolio | 217 | 192 | 5.8 min (median of 20) | 95.67% | 94.56% |
-| sirloinbh/mock-trading | 24 | 24 | 3.7 min (median of 20) | 94.84% | 93.1% |
-| sirloinbh/news-digest | 36 | 36 | 2.6 min (median of 20) | 92.28% | 92.16% |
-| sirloinbh/design-system | 92 | 92 | 1.5 min (median of 20) | - | - |
-| sirloinbh/shared-aws-infrastructure | 88 | 74 | 0.5 min (median of 20) | - | - |
-| sirloinbh/shared-auth | 53 | 53 | 1 min (median of 20) | - | - |
-| sirloinbh/shared-ai | 44 | 44 | 1.1 min (median of 20) | - | - |
-| sirloinbh/develop-skill | 68 | 68 | - | - | - |
-| sirloinbh/file-control | 218 | 186 | 2.8 min (median of 20) | - | - |
+| sirloinbh/workout-memo | 439 | 126 | 15 min (median of 20) | 94.82% | 95.18% |
+| sirloinbh/study-log | 422 | 145 | 10.3 min (median of 20) | 96.77% | 95.61% |
+| sirloinbh/health-log | 314 | 100 | 8 min (median of 20) | 95% | 95.65% |
+| sirloinbh/life-journal | 257 | 105 | 8 min (median of 20) | 96.31% | 94.25% |
+| sirloinbh/money-ledger | 336 | 116 | 14.5 min (median of 20) | 95.97% | 93.56% |
+| sirloinbh/cert-manager | 250 | 96 | 7 min (median of 20) | 92.36% | 95.01% |
+| sirloinbh/plan-routine | 321 | 107 | 9 min (median of 20) | 92.46% | 95.41% |
+| sirloinbh/dev-career-portfolio | 312 | 134 | 10.1 min (median of 20) | 96.07% | 95.22% |
+| sirloinbh/mock-trading | 94 | 94 | 9.1 min (median of 20) | 94.76% | 94.47% |
+| sirloinbh/news-digest | 82 | 82 | 4.5 min (median of 20) | 92.3% | 94.43% |
+| sirloinbh/home | 40 | 40 | 3.7 min (median of 20) | 85.11% | - |
+| sirloinbh/job-hunt | 31 | 31 | 5.3 min (median of 20) | 90.28% | - |
+| sirloinbh/design-system | 201 | 138 | 2.4 min (median of 20) | - | - |
+| sirloinbh/shared-aws-infrastructure | 119 | 40 | 0.4 min (median of 20) | - | - |
+| sirloinbh/shared-auth | 104 | 56 | 1 min (median of 20) | - | - |
+| sirloinbh/shared-ai | 78 | 44 | 1.7 min (median of 20) | - | - |
+| sirloinbh/develop-skill | 218 | 151 | - | - | - |
+| sirloinbh/file-control | 232 | 15 | 2.8 min (median of 20) | - | - |
 
 Line coverage comes from the notice the coverage step (#1338) puts on the verify job of the newest successful ci run on main; a repo without that step or without a frontend measurement shows `-`. Test counts and Lighthouse scores are not collected here: they live in CI logs and artifacts, and the Lighthouse step of the reusable CI prints its scores in each run summary.
 
