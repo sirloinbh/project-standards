@@ -25,26 +25,24 @@ import { SegmentedControl } from '../components/ui/segmented-control';
 import { APPS, CURRENT_APP } from '../lib/apps';
 import { formatDate } from '../lib/format';
 import { apiKey, useApiMutation, useApiQuery } from '../lib/query';
+import { useNotice } from '../lib/use-notice';
 import { actualText, ladderRows, LEVEL_PATH, type LevelMetric, LEVELS, type LevelView, linkHref, targetText } from './level-model';
 import { RecordedResults } from './level-results';
 import { LevelSetup } from './level-setup';
-import { type NewResult, ResultForm } from './result-form';
+import { ResultForm } from './result-form';
 import { SubGoalEditor } from './sub-goal-editor';
 
 const invalidate = [apiKey(LEVEL_PATH)];
 
-function ErrorText({ error }: { error: string | null }) {
-  return <Notice notice={error ? { kind: 'error', text: error } : undefined} />;
-}
-
 /** Milestone items due up to the current level, checked when done. */
 function MilestoneItems({ view, metric }: { view: LevelView; metric: LevelMetric }) {
-  const [error, setError] = useState<string | null>(null);
+  const { notice, error, clear } = useNotice();
   const add = useApiMutation<unknown, string>((itemKey) => ({ path: `${LEVEL_PATH}/results`, body: { metricId: metric.id, level: view.currentLevel, value: 1, measuredOn: view.today, itemKey } }), {
     invalidate,
-    onError: (e) => setError(e.message),
+    onSuccess: clear,
+    onError: error,
   });
-  const remove = useApiMutation<unknown, number>((id) => ({ path: `${LEVEL_PATH}/results/${id}`, method: 'DELETE' }), { invalidate, onError: (e) => setError(e.message) });
+  const remove = useApiMutation<unknown, number>((id) => ({ path: `${LEVEL_PATH}/results/${id}`, method: 'DELETE' }), { invalidate, onSuccess: clear, onError: error });
   const items = view.plan.filter((p) => p.metricId === metric.id && p.level <= Math.max(view.currentLevel, 1)).flatMap((p) => p.items);
   if (!items.length) return <p className="text-body-sm text-muted-foreground">No items are due yet.</p>;
   return (
@@ -63,7 +61,7 @@ function MilestoneItems({ view, metric }: { view: LevelView; metric: LevelMetric
           );
         })}
       </ul>
-      <ErrorText error={error} />
+      <Notice notice={notice} />
     </div>
   );
 }
@@ -72,20 +70,20 @@ function TargetChange({ view, metric }: { view: LevelView; metric: LevelMetric }
   const [level, setLevel] = useState(String(Math.min(Math.max(view.currentLevel + 1, 1), 11)));
   const [target, setTarget] = useState('');
   const [reason, setReason] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const { notice, status, error } = useNotice();
   const change = useApiMutation<LevelView>(() => ({ path: `${LEVEL_PATH}/targets`, body: { metricId: metric.id, level: Number(level), target: Number(target), reason } }), {
     invalidate,
     onSuccess: () => {
       setTarget('');
       setReason('');
-      setError(null);
+      status('Target changed.');
     },
-    onError: (e) => setError(e.message),
+    onError: error,
   });
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (target.trim() === '' || !Number.isFinite(Number(target))) return setError('Enter a number.');
-    if (!reason.trim()) return setError('Enter a reason.');
+    if (target.trim() === '' || !Number.isFinite(Number(target))) return error('Enter a number.');
+    if (!reason.trim()) return error('Enter a reason.');
     change.mutate();
   };
   return (
@@ -112,7 +110,7 @@ function TargetChange({ view, metric }: { view: LevelView; metric: LevelMetric }
         Change target
       </Button>
       <div className="sm:col-span-4">
-        <ErrorText error={error} />
+        <Notice notice={notice} />
       </div>
     </form>
   );
@@ -120,14 +118,14 @@ function TargetChange({ view, metric }: { view: LevelView; metric: LevelMetric }
 
 function PlanChanges({ view, metric }: { view: LevelView; metric: LevelMetric | undefined }) {
   const [reason, setReason] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const { notice, status, error } = useNotice();
   const replan = useApiMutation<LevelView>(() => ({ path: `${LEVEL_PATH}/replan`, body: { metricId: metric?.id, reason } }), {
     invalidate,
     onSuccess: () => {
       setReason('');
-      setError(null);
+      status('Plan updated.');
     },
-    onError: (e) => setError(e.message),
+    onError: error,
   });
   const canReplan = metric?.kind === 'curve' && metric.curve !== 'table';
   const label = (id: number | null) => view.metrics.find((m) => m.id === id)?.label;
@@ -144,7 +142,7 @@ function PlanChanges({ view, metric }: { view: LevelView; metric: LevelMetric | 
         onReplan={
           canReplan
             ? () => {
-                if (!reason.trim()) return setError('Enter a reason for the re-plan.');
+                if (!reason.trim()) return error('Enter a reason for the re-plan.');
                 replan.mutate();
               }
             : undefined
@@ -152,7 +150,7 @@ function PlanChanges({ view, metric }: { view: LevelView; metric: LevelMetric | 
         replanLabel={metric ? `Re-plan ${metric.label} from the latest result` : undefined}
         busy={replan.isPending}
       />
-      <ErrorText error={error} />
+      <Notice notice={notice} />
     </div>
   );
 }
@@ -164,21 +162,23 @@ function SubGoals({ view }: { view: LevelView }) {
   const [block, setBlock] = useState('');
   const [startDate, setStartDate] = useState(view.today);
   const [deadline, setDeadline] = useState(level?.end ?? view.today);
-  const [error, setError] = useState<string | null>(null);
+  const { notice, status, error } = useNotice();
   const add = useApiMutation(() => ({ path: `${LEVEL_PATH}/sub-goals`, body: { level: view.currentLevel, block: block ? Number(block) : null, title, startDate, deadline } }), {
     invalidate,
     onSuccess: () => {
       setTitle('');
-      setError(null);
+      status('Sub-goal added.');
     },
-    onError: (e) => setError(e.message),
+    onError: error,
   });
+  // Its own message, beside the list and not under the form for a new sub-goal.
+  const toggled = useNotice();
   const toggle = useApiMutation<unknown, { id: number; done: boolean }>(
     ({ id, done }) => {
       const g = view.subGoals.find((s) => s.id === id);
       return { path: `${LEVEL_PATH}/sub-goals/${id}`, method: 'PUT', body: { ...g, done } };
     },
-    { invalidate, onError: (e) => setError(e.message) },
+    { invalidate, onSuccess: toggled.clear, onError: toggled.error },
   );
   const mine = view.subGoals.filter((g) => g.level === view.currentLevel);
   const groups = [
@@ -200,12 +200,13 @@ function SubGoals({ view }: { view: LevelView }) {
   }));
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!title.trim()) return setError('Enter a title.');
+    if (!title.trim()) return error('Enter a title.');
     add.mutate();
   };
   return (
     <div className="flex flex-col gap-4">
       <SubGoalList groups={groups} onToggle={(id, done) => toggle.mutate({ id: Number(id), done })} />
+      <Notice notice={toggled.notice} />
       <SubGoalEditor goals={mine} />
       <form aria-label="Add a sub-goal" onSubmit={submit} noValidate className="grid gap-3 sm:grid-cols-2">
         <div className="flex flex-col gap-2 sm:col-span-2">
@@ -239,7 +240,7 @@ function SubGoals({ view }: { view: LevelView }) {
           </Button>
         </div>
         <div className="sm:col-span-2">
-          <ErrorText error={error} />
+          <Notice notice={notice} />
         </div>
       </form>
     </div>
@@ -251,20 +252,26 @@ function Links({ view }: { view: LevelView }) {
   const [targetLevel, setTargetLevel] = useState(String(view.currentLevel));
   const [kind, setKind] = useState<'prerequisite' | 'related'>('related');
   const [label, setLabel] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const { notice, status, error } = useNotice();
   const add = useApiMutation(() => ({ path: `${LEVEL_PATH}/links`, body: { level: view.currentLevel, targetProject: project, targetLevel: Number(targetLevel), kind, label } }), {
     invalidate,
     onSuccess: () => {
       setLabel('');
-      setError(null);
+      status('Link added.');
     },
-    onError: (e) => setError(e.message),
+    onError: error,
   });
-  const remove = useApiMutation<unknown, number>((id) => ({ path: `${LEVEL_PATH}/links/${id}`, method: 'DELETE' }), { invalidate, onError: (e) => setError(e.message) });
+  // Its own message, beside the links and not under the form for a new one.
+  const removed = useNotice();
+  const remove = useApiMutation<unknown, number>((id) => ({ path: `${LEVEL_PATH}/links/${id}`, method: 'DELETE' }), {
+    invalidate,
+    onSuccess: () => removed.status('Link removed.'),
+    onError: removed.error,
+  });
   const mine = view.links.filter((l) => l.level === view.currentLevel);
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!label.trim()) return setError('Enter a label.');
+    if (!label.trim()) return error('Enter a label.');
     add.mutate();
   };
   return (
@@ -283,6 +290,7 @@ function Links({ view }: { view: LevelView }) {
           ))}
         </ul>
       )}
+      <Notice notice={removed.notice} />
       <form aria-label="Link a goal" onSubmit={submit} noValidate className="grid gap-3 sm:grid-cols-2">
         <div className="flex flex-col gap-2">
           <Label htmlFor="link-app">App</Label>
@@ -321,7 +329,7 @@ function Links({ view }: { view: LevelView }) {
           </Button>
         </div>
         <div className="sm:col-span-2">
-          <ErrorText error={error} />
+          <Notice notice={notice} />
         </div>
       </form>
     </div>
@@ -330,15 +338,9 @@ function Links({ view }: { view: LevelView }) {
 
 function Overview({ view, goal }: { view: LevelView; goal: string }) {
   const [metricKey, setMetricKey] = useState(view.metrics[0]?.key ?? '');
-  const [error, setError] = useState<string | null>(null);
   const metric = view.metrics.find((m) => m.key === metricKey) ?? view.metrics[0];
   const current = view.ladder[view.currentLevel];
   const row = current?.metrics.find((m) => m.metricId === metric?.id);
-  const record = useApiMutation<unknown, NewResult>((r) => ({ path: `${LEVEL_PATH}/results`, body: { metricId: metric?.id, level: r.level, value: r.value, measuredOn: r.date } }), {
-    invalidate,
-    onSuccess: () => setError(null),
-    onError: (e) => setError(e.message),
-  });
   if (!metric || !current) return null;
   return (
     <div className="flex flex-col gap-6">
@@ -370,9 +372,8 @@ function Overview({ view, goal }: { view: LevelView; goal: string }) {
           {metric.kind === 'milestone' ? (
             <MilestoneItems view={view} metric={metric} />
           ) : (
-            <ResultForm key={metric.id} view={view} metric={metric} busy={record.isPending} onSubmit={(r) => record.mutate(r)} />
+            <ResultForm key={metric.id} view={view} metric={metric} />
           )}
-          <ErrorText error={error} />
           {metric.kind !== 'milestone' && <RecordedResults key={metric.id} view={view} metric={metric} />}
         </CardContent>
       </Card>
