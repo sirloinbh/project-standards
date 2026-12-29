@@ -115,7 +115,8 @@ export async function apply({ data, targets, centralSha, workflowSha = centralSh
       api = makeClient(await getToken(target.repo));
       const result = await syncTargetFn({ root, data, target, centralSha, workflowSha, api, centralApi });
       log(`${target.repo}: ${result.status}${result.pr ? ` ${result.pr}` : ''} (changed ${result.changes.length}, deleted ${result.deletions.length})`);
-      if (result.status === 'kept') log(`::warning::${target.repo}: The sync PR has a commit added by hand, so it was not updated. ${result.pr}`);
+      if (result.status === 'closed') log(`::notice::${target.repo}: The central change was withdrawn, so the open sync PR was closed. ${result.pr}`);
+      if (result.status === 'kept') log(`::warning::${target.repo}: ${result.withdrawn ? 'The central change was withdrawn, but the open sync PR has a commit added by hand, so it was not closed. Do not merge it as it is.' : 'The sync PR has a commit added by hand, so it was not updated.'} ${result.pr}`);
       results.push({ target: target.repo, ...result });
     } catch (error) {
       log(`${target.repo}: failed: ${error.message}`);
@@ -144,8 +145,9 @@ export async function apply({ data, targets, centralSha, workflowSha = centralSh
 
     // The next wave starts only when every sync PR of this wave is green. A kept PR (a commit added by hand) did not get
     // this central change, so its checks say nothing about it (#1781).
+    // A kept PR whose change was withdrawn has nothing to verify: the repo already matches the standards (#1808).
     const failures = synced.filter((s) => s.result.status === 'failed').map((s) => ({ target: s.target.repo, reason: `sync failed: ${s.result.error}` }));
-    for (const s of synced.filter((x) => x.result.status === 'kept')) {
+    for (const s of synced.filter((x) => x.result.status === 'kept' && !x.result.withdrawn)) {
       failures.push({ target: s.target.repo, reason: `not verified: the PR has a direct commit and did not get this change; merge it first: ${s.result.pr}` });
     }
     const deadline = Date.now() + opts.timeoutMs;

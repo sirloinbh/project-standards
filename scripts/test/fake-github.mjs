@@ -72,6 +72,10 @@ export function fakeRepo(fullName, files, { labels: initialLabels = [] } = {}) {
       refs.set(m[1], body.sha);
       return {};
     }
+    if (method === 'DELETE' && (m = /\/git\/refs\/(heads\/.+)$/.exec(path))) {
+      refs.delete(m[1]);
+      return null;
+    }
     if (method === 'POST' && path === `${base}/pulls`) {
       const pr = { number: pulls.length + 1, state: 'open', title: body.title, body: body.body, head: { ref: body.head, repo: { full_name: fullName } }, html_url: `https://github.com/${fullName}/pull/${pulls.length + 1}` };
       pulls.push(pr);
