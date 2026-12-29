@@ -69,7 +69,7 @@ export function renderComment(diffs) {
     '',
     '</details>',
     '',
-    'A removed file is deleted downstream only if nobody edited it there. Comes from `scripts/downstream-diff.mjs`; it updates on each push.',
+    'A removed file is deleted downstream only if nobody edited it there and it is not in the project\'s `allowedDifferences`. Comes from `scripts/downstream-diff.mjs`; it updates on each push.',
   ].join('\n');
 }
 

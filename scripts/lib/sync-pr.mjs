@@ -3,6 +3,7 @@
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import { mapLimit } from './github-app.mjs';
+import { centralSection, normalize } from './hash.mjs';
 import { checkEntry, MANIFEST_PATH } from './manifest.mjs';
 import { ADOPTION_RULES } from '../standards-check.mjs';
 import { planTarget } from './sync-plan.mjs';
@@ -26,6 +27,9 @@ export const gitBlobSha = (text) => {
   const body = Buffer.from(text, 'utf8');
   return crypto.createHash('sha1').update(Buffer.concat([Buffer.from(`blob ${body.length}\0`), body])).digest('hex');
 };
+
+/** Whether a section-managed file has lines of the project below the marker; checkEntry compares only the part above it. */
+const hasProjectLines = (text) => normalize(text).slice(centralSection(text).length).trim() !== '';
 
 const MAX_CENTRAL_CHANGES = 15;
 
@@ -69,12 +73,13 @@ function renderCarried(carried, previousSha) {
   return [`- Central changes since the last sync (\`${previousSha.slice(0, 7)}\`), oldest first:`, ...shown.map(line), ...(more > 0 ? [`  - and ${more} more`] : [])];
 }
 
-export function renderBody({ target, centralSha, changes, deletions, keptRemoved, packageNotes, previousSha = null, centralChanges: carried = null, firstSync = false }) {
+export function renderBody({ target, centralSha, changes, deletions, keptRemoved, nowOwned = [], packageNotes, previousSha = null, centralChanges: carried = null, firstSync = false }) {
   const short = centralSha.slice(0, 7);
   const app = target.profile === 'app';
   const changed = (p) => changes.some((c) => c.path === p);
   const rows = changes.map((c) => `| \`${c.path}\` | ${c.isNew ? 'added' : 'updated'} | ${c.source ? `\`${c.source}\`` : ''} |`);
   rows.push(...deletions.map((p) => `| \`${p}\` | removed | no longer managed centrally |`));
+  rows.push(...nowOwned.map((p) => `| \`${p}\` | kept | now owned by this project (\`allowedDifferences\`), the sync no longer changes it |`));
   const confirm = [];
   if (app) confirm.push('- [ ] Merging to main in this repo deploys to production. I checked that now is a good time to deploy');
   if (changes.some((c) => c.path.endsWith('package.json'))) confirm.push('- [ ] I checked the `package.json` and lockfile changes. If a new `@sirloinbh/*` package was added, regenerate the lockfile with `npm install --ignore-scripts` and commit it to this branch (needs user approval)');
@@ -82,7 +87,7 @@ export function renderBody({ target, centralSha, changes, deletions, keptRemoved
   // A repo that had its own Claude settings before its first sync loses them to the managed file (ADR-0029, #944).
   if (firstSync && changes.some((c) => c.path === '.claude/settings.json' && !c.isNew)) confirm.push('- [ ] `.claude/settings.json` existed before this first sync and is replaced by the managed file. I moved this repo\'s own settings (for example turned-off plugins) to `.claude/settings.local.json` or to user settings');
   if (changed('AGENTS.md')) confirm.push('- [ ] I checked that this project\'s own rules did not disappear from `AGENTS.md`. Move them to `AGENTS.project.md` if needed');
-  if (keptRemoved.length) confirm.push(...keptRemoved.map((p) => `- [ ] \`${p}\` is no longer managed centrally but was modified in this repo, so it was not deleted. Delete it yourself if it is not needed`));
+  if (keptRemoved.length) confirm.push(...keptRemoved.map((p) => `- [ ] \`${p}\` is no longer managed centrally but was modified in this repo or has project lines, so it was not deleted. Delete it yourself if it is not needed`));
   if (!confirm.length) confirm.push('- None');
   const infra = target.profile === 'infra' ? ['', 'This PR does not change `.tf` files and does not trigger terraform apply.'] : [];
   return [
@@ -152,13 +157,21 @@ export async function syncTarget({ root, data, target, centralSha, workflowSha =
     .filter((f) => f.content !== undefined && gitBlobSha(f.content) !== blobs.get(f.path))
     .map((f) => ({ path: f.path, mode: f.mode, source: f.source, content: f.content, isNew: !blobs.has(f.path) }));
 
-  // Files the previous sync managed but the central repository no longer does: delete only if untouched.
+  // Files the previous sync managed but this one does not: a path registered in allowedDifferences stays and is the
+  // project's own from now on (#1776); any other is deleted only if nobody edited it or added project lines to it.
   const previous = read(MANIFEST_PATH) ? JSON.parse(read(MANIFEST_PATH)) : { files: {} };
   const deletions = [];
   const keptRemoved = [];
+  const nowOwned = [];
+  const excepted = new Set(plan.skipped.map((s) => s.path));
   for (const [path, entry] of Object.entries(previous.files ?? {})) {
     if (plan.manifest.files[path] || !blobs.has(path) || entry.mode === 'fields') continue;
-    if (checkEntry(entry, await fetchText(path)) === null) deletions.push(path);
+    if (excepted.has(path)) {
+      nowOwned.push(path);
+      continue;
+    }
+    const text = await fetchText(path);
+    if (checkEntry(entry, text) === null && !(entry.mode === 'section' && hasProjectLines(text))) deletions.push(path);
     else keptRemoved.push(path);
   }
 
@@ -205,7 +218,7 @@ export async function syncTarget({ root, data, target, centralSha, workflowSha =
   const title = `${COMMIT_PREFIX}${short})`;
   const previousSha = previous.centralSha && previous.centralSha !== centralSha ? previous.centralSha : null;
   const carried = previousSha ? centralChanges(root, previousSha, centralSha) : null;
-  const body = renderBody({ target, centralSha, changes: meaningful, deletions, keptRemoved, packageNotes, previousSha, centralChanges: carried, firstSync: !previous.centralSha });
+  const body = renderBody({ target, centralSha, changes: meaningful, deletions, keptRemoved, nowOwned, packageNotes, previousSha, centralChanges: carried, firstSync: !previous.centralSha });
   const pr = existing
     ? await api('PATCH', `${repoPath}/pulls/${existing.number}`, { title, body })
     : await api('POST', `${repoPath}/pulls`, { title, head: branch, base: repo.default_branch, body });

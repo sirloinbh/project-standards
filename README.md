@@ -77,7 +77,7 @@ The sub-repo CI's `standards-check` (`.standards/check.mjs`) prints the failing 
 |---|---|
 | A centrally managed file was edited by mistake in the sub-repo | Revert the change in the sub-repo |
 | The change is needed in every repo | Open an issue and a PR in this repo and edit the "central source" shown in the output. After the merge, the sync PRs apply it to every repo |
-| Only that project should differ | Open a PR that adds `path`, `reason`, and `until` (deadline, or `null` if none) to that project's `allowedDifferences` in `registry/projects.json` |
+| Only that project should differ | Open a PR that adds `path`, `reason`, and `until` (deadline, or `null` if none) to that project's `allowedDifferences` in `registry/projects.json`. The next sync PR leaves the file in place and lists it as owned by the project; edit it after merging that PR |
 | It reports that a port or DB name differs | If the registry value is right, fix the sub-repo file. If the registry must change, follow "Changing a rule" above |
 | The sub-repo has an open sync PR (`chore/standards-sync-*`) | Merging that PR first often resolves it |
 
