@@ -3,7 +3,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 
-import { LevelResultEntry } from '../components/goal-level/level-result-entry';
 import { Button } from '../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { ConfirmDialog } from '../components/ui/confirm-dialog';
@@ -14,7 +13,9 @@ import { NativeSelect } from '../components/ui/native-select';
 import { Notice } from '../components/ui/notice';
 import { Textarea } from '../components/ui/textarea';
 import { apiKey, useApiMutation } from '../lib/query';
+import { useNotice } from '../lib/use-notice';
 import { type CurveName, draftTargets, formatValue, latestResult, LEVEL_PATH, type LevelMetric, type LevelView, type MetricKind, plannedMetric } from './level-model';
+import { ResultForm } from './result-form';
 
 /** One metric being edited: numbers stay text until they are saved. */
 type Draft = {
@@ -190,7 +191,9 @@ export function LevelSetup({ view }: { view: LevelView }) {
   const [lv0Start, setLv0Start] = useState(view.lv0Start);
   const [lv1Start, setLv1Start] = useState(view.lv1Start);
   const [drafts, setDrafts] = useState<Draft[]>(view.metrics.length ? view.metrics.map(draftOf) : [{ ...blank }]);
-  const [error, setError] = useState<string | null>(null);
+  // One message per card, beside the button it is about (#1794).
+  const saved = useNotice();
+  const fixed = useNotice();
   const client = useQueryClient();
   const invalidate = [apiKey(LEVEL_PATH)];
   // Fixing uses the saved setup, so it waits until the form shows exactly that (#1787).
@@ -207,22 +210,18 @@ export function LevelSetup({ view }: { view: LevelView }) {
     .filter((m) => m.count > 0);
   const save = useApiMutation<LevelView, number[]>((confirmRemoved) => ({ path: `${LEVEL_PATH}/setup`, method: 'PUT', body: { lv0Start, lv1Start, metrics: drafts.map(metricBody), confirmRemoved } }), {
     invalidate,
-    onSuccess: (saved) => {
-      setError(null);
+    onSuccess: (next) => {
+      saved.status('Setup saved.');
       // A new metric gets its id, so a later rename is not a removal. Edits made meanwhile stay.
-      setDrafts((current) => current.map((d) => (d.id === null ? { ...d, id: saved.metrics.find((m) => m.key === d.key.trim())?.id ?? null } : d)));
+      setDrafts((current) => current.map((d) => (d.id === null ? { ...d, id: next.metrics.find((m) => m.key === d.key.trim())?.id ?? null } : d)));
     },
     onError: (e) => {
-      setError(e.message);
+      saved.error(e);
       // The results may have changed on another device: read them again, so the next save can ask about them.
       if (e.status === 409) void client.invalidateQueries({ queryKey: apiKey(LEVEL_PATH) });
     },
   });
-  const fix = useApiMutation<LevelView>(() => ({ path: `${LEVEL_PATH}/plan` }), { invalidate, onError: (e) => setError(e.message) });
-  const record = useApiMutation<unknown, { metricId: number; value: number; date: string }>((r) => ({ path: `${LEVEL_PATH}/results`, body: { metricId: r.metricId, level: 0, value: r.value, measuredOn: r.date } }), {
-    invalidate,
-    onError: (e) => setError(e.message),
-  });
+  const fix = useApiMutation<LevelView>(() => ({ path: `${LEVEL_PATH}/plan` }), { invalidate, onSuccess: fixed.clear, onError: fixed.error });
 
   return (
     <div className="flex flex-col gap-6">
@@ -278,7 +277,7 @@ export function LevelSetup({ view }: { view: LevelView }) {
               onConfirm={() => save.mutate(removed.map((m) => m.id))}
             />
           </div>
-          <Notice notice={error ? { kind: 'error', text: error } : undefined} />
+          <Notice notice={saved.notice} />
         </CardContent>
       </Card>
       {view.metrics.some((m) => m.kind !== 'milestone') && (
@@ -296,7 +295,7 @@ export function LevelSetup({ view }: { view: LevelView }) {
                     <p className="text-body-sm">
                       {m.label}: {last ? `latest ${formatValue(last.value, m.unit)} on ${last.measuredOn}` : 'nothing recorded yet'}
                     </p>
-                    <LevelResultEntry metric={m.label} level={0} unit={m.unit || 'value'} step={m.roundingUnit ?? 1} busy={record.isPending} today={view.today} onSubmit={({ value, date }) => record.mutate({ metricId: m.id, value, date })} />
+                    <ResultForm view={view} metric={m} level={0} />
                   </div>
                 );
               })}
@@ -316,6 +315,7 @@ export function LevelSetup({ view }: { view: LevelView }) {
               Fix the plan
             </Button>
           </div>
+          <Notice notice={fixed.notice} />
           <ConfirmDialog
             open={fixing}
             onOpenChange={setFixing}
