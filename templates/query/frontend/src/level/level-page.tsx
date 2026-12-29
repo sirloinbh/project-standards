@@ -16,6 +16,7 @@ import { Button } from '../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Checkbox } from '../components/ui/checkbox';
 import { DateField } from '../components/ui/date-field';
+import { FieldError } from '../components/ui/field';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { NativeSelect } from '../components/ui/native-select';
@@ -31,6 +32,7 @@ import { RecordedResults } from './level-results';
 import { LevelSetup } from './level-setup';
 import { ResultForm } from './result-form';
 import { SubGoalEditor } from './sub-goal-editor';
+import { dateError, deadlineError, numberError, textError, useFieldErrors } from './use-field-errors';
 
 const invalidate = [apiKey(LEVEL_PATH)];
 
@@ -70,7 +72,9 @@ function TargetChange({ view, metric }: { view: LevelView; metric: LevelMetric }
   const [level, setLevel] = useState(String(Math.min(Math.max(view.currentLevel + 1, 1), 11)));
   const [target, setTarget] = useState('');
   const [reason, setReason] = useState('');
-  const { notice, status, error } = useNotice();
+  const { notice, status, error, clear } = useNotice();
+  const fields = useFieldErrors();
+  const [targetId, reasonId] = [`change-target-${metric.id}`, `change-reason-${metric.id}`];
   const change = useApiMutation<LevelView>(() => ({ path: `${LEVEL_PATH}/targets`, body: { metricId: metric.id, level: Number(level), target: Number(target), reason } }), {
     invalidate,
     onSuccess: () => {
@@ -82,12 +86,17 @@ function TargetChange({ view, metric }: { view: LevelView; metric: LevelMetric }
   });
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (target.trim() === '' || !Number.isFinite(Number(target))) return error('Enter a number.');
-    if (!reason.trim()) return error('Enter a reason.');
-    change.mutate();
+    clear();
+    if (
+      fields.check([
+        [targetId, numberError(target)],
+        [reasonId, textError(reason, 'Enter a reason.')],
+      ])
+    )
+      change.mutate();
   };
   return (
-    <form aria-label={`Change a target of ${metric.label}`} onSubmit={submit} noValidate className="grid gap-3 sm:grid-cols-[8rem_1fr_2fr_auto] sm:items-end">
+    <form aria-label={`Change a target of ${metric.label}`} onSubmit={submit} noValidate className="grid gap-3 sm:grid-cols-[8rem_1fr_2fr] sm:items-start">
       <div className="flex flex-col gap-2">
         <Label htmlFor={`change-level-${metric.id}`}>Level</Label>
         <NativeSelect id={`change-level-${metric.id}`} value={level} onChange={(e) => setLevel(e.target.value)}>
@@ -99,17 +108,19 @@ function TargetChange({ view, metric }: { view: LevelView; metric: LevelMetric }
         </NativeSelect>
       </div>
       <div className="flex flex-col gap-2">
-        <Label htmlFor={`change-target-${metric.id}`}>New target{metric.unit ? ` (${metric.unit})` : ''}</Label>
-        <Input id={`change-target-${metric.id}`} inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} />
+        <Label htmlFor={targetId}>New target{metric.unit ? ` (${metric.unit})` : ''}</Label>
+        <Input id={targetId} inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} {...fields.props(targetId)} />
+        <FieldError name={targetId}>{fields.of(targetId)}</FieldError>
       </div>
       <div className="flex flex-col gap-2">
-        <Label htmlFor={`change-reason-${metric.id}`}>Reason</Label>
-        <Input id={`change-reason-${metric.id}`} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
+        <Label htmlFor={reasonId}>Reason</Label>
+        <Input id={reasonId} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} {...fields.props(reasonId)} />
+        <FieldError name={reasonId}>{fields.of(reasonId)}</FieldError>
       </div>
-      <Button type="submit" disabled={change.isPending}>
-        Change target
-      </Button>
-      <div className="sm:col-span-4">
+      <div className="flex flex-col items-start gap-2 sm:col-span-3">
+        <Button type="submit" disabled={change.isPending}>
+          Change target
+        </Button>
         <Notice notice={notice} />
       </div>
     </form>
@@ -118,7 +129,8 @@ function TargetChange({ view, metric }: { view: LevelView; metric: LevelMetric }
 
 function PlanChanges({ view, metric }: { view: LevelView; metric: LevelMetric | undefined }) {
   const [reason, setReason] = useState('');
-  const { notice, status, error } = useNotice();
+  const { notice, status, error, clear } = useNotice();
+  const fields = useFieldErrors();
   const replan = useApiMutation<LevelView>(() => ({ path: `${LEVEL_PATH}/replan`, body: { metricId: metric?.id, reason } }), {
     invalidate,
     onSuccess: () => {
@@ -132,25 +144,28 @@ function PlanChanges({ view, metric }: { view: LevelView; metric: LevelMetric | 
   return (
     <div className="flex flex-col gap-3">
       {canReplan && (
-        <div className="flex flex-col gap-2">
+        <form
+          aria-label={`Re-plan ${metric.label}`}
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            clear();
+            if (fields.check([['replan-reason', textError(reason, 'Enter a reason for the re-plan.')]])) replan.mutate();
+          }}
+          className="flex flex-col items-start gap-2"
+        >
           <Label htmlFor="replan-reason">Reason for a re-plan of {metric.label}</Label>
-          <Input id="replan-reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
-        </div>
+          <Input id="replan-reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} {...fields.props('replan-reason')} />
+          <FieldError name="replan-reason">{fields.of('replan-reason')}</FieldError>
+          <Button type="submit" variant="outline" disabled={replan.isPending}>
+            Re-plan {metric.label} from the latest result
+          </Button>
+          <Notice notice={notice} />
+        </form>
       )}
       <RevisionHistory
         revisions={view.revisions.map((r) => ({ ...r, field: label(r.metricId) ? `${label(r.metricId)} · ${r.field}` : r.field }))}
-        onReplan={
-          canReplan
-            ? () => {
-                if (!reason.trim()) return error('Enter a reason for the re-plan.');
-                replan.mutate();
-              }
-            : undefined
-        }
-        replanLabel={metric ? `Re-plan ${metric.label} from the latest result` : undefined}
-        busy={replan.isPending}
       />
-      <Notice notice={notice} />
     </div>
   );
 }
@@ -162,7 +177,8 @@ function SubGoals({ view }: { view: LevelView }) {
   const [block, setBlock] = useState('');
   const [startDate, setStartDate] = useState(view.today);
   const [deadline, setDeadline] = useState(level?.end ?? view.today);
-  const { notice, status, error } = useNotice();
+  const { notice, status, error, clear } = useNotice();
+  const fields = useFieldErrors();
   const add = useApiMutation(() => ({ path: `${LEVEL_PATH}/sub-goals`, body: { level: view.currentLevel, block: block ? Number(block) : null, title, startDate, deadline } }), {
     invalidate,
     onSuccess: () => {
@@ -200,8 +216,15 @@ function SubGoals({ view }: { view: LevelView }) {
   }));
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!title.trim()) return error('Enter a title.');
-    add.mutate();
+    clear();
+    if (
+      fields.check([
+        ['sub-goal-title', textError(title, 'Enter a title.')],
+        ['sub-goal-start', dateError(startDate)],
+        ['sub-goal-deadline', deadlineError(deadline, startDate)],
+      ])
+    )
+      add.mutate();
   };
   return (
     <div className="flex flex-col gap-4">
@@ -211,7 +234,8 @@ function SubGoals({ view }: { view: LevelView }) {
       <form aria-label="Add a sub-goal" onSubmit={submit} noValidate className="grid gap-3 sm:grid-cols-2">
         <div className="flex flex-col gap-2 sm:col-span-2">
           <Label htmlFor="sub-goal-title">Sub-goal</Label>
-          <Input id="sub-goal-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} />
+          <Input id="sub-goal-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} {...fields.props('sub-goal-title')} />
+          <FieldError name="sub-goal-title">{fields.of('sub-goal-title')}</FieldError>
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor="sub-goal-block">Part of</Label>
@@ -228,11 +252,13 @@ function SubGoals({ view }: { view: LevelView }) {
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor="sub-goal-start">Starts on</Label>
-          <DateField id="sub-goal-start" label="Starts on" value={startDate} onValueChange={setStartDate} />
+          <DateField id="sub-goal-start" label="Starts on" value={startDate} onValueChange={setStartDate} {...fields.props('sub-goal-start')} />
+          <FieldError name="sub-goal-start">{fields.of('sub-goal-start')}</FieldError>
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor="sub-goal-deadline">Deadline</Label>
-          <DateField id="sub-goal-deadline" label="Deadline" value={deadline} onValueChange={setDeadline} />
+          <DateField id="sub-goal-deadline" label="Deadline" value={deadline} onValueChange={setDeadline} {...fields.props('sub-goal-deadline')} />
+          <FieldError name="sub-goal-deadline">{fields.of('sub-goal-deadline')}</FieldError>
         </div>
         <div className="flex items-end">
           <Button type="submit" disabled={add.isPending}>
@@ -252,7 +278,8 @@ function Links({ view }: { view: LevelView }) {
   const [targetLevel, setTargetLevel] = useState(String(view.currentLevel));
   const [kind, setKind] = useState<'prerequisite' | 'related'>('related');
   const [label, setLabel] = useState('');
-  const { notice, status, error } = useNotice();
+  const { notice, status, error, clear } = useNotice();
+  const fields = useFieldErrors();
   const add = useApiMutation(() => ({ path: `${LEVEL_PATH}/links`, body: { level: view.currentLevel, targetProject: project, targetLevel: Number(targetLevel), kind, label } }), {
     invalidate,
     onSuccess: () => {
@@ -271,8 +298,8 @@ function Links({ view }: { view: LevelView }) {
   const mine = view.links.filter((l) => l.level === view.currentLevel);
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!label.trim()) return error('Enter a label.');
-    add.mutate();
+    clear();
+    if (fields.check([['link-label', textError(label, 'Enter a label.')]])) add.mutate();
   };
   return (
     <div className="flex flex-col gap-4">
@@ -321,7 +348,8 @@ function Links({ view }: { view: LevelView }) {
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor="link-label">Label</Label>
-          <Input id="link-label" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={80} />
+          <Input id="link-label" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={80} {...fields.props('link-label')} />
+          <FieldError name="link-label">{fields.of('link-label')}</FieldError>
         </div>
         <div>
           <Button type="submit" disabled={add.isPending}>

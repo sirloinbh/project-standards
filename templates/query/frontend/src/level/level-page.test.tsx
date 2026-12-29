@@ -99,11 +99,14 @@ test('a fixed plan shows the current level, the ladder, and saves a result for t
   expect(body).toEqual({ metricId: 1, level: 2, value: 118, measuredOn: '2028-03-01' });
 });
 
+/** The message linked to an input that is marked as wrong. */
+const fieldMessage = (input: HTMLElement) => (input.getAttribute('aria-invalid') === 'true' ? document.getElementById(input.getAttribute('aria-describedby') ?? '')?.textContent : undefined);
+
 test('a re-plan needs a reason before it is sent', async () => {
   const fetch = vi.fn((_url: string) => Promise.resolve(json(fixed)));
   renderPage(fetch);
   fireEvent.click(await screen.findByRole('button', { name: 'Re-plan Lift total from the latest result' }));
-  expect(screen.getAllByRole('alert').find((el) => el.textContent)?.textContent).toBe('Enter a reason for the re-plan.');
+  expect(fieldMessage(screen.getByRole('textbox', { name: 'Reason for a re-plan of Lift total' }))).toBe('Enter a reason for the re-plan.');
   expect(fetch.mock.calls.some(([url]) => url === '/api/level/replan')).toBe(false);
 });
 
@@ -374,4 +377,44 @@ test('a failed sub-goal tick shows its error, and the next success removes it (#
   refuse = false;
   fireEvent.click(box);
   await waitFor(() => expect(screen.queryByText('Try again later.')).toBeNull());
+});
+
+test('each form marks the wrong input, links its message and focuses the first one on every submit (#1795)', async () => {
+  const fetch = vi.fn((_url: string, _init?: RequestInit) => Promise.resolve(json({ ...fixed, subGoals: [goal] })));
+  renderPage(fetch);
+  const box = (name: string | RegExp) => screen.getByRole('textbox', { name });
+  await screen.findByRole('button', { name: 'Change target' });
+  const submit = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+
+  submit('Change target');
+  expect(fieldMessage(box('New target (kg)'))).toBe('Enter a number.');
+  expect(fieldMessage(box('Reason'))).toBe('Enter a reason.');
+  expect(document.activeElement).toBe(box('New target (kg)'));
+  fireEvent.change(box('New target (kg)'), { target: { value: '125' } });
+  submit('Change target');
+  expect(fieldMessage(box('New target (kg)'))).toBeUndefined();
+  expect(document.activeElement).toBe(box('Reason'));
+  // The same mistake again: focus comes back to the input, so its message is read again.
+  screen.getByRole('button', { name: 'Change target' }).focus();
+  submit('Change target');
+  expect(document.activeElement).toBe(box('Reason'));
+
+  submit('Add sub-goal');
+  expect(fieldMessage(box('Sub-goal'))).toBe('Enter a title.');
+  fireEvent.change(box('Sub-goal'), { target: { value: 'Squat 100' } });
+  fireEvent.change(box('Deadline'), { target: { value: '2020-01-01' } });
+  submit('Add sub-goal');
+  expect(fieldMessage(box('Deadline'))).toBe('The deadline must not be before the start date.');
+
+  submit('Add link');
+  expect(fieldMessage(box('Label'))).toBe('Enter a label.');
+  submit('Save result');
+  expect(fieldMessage(box('Lift total in kg'))).toBe('Enter a number.');
+
+  fireEvent.change(screen.getByRole('combobox', { name: 'Change a sub-goal' }), { target: { value: '3' } });
+  fireEvent.change(box('Title'), { target: { value: ' ' } });
+  submit('Save sub-goal');
+  expect(fieldMessage(box('Title'))).toBe('Enter a title.');
+  expect(document.activeElement).toBe(box('Title'));
+  expect(fetch.mock.calls.every(([, init]) => (init?.method ?? 'GET') === 'GET')).toBe(true);
 });
