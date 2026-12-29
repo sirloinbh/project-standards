@@ -8,7 +8,6 @@ import { type FormEvent, useState } from 'react';
 import { LevelCard } from '../components/goal-level/level-card';
 import { levelName } from '../components/goal-level/level-format';
 import { LevelLadder } from '../components/goal-level/level-ladder';
-import { LevelResultEntry } from '../components/goal-level/level-result-entry';
 import { LevelStatusBadge } from '../components/goal-level/level-status';
 import { RevisionHistory } from '../components/goal-level/revision-history';
 import { SubGoalList } from '../components/goal-level/sub-goal-list';
@@ -26,9 +25,10 @@ import { SegmentedControl } from '../components/ui/segmented-control';
 import { APPS, CURRENT_APP } from '../lib/apps';
 import { formatDate } from '../lib/format';
 import { apiKey, useApiMutation, useApiQuery } from '../lib/query';
-import { actualText, ladderRows, LEVEL_PATH, type LevelMetric, LEVELS, type LevelView, linkHref, previewStatus, targetText } from './level-model';
+import { actualText, ladderRows, LEVEL_PATH, type LevelMetric, LEVELS, type LevelView, linkHref, targetText } from './level-model';
 import { RecordedResults } from './level-results';
 import { LevelSetup } from './level-setup';
+import { type NewResult, ResultForm } from './result-form';
 import { SubGoalEditor } from './sub-goal-editor';
 
 const invalidate = [apiKey(LEVEL_PATH)];
@@ -334,7 +334,7 @@ function Overview({ view, goal }: { view: LevelView; goal: string }) {
   const metric = view.metrics.find((m) => m.key === metricKey) ?? view.metrics[0];
   const current = view.ladder[view.currentLevel];
   const row = current?.metrics.find((m) => m.metricId === metric?.id);
-  const record = useApiMutation<unknown, { value: number; date: string }>((r) => ({ path: `${LEVEL_PATH}/results`, body: { metricId: metric?.id, level: view.currentLevel, value: r.value, measuredOn: r.date } }), {
+  const record = useApiMutation<unknown, NewResult>((r) => ({ path: `${LEVEL_PATH}/results`, body: { metricId: metric?.id, level: r.level, value: r.value, measuredOn: r.date } }), {
     invalidate,
     onSuccess: () => setError(null),
     onError: (e) => setError(e.message),
@@ -370,16 +370,7 @@ function Overview({ view, goal }: { view: LevelView; goal: string }) {
           {metric.kind === 'milestone' ? (
             <MilestoneItems view={view} metric={metric} />
           ) : (
-            <LevelResultEntry
-              metric={metric.label}
-              level={view.currentLevel}
-              unit={metric.unit || 'value'}
-              step={metric.roundingUnit ?? 1}
-              previewStatus={(value) => previewStatus(view, metric, view.currentLevel, value)}
-              busy={record.isPending}
-              today={view.today}
-              onSubmit={(r) => record.mutate(r)}
-            />
+            <ResultForm key={metric.id} view={view} metric={metric} busy={record.isPending} onSubmit={(r) => record.mutate(r)} />
           )}
           <ErrorText error={error} />
           {metric.kind !== 'milestone' && <RecordedResults key={metric.id} view={view} metric={metric} />}

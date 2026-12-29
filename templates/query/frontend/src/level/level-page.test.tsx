@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { createQueryClient } from '../lib/query';
-import { draftTargets, ladderRows, type LevelView, previewStatus } from './level-model';
+import { draftTargets, ladderRows, levelOn, type LevelView, previewStatus } from './level-model';
 import { LevelPage } from './level-page';
 
 // The Level menu page (project-standards #1268). Every number here is made up. Only @testing-library/react is used,
@@ -303,4 +303,36 @@ test('a sub-goal is renamed with its other values kept, and can be deleted (#179
   expect(await screen.findByText('Sub-goal deleted.')).toBeTruthy();
   expect(sent(fetch, 'DELETE').map(([u]) => u)).toEqual(['/api/level/sub-goals/3']);
   expect(screen.queryByText('Bench 85')).toBeNull();
+});
+
+const posted = (fetch: ReturnType<typeof vi.fn>) => sent(fetch, 'POST').map(([, init]) => JSON.parse(String(init.body)) as unknown);
+
+test('a result goes to the level of its measured date, and a past level can be completed late (#1793)', async () => {
+  const fetch = server({ ...fixed, today: '2028-01-01' }, (view) => view);
+  renderPage(fetch);
+  const level = await screen.findByRole<HTMLSelectElement>('combobox', { name: 'For level' });
+  expect([...level.options].map((o) => o.text)).toEqual(['Lv0', 'Lv1', 'Lv2']);
+  expect(level.value).toBe('2');
+  // Measured on December 31, entered on January 1. 110 meets Lv1 but not Lv2, so the preview follows the level.
+  fireEvent.change(screen.getByRole('textbox', { name: 'Lift total in kg' }), { target: { value: '110' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Measured on' }), { target: { value: '2027-12-31' } });
+  expect(level.value).toBe('1');
+  expect(screen.getByText('This result would be').textContent).toContain('Met');
+  fireEvent.click(screen.getByRole('button', { name: 'Save result' }));
+  await waitFor(() => expect(posted(fetch)).toEqual([{ metricId: 1, level: 1, value: 110, measuredOn: '2027-12-31' }]));
+
+  // Chosen by hand: Lv1 with today's date, and a change of the date keeps the choice.
+  fireEvent.change(level, { target: { value: '1' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Measured on' }), { target: { value: '2028-01-01' } });
+  expect(level.value).toBe('1');
+  await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save result' }).disabled).toBe(false));
+  fireEvent.click(screen.getByRole('button', { name: 'Save result' }));
+  await waitFor(() => expect(posted(fetch)[1]).toEqual({ metricId: 1, level: 1, value: 110, measuredOn: '2028-01-01' }));
+});
+
+test('levelOn stays between Lv0 and the current level (#1793)', () => {
+  expect(levelOn(fixed, '2020-01-01')).toBe(0);
+  expect(levelOn(fixed, '2027-12-31')).toBe(1);
+  expect(levelOn(fixed, '2028-01-01')).toBe(2);
+  expect(levelOn(fixed, '2035-01-01')).toBe(2);
 });
