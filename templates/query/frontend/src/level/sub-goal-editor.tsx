@@ -2,7 +2,7 @@
 // actions, so the sub-goal is chosen here.
 import { type FormEvent, useRef, useState } from 'react';
 
-import { Button } from '../components/ui/button';
+import { BusyButton } from '../components/busy-button/busy-button';
 import { ConfirmDialog } from '../components/ui/confirm-dialog';
 import { DateField } from '../components/ui/date-field';
 import { FieldError } from '../components/ui/field';
@@ -57,12 +57,12 @@ function EditForm({ goal, onSaved, onDeleted, onError }: { goal: LevelSubGoal; o
         <FieldError name="edit-goal-deadline">{fields.of('edit-goal-deadline')}</FieldError>
       </div>
       <div className="flex flex-wrap gap-2 sm:col-span-2">
-        <Button type="submit" disabled={save.isPending || remove.isPending}>
+        <BusyButton type="submit" busy={save.isPending || remove.isPending}>
           Save sub-goal
-        </Button>
-        <Button ref={deleteRef} variant="outline" onClick={() => setConfirming(true)} disabled={save.isPending || remove.isPending}>
+        </BusyButton>
+        <BusyButton ref={deleteRef} variant="outline" onClick={() => setConfirming(true)} busy={save.isPending || remove.isPending}>
           Delete sub-goal
-        </Button>
+        </BusyButton>
       </div>
       <ConfirmDialog
         open={confirming}
