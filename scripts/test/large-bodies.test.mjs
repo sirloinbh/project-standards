@@ -81,7 +81,8 @@ const nginx = spawnSync('nginx', ['-v']).status === 0;
 test('a restore without a sign-in gets its 401 before the body arrives, and nginx stores nothing', { skip: !nginx && 'nginx not found' }, async () => {
   const MB = 1024 * 1024;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'large-bodies-'));
-  const base = 20000 + Math.floor(Math.random() * 20000);
+  // Below 32768, where Linux takes the ports of outgoing connections from.
+  const base = 20000 + Math.floor(Math.random() * 12000);
   const [host, app, api] = [base, base + 1, base + 2];
   const server = http.createServer((req, res) => {
     if (req.headers.authorization !== 'test') return void res.writeHead(401).end('{"error":"Sign in"}');
