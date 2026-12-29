@@ -59,7 +59,8 @@ test('hosts come from the registry and skip the ones the host check lists as unr
   const hosts = scanHosts(data, known);
   const hostSet = new Set(hosts);
   assert.ok(hostSet.has('auth.daysofme.com'));
-  assert.ok(!hostSet.has('mock-trading.daysofme.com'));
+  assert.ok(!hostSet.has('news-digest.daysofme.com'), 'not deployed yet');
+  assert.ok(hostSet.has('home.daysofme.com'), 'deployed, so it is scanned');
   assert.equal(repoOfHost('auth.daysofme.com', data), 'sirloinbh/shared-auth');
   assert.equal(repoOfHost('money-ledger.daysofme.com', data), 'sirloinbh/money-ledger');
   assert.equal(repoOfHost('workout-memo.daysofme.com', data), 'sirloinbh/project-standards', 'off-limits repos get no issue');
