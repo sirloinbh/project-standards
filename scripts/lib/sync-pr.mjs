@@ -241,7 +241,7 @@ export async function syncTarget({ root, data, target, centralSha, workflowSha =
   const pr = existing
     ? await api('PATCH', `${repoPath}/pulls/${existing.number}`, { title, body })
     : await api('POST', `${repoPath}/pulls`, { title, head: branch, base: repo.default_branch, body });
-  return { status: existing ? 'updated' : 'opened', pr: pr.html_url, number: pr.number ?? existing?.number, branch, changes: meaningful, deletions };
+  return { status: existing ? 'updated' : 'opened', pr: pr.html_url, number: pr.number ?? existing?.number, branch, sha: commit.sha, changes: meaningful, deletions };
 }
 
 /** Packages released from another repository (ADR-0031); every other package is released from the central repo. */
