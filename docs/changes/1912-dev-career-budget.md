@@ -1,8 +1,8 @@
-# 1912. Raise the dev-career-portfolio JavaScript total budget to 318 KiB
+# 1912. Raise the dev-career-portfolio JavaScript budgets to 323 and 195 KiB
 
-- `registry/projects.json`: dev-career-portfolio `features.bundleBudget.totalKb` 310 to 318. The entry budget stays 186 (now 183.1).
+- `registry/projects.json`: dev-career-portfolio `features.bundleBudget.totalKb` 310 to 323 and `entryKb` 186 to 195.
 - Reason: the Level page changes (#1789 to #1796) bring the total from 307.4 to 310.7 KiB gzip. The code is already in a lazy route, so the entry chunk does not grow.
-- 318 leaves about 7 KiB, a small step as in #1686.
+- Both numbers also fit the design-system 1.12.0 kit (below) and leave about 7 KiB after it, a small step as in #1686.
 
 ## What the design-system 1.12.0 kit adds
 
