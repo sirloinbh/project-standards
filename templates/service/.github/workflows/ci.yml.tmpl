@@ -23,3 +23,5 @@ jobs:
       npm-version: '{{versions.npm}}'
       push-images: {{project.deploy.push}}
       image-prefix: 'ghcr.io/sirloinbh/{{project.name}}'
+      postgres-image: '{{project.ci.postgresImage}}'
+      migration-check: {{project.ci.migration}}

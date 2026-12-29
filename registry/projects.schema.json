@@ -101,7 +101,17 @@
         },
         "summary": { "type": "string", "minLength": 5 },
         "ports": { "$ref": "#/$defs/localTool/properties/ports" },
-        "ghcr": { "$ref": "#/$defs/ghcr" }
+        "ghcr": { "$ref": "#/$defs/ghcr" },
+        "ci": {
+          "description": "What the service's CI runs besides the plain tests (#1826). Both default to false",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["postgres"],
+          "properties": {
+            "postgres": { "type": "boolean", "description": "Start the pinned PostgreSQL image and give the tests TEST_DATABASE_URL" },
+            "migration": { "type": "boolean", "description": "Also build the service and run its npm script migrate:ci twice on an empty database; needs postgres" }
+          }
+        }
       }
     },
     "ghcr": {

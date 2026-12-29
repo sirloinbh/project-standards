@@ -27,6 +27,14 @@ on:
         description: How many image versions to keep in GHCR
         type: number
         default: 2
+      postgres-image:
+        description: PostgreSQL image for the database tests; the tests then get TEST_DATABASE_URL. Empty means no database (#1826)
+        type: string
+        default: ''
+      migration-check:
+        description: Build the service and run its npm script migrate:ci twice on that database, so a migration that fails or cannot run again stops the merge. Needs postgres-image
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -40,6 +48,13 @@ jobs:
   verify:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    # GitHub starts no service container when the image is empty.
+    services:
+      postgres:
+        image: ${{ inputs.postgres-image }}
+        env: { POSTGRES_USER: app, POSTGRES_PASSWORD: test, POSTGRES_DB: service_test }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -h 127.0.0.1 -U app" --health-interval 5s --health-timeout 5s --health-retries 10
     defaults:
       run:
         working-directory: ${{ inputs.working-directory }}
@@ -62,7 +77,20 @@ jobs:
       - run: npm install --global "npm@$NPM_VERSION" --ignore-scripts
       - run: npm ci --ignore-scripts
       - run: npm run typecheck
+      - name: Database for the tests
+        if: inputs.postgres-image != ''
+        run: echo 'TEST_DATABASE_URL=postgres://app:test@127.0.0.1:5432/service_test' >> "$GITHUB_ENV"
       - run: npm test
+      - name: The migration runs, and runs again
+        if: inputs.postgres-image != '' && inputs.migration-check
+        # A database of its own: the tests may have left tables behind.
+        run: |
+          set -euo pipefail
+          node -e "const pg = require('pg'); const c = new pg.Client(process.env.TEST_DATABASE_URL); c.connect().then(() => c.query('create database service_migrate')).then(() => c.end())"
+          export DATABASE_URL="${TEST_DATABASE_URL%/*}/service_migrate"
+          npm run build
+          npm run migrate:ci
+          npm run migrate:ci
       - name: Shell script syntax check
         working-directory: .
         run: |
