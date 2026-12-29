@@ -10,6 +10,8 @@ import { fileURLToPath } from 'node:url';
 import { authListed } from './lib/auth-apps.mjs';
 import { renderCompliance, renderEnvMatrix, repoStatus } from './lib/compliance.mjs';
 import { closeFinishedEpics, collectEpicState } from './lib/epics.mjs';
+import { syncPending } from './lib/sync-age.mjs';
+import { planTarget } from './lib/sync-plan.mjs';
 import { classifyChecks } from './lib/sync-waves.mjs';
 import { collectMetrics, LATENCY_PATH, renderMetrics } from './lib/metrics.mjs';
 import { collectOps, countItems, HISTORY_PATH, updateHistory } from './lib/ops.mjs';
@@ -21,6 +23,7 @@ import { MANIFEST_PATH } from './lib/manifest.mjs';
 import { loadAll } from './lib/registry.mjs';
 import { openRemote } from './lib/remote-repo.mjs';
 import { collectSettings, evaluateSettings } from './lib/repo-settings.mjs';
+import { lastWorkflowCommit, withDesignSystem } from './sync.mjs';
 import { desiredMetadata, liveMetadata, metadataProblems } from './lib/repo-metadata.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -76,7 +79,21 @@ function localStatuses(data, local, now) {
   });
 }
 
-export async function remoteStatuses({ data, getClient, now = new Date() }) {
+/** Returns the function that tells what a sync to `centralSha` would still change in a repo (#1828). */
+function pendingReader({ data, centralSha, now }) {
+  let workflowSha = null;
+  return (target, manifest, read) => {
+    // Prepared on first use, so a failed design-system fetch blanks this value instead of ending the run.
+    if (!workflowSha) {
+      withDesignSystem(data);
+      workflowSha = lastWorkflowCommit(centralSha);
+    }
+    const planned = planTarget({ root, data, target, centralSha, workflowSha, readExisting: read }).manifest;
+    return syncPending({ root, manifest, planned, centralSha, now });
+  };
+}
+
+export async function remoteStatuses({ data, getClient, now = new Date(), pendingOf = null }) {
   const statuses = [];
   const metadata = desiredMetadata(root, data);
   for (const target of data.sync.targets) {
@@ -95,6 +112,15 @@ export async function remoteStatuses({ data, getClient, now = new Date() }) {
       await mapLimit(securityFiles(repo.paths()), repo.fetchText);
       if (target.repo === 'sirloinbh/shared-auth') await repo.fetchText(APPS_PATH);
       const status = repoStatus({ target, project: projectOf(data, target), read: repo.read, pulls, now, korean, paths: repo.paths(), projects: authListed(data) });
+      // What a sync would still change is judged separately, so a failed plan only blanks this value (#1828).
+      if (pendingOf && status.synced) {
+        try {
+          status.pending = pendingOf(target, manifest, repo.read);
+        } catch (error) {
+          status.pendingError = error.message;
+          console.warn(`compliance: could not plan the sync of ${target.repo}: ${error.message}`);
+        }
+      }
       // Settings are judged separately so a missing permission only blanks this column (#22).
       try {
         status.settings = evaluateSettings(await collectSettings(api, target.repo), target);
@@ -213,7 +239,7 @@ if (isMain) {
   if (args.includes('--apply')) {
     const credentials = { appId: process.env.SYNC_APP_ID, privateKey: process.env.SYNC_APP_PRIVATE_KEY };
     const getClient = async (repo) => createClient({ token: (await getInstallationToken({ ...credentials, repo })).token });
-    remoteStatuses({ data, getClient, now })
+    remoteStatuses({ data, getClient, now, pendingOf: pendingReader({ data, centralSha, now }) })
       .then(async (statuses) => {
         await closeFinished({ statuses, getClient });
         const central = await openRemote(await getClient(CENTRAL), CENTRAL);

@@ -1,6 +1,7 @@
 // Operations columns of the compliance report (#1057): last CI result on main, open security alerts,
 // last deploy (GitHub deployment record, else the last merge to main) and the age of the oldest open PR, plus the daily trend history.
 // Every value is read separately; a value the token cannot read is null and shows as "?".
+import { isStalePending, isStaleSyncPr } from './sync-age.mjs';
 
 const DAY_MS = 86_400_000;
 const ALERT_CAP = 100;
@@ -110,6 +111,7 @@ export function countItems(statuses) {
       if (r.status === 'fail') fail++;
       else if (r.status === 'warn') warn++;
     }
+    if (isStalePending(s.pending) || isStaleSyncPr(s.syncPr)) warn++;
     if (s.korean?.files.length) warn++;
     if (s.ops?.ci && s.ops.ci.conclusion !== 'success' && s.ops.ci.conclusion !== 'none') fail++;
     fail += (s.ops?.dependabot?.count ?? 0) > 0 ? 1 : 0;

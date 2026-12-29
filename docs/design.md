@@ -425,7 +425,7 @@ downstream PR / push
 5. **When deleting a file centrally:** Only files that are in the manifest and whose current hash is the same are deleted. If the hash differs, or a section-managed file has lines below the project marker, the file is left and a warning is written in the PR body. A path registered in `allowedDifferences` is never deleted: the PR body lists it as now owned by the project (#1776).
 6. **Registry values and project-specific files:** Not overwritten. The schema rejects `allowedDifferences` without a reason. Central CI warns once `until` has passed.
 7. **When central is merged again while a sync PR is open:** The same PR is updated. The branch name keeps the first SHA, and the title and body point to the latest SHA. The body lists every central PR merged since the commit in the repo's manifest, so one PR that carries several central changes says which.
-8. **When a sync PR stays unmerged for a long time:** `docs/compliance.md` shows the elapsed days. There is no automatic merge.
+8. **When a sync PR stays unmerged for a long time:** `docs/compliance.md` shows the elapsed days, and warns (`△`) when a repo's sync PR, or a central change that applies to the repo, has waited 3 days or more (#1828).
 
 ## 9. shared-aws-infrastructure (ADR-0005)
 
