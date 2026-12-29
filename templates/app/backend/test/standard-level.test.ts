@@ -233,6 +233,11 @@ test('the setup input names the field of each problem in English', () => {
     issues.includes('metrics.1.bandMin: Enter a band whose lowest value is not above its highest.'),
   );
   assert.ok(issues.includes('lv1Start: Lv1 must start after Lv0.'));
+  const february = levelSetupInput.safeParse({ lv1Start: '2027-02-01', metrics: [{ key: 'x', label: 'X', kind: 'curve', curve: 'linear', final: 2 }] });
+  assert.deepEqual(
+    february.error?.issues.map((i) => `${i.path.join('.')}: ${i.message}`),
+    ['lv1Start: Lv1 must start on January 1.'],
+  );
   assert.ok(issues.includes('metrics.1.key: Metric keys must be different.'));
 });
 
@@ -294,6 +299,13 @@ test(
           },
         ],
       };
+      // A start that is not January 1 is refused and nothing is stored, so the page still loads (#1788).
+      const refused = await call('/api/level/setup', { method: 'PUT', body: { ...setup, lv0Start: '2027-01-01', lv1Start: '2027-02-01' } });
+      assert.equal(refused.status, 400);
+      const after = await call('/api/level');
+      assert.equal(after.status, 200);
+      assert.deepEqual([after.data['metrics'], after.data['lv1Start']], [[], '2027-01-01']);
+
       assert.equal((await call('/api/level/setup', { method: 'PUT', body: setup })).status, 200);
       const draft = (await call('/api/level')).data as { metrics: { id: number; key: string }[] };
       const liftId = draft.metrics.find((m) => m.key === 'lift')?.id ?? 0;

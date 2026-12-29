@@ -113,9 +113,12 @@ test('before the plan is fixed the setup screen shows the computed targets and s
   expect(await screen.findByText('Lv0 setup')).toBeTruthy();
   expect(screen.getByText(/Lv0 100 kg · Lv1 110 kg/)).toBeTruthy();
   // Each date has a visible label tied to its input (#1282), not only an aria-label.
-  for (const name of ['Lv0 starts on', 'Lv1 starts on']) {
+  for (const [name, role] of [
+    ['Lv0 starts on', 'textbox'],
+    ['Lv1 starts on', 'combobox'],
+  ] as const) {
     const label = screen.getByText(name, { selector: 'label' });
-    expect(document.getElementById(label.getAttribute('for') ?? '')).toBe(screen.getByRole('textbox', { name }));
+    expect(document.getElementById(label.getAttribute('for') ?? '')).toBe(screen.getByRole(role, { name }));
   }
   fireEvent.click(screen.getByRole('button', { name: 'Save setup' }));
   await waitFor(() => expect(fetch.mock.calls.some(([url]) => url === '/api/level/setup')).toBe(true));
@@ -202,4 +205,16 @@ test('fixing the plan shows the final targets and dates and asks first (#1787)',
   expect(fixes()).toBe(0);
   fireEvent.click(within(dialog).getByRole('button', { name: 'Fix the plan' }));
   await waitFor(() => expect(fixes()).toBe(1));
+});
+
+test('Lv1 can only start on a January 1 after Lv0 (#1788)', async () => {
+  const fetch = vi.fn((_url: string, _init?: RequestInit) => Promise.resolve(json(draft)));
+  renderPage(fetch);
+  const lv1 = await screen.findByRole<HTMLSelectElement>('combobox', { name: 'Lv1 starts on' });
+  expect([...lv1.options].map((o) => o.value)).toEqual(['2027-01-01', '2028-01-01', '2029-01-01', '2030-01-01', '2031-01-01']);
+  fireEvent.change(lv1, { target: { value: '2028-01-01' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save setup' }));
+  await waitFor(() => expect(fetch.mock.calls.some(([url]) => url === '/api/level/setup')).toBe(true));
+  const body = JSON.parse(String(fetch.mock.calls.find(([url]) => url === '/api/level/setup')?.[1]?.body));
+  expect(body.lv1Start).toBe('2028-01-01');
 });
