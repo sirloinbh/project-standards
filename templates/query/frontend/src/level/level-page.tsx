@@ -5,6 +5,7 @@
 import { levelBlocks } from '@sirloinbh/goal-levels';
 import { type FormEvent, useState } from 'react';
 
+import { BusyButton } from '../components/busy-button/busy-button';
 import { LevelCard } from '../components/goal-level/level-card';
 import { levelName } from '../components/goal-level/level-format';
 import { LevelLadder } from '../components/goal-level/level-ladder';
@@ -12,7 +13,6 @@ import { LevelStatusBadge } from '../components/goal-level/level-status';
 import { RevisionHistory } from '../components/goal-level/revision-history';
 import { SubGoalList } from '../components/goal-level/sub-goal-list';
 import { LoadFailed, LoadingRegion } from '../components/load-state/load-state';
-import { Button } from '../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Checkbox } from '../components/ui/checkbox';
 import { DateField } from '../components/ui/date-field';
@@ -33,6 +33,7 @@ import { LevelSetup } from './level-setup';
 import { ResultForm } from './result-form';
 import { SubGoalEditor } from './sub-goal-editor';
 import { dateError, deadlineError, numberError, textError, useFieldErrors } from './use-field-errors';
+import { useFocusAfterRemoval } from './use-focus-after-removal';
 
 const invalidate = [apiKey(LEVEL_PATH)];
 
@@ -55,7 +56,16 @@ function MilestoneItems({ view, metric }: { view: LevelView; metric: LevelMetric
           const id = `item-${metric.id}-${item.key}`;
           return (
             <li key={item.key} className="flex min-h-10 items-center gap-3 py-2">
-              <Checkbox id={id} checked={Boolean(done)} disabled={add.isPending || remove.isPending} onCheckedChange={(checked) => (checked === true ? add.mutate(item.key) : done && remove.mutate(done.id))} />
+              {/* A change during a save is ignored. A disabled checkbox would lose the keyboard focus (#1796). */}
+              <Checkbox
+                id={id}
+                checked={Boolean(done)}
+                onCheckedChange={(checked) => {
+                  if (add.isPending || remove.isPending) return;
+                  if (checked === true) add.mutate(item.key);
+                  else if (done) remove.mutate(done.id);
+                }}
+              />
               <Label htmlFor={id} className="cursor-pointer">
                 {levelName(item.level)} · {item.title}
               </Label>
@@ -118,9 +128,9 @@ function TargetChange({ view, metric }: { view: LevelView; metric: LevelMetric }
         <FieldError name={reasonId}>{fields.of(reasonId)}</FieldError>
       </div>
       <div className="flex flex-col items-start gap-2 sm:col-span-3">
-        <Button type="submit" disabled={change.isPending}>
+        <BusyButton type="submit" busy={change.isPending}>
           Change target
-        </Button>
+        </BusyButton>
         <Notice notice={notice} />
       </div>
     </form>
@@ -157,9 +167,9 @@ function PlanChanges({ view, metric }: { view: LevelView; metric: LevelMetric | 
           <Label htmlFor="replan-reason">Reason for a re-plan of {metric.label}</Label>
           <Input id="replan-reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} {...fields.props('replan-reason')} />
           <FieldError name="replan-reason">{fields.of('replan-reason')}</FieldError>
-          <Button type="submit" variant="outline" disabled={replan.isPending}>
+          <BusyButton type="submit" variant="outline" busy={replan.isPending}>
             Re-plan {metric.label} from the latest result
-          </Button>
+          </BusyButton>
           <Notice notice={notice} />
         </form>
       )}
@@ -261,9 +271,9 @@ function SubGoals({ view }: { view: LevelView }) {
           <FieldError name="sub-goal-deadline">{fields.of('sub-goal-deadline')}</FieldError>
         </div>
         <div className="flex items-end">
-          <Button type="submit" disabled={add.isPending}>
+          <BusyButton type="submit" busy={add.isPending}>
             Add sub-goal
-          </Button>
+          </BusyButton>
         </div>
         <div className="sm:col-span-2">
           <Notice notice={notice} />
@@ -296,6 +306,7 @@ function Links({ view }: { view: LevelView }) {
     onError: removed.error,
   });
   const mine = view.links.filter((l) => l.level === view.currentLevel);
+  const focusAfter = useFocusAfterRemoval(mine.map((l) => l.id));
   const submit = (event: FormEvent) => {
     event.preventDefault();
     clear();
@@ -305,14 +316,23 @@ function Links({ view }: { view: LevelView }) {
     <div className="flex flex-col gap-4">
       {mine.length > 0 && (
         <ul className="divide-y">
-          {mine.map((l) => (
+          {mine.map((l, i) => (
             <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <span className="text-body-sm">
                 {l.label} · {APPS.find((a) => a.name === l.targetProject)?.label ?? l.targetProject} {levelName(l.targetLevel)}
               </span>
-              <Button variant="outline" onClick={() => remove.mutate(l.id)} disabled={remove.isPending}>
+              <BusyButton
+                id={`link-remove-${l.id}`}
+                variant="outline"
+                busy={remove.isPending}
+                onClick={() => {
+                  const next = mine[i + 1] ?? mine[i - 1];
+                  focusAfter(l.id, next ? `link-remove-${next.id}` : 'link-add');
+                  remove.mutate(l.id);
+                }}
+              >
                 Remove {l.label}
-              </Button>
+              </BusyButton>
             </li>
           ))}
         </ul>
@@ -352,9 +372,9 @@ function Links({ view }: { view: LevelView }) {
           <FieldError name="link-label">{fields.of('link-label')}</FieldError>
         </div>
         <div>
-          <Button type="submit" disabled={add.isPending}>
+          <BusyButton id="link-add" type="submit" busy={add.isPending}>
             Add link
-          </Button>
+          </BusyButton>
         </div>
         <div className="sm:col-span-2">
           <Notice notice={notice} />

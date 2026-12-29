@@ -418,3 +418,61 @@ test('each form marks the wrong input, links its message and focuses the first o
   expect(document.activeElement).toBe(box('Title'));
   expect(fetch.mock.calls.every(([, init]) => (init?.method ?? 'GET') === 'GET')).toBe(true);
 });
+
+test('a control keeps focus while its save runs, and a second press sends nothing (#1796)', async () => {
+  const steps = { ...lift, id: 2, key: 'steps', label: 'First steps', kind: 'milestone' as const, curve: null, baseline: null, final: null, roundingUnit: null };
+  const view = { ...fixed, metrics: [steps], plan: [{ metricId: 2, level: 1, ...dates(1), target: 1, items: [{ key: 'one', title: 'Join a gym', level: 1 }] }], results: [] };
+  let release = () => {};
+  const fetch = vi.fn((_url: string, init?: RequestInit) => (init?.method === 'POST' ? new Promise<Response>((resolve) => (release = () => resolve(json({ id: 1 }, 201)))) : Promise.resolve(json(view))));
+  renderPage(fetch);
+  const box = await screen.findByRole('checkbox', { name: 'Lv1 · Join a gym' });
+  box.focus();
+  fireEvent.click(box);
+  await waitFor(() => expect(sent(fetch, 'POST')).toHaveLength(1));
+  expect(document.activeElement).toBe(box);
+  expect((box as HTMLButtonElement).disabled).toBe(false);
+  fireEvent.click(box);
+  expect(sent(fetch, 'POST')).toHaveLength(1);
+  release();
+
+  fireEvent.change(screen.getByRole('textbox', { name: 'Label' }), { target: { value: 'Rest' } });
+  const add = screen.getByRole<HTMLButtonElement>('button', { name: 'Add link' });
+  add.focus();
+  fireEvent.click(add);
+  await waitFor(() => expect(add.getAttribute('aria-disabled')).toBe('true'));
+  expect(add.disabled).toBe(false);
+  expect(document.activeElement).toBe(add);
+  fireEvent.click(add);
+  expect(sent(fetch, 'POST')).toHaveLength(2);
+  release();
+});
+
+test('after a removal, focus goes to the next remove button and then to the add button (#1796)', async () => {
+  const links = [1, 2].map((id) => ({ id, level: 2, targetProject: 'home', targetLevel: 1, kind: 'related' as const, label: `Goal ${id}` }));
+  const fetch = server({ ...fixed, links }, (view, url) => ({ ...view, links: view.links.filter((l) => !url.endsWith(`/${l.id}`)) }));
+  renderPage(fetch);
+  const press = async (name: string) => {
+    const button = await screen.findByRole('button', { name });
+    button.focus();
+    fireEvent.click(button);
+  };
+  await press('Remove Goal 1');
+  await waitFor(() => expect(document.activeElement?.id).toBe('link-remove-2'));
+  await waitFor(() => expect(document.activeElement?.getAttribute('aria-disabled')).toBeNull());
+  await press('Remove Goal 2');
+  await waitFor(() => expect(document.activeElement?.id).toBe('link-add'));
+});
+
+test('removing a metric in the setup moves focus to the next one, then to "Add a metric" (#1796)', async () => {
+  renderPage(vi.fn((_url: string) => Promise.resolve(json({ ...draft, metrics: [lift, { ...lift, id: 2, key: 'run', label: 'Run' }] }))));
+  const press = (name: string) => {
+    const button = screen.getByRole('button', { name });
+    button.focus();
+    fireEvent.click(button);
+  };
+  await screen.findByRole('button', { name: 'Remove Run' });
+  press('Remove Run');
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Remove Lift total' }));
+  press('Remove Lift total');
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add a metric' }));
+});

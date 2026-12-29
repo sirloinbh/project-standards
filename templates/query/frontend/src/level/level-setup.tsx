@@ -1,8 +1,9 @@
 // The Lv0 setup screen (ADR-0032 section 9, #1268): the owner enters each metric's baseline, final value, curve and
 // unit, records the Lv0 measurements, sees the computed targets, and then fixes the plan as version 1.
 import { useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
+import { BusyButton } from '../components/busy-button/busy-button';
 import { Button } from '../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { ConfirmDialog } from '../components/ui/confirm-dialog';
@@ -178,7 +179,7 @@ function MetricFields({ draft, onChange, onRemove, index }: { draft: Draft; onCh
         </p>
       )}
       <div>
-        <Button type="button" variant="outline" onClick={onRemove}>
+        <Button id={`${id}-remove`} type="button" variant="outline" onClick={onRemove}>
           Remove {draft.label || 'this metric'}
         </Button>
       </div>
@@ -194,6 +195,14 @@ export function LevelSetup({ view }: { view: LevelView }) {
   // One message per card, beside the button it is about (#1794).
   const saved = useNotice();
   const fixed = useNotice();
+  // Removing a metric removes its button: focus goes to the next one, or to "Add a metric" (#1796).
+  const removedAt = useRef<number | null>(null);
+  useEffect(() => {
+    if (removedAt.current === null) return;
+    const next = Math.min(removedAt.current, drafts.length - 1);
+    removedAt.current = null;
+    document.getElementById(next < 0 ? 'metric-add' : `metric-${next}-remove`)?.focus();
+  }, [drafts]);
   const client = useQueryClient();
   const invalidate = [apiKey(LEVEL_PATH)];
   // Fixing uses the saved setup, so it waits until the form shows exactly that (#1787).
@@ -257,16 +266,19 @@ export function LevelSetup({ view }: { view: LevelView }) {
               index={i}
               draft={d}
               onChange={(next) => setDrafts(drafts.map((old, j) => (j === i ? next : old)))}
-              onRemove={() => setDrafts(drafts.filter((_, j) => j !== i))}
+              onRemove={() => {
+                removedAt.current = i;
+                setDrafts(drafts.filter((_, j) => j !== i));
+              }}
             />
           ))}
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" onClick={() => setDrafts([...drafts, { ...blank }])}>
+            <Button id="metric-add" type="button" variant="outline" onClick={() => setDrafts([...drafts, { ...blank }])}>
               Add a metric
             </Button>
-            <Button ref={saveRef} type="button" onClick={() => (removed.length ? setConfirming(true) : save.mutate([]))} disabled={save.isPending}>
+            <BusyButton ref={saveRef} type="button" onClick={() => (removed.length ? setConfirming(true) : save.mutate([]))} busy={save.isPending}>
               Save setup
-            </Button>
+            </BusyButton>
             <ConfirmDialog
               open={confirming}
               onOpenChange={setConfirming}
@@ -311,9 +323,9 @@ export function LevelSetup({ view }: { view: LevelView }) {
             {unsaved ? 'The setup has changes that are not saved. Save the setup first.' : 'Fixing makes the targets above version 1 of the plan. The setup cannot be opened again.'}
           </p>
           <div>
-            <Button ref={fixRef} type="button" aria-describedby="level-fix-note" onClick={() => setFixing(true)} disabled={fix.isPending || unsaved || !view.metrics.length}>
+            <BusyButton ref={fixRef} type="button" aria-describedby="level-fix-note" onClick={() => setFixing(true)} busy={fix.isPending} disabled={unsaved || !view.metrics.length}>
               Fix the plan
-            </Button>
+            </BusyButton>
           </div>
           <Notice notice={fixed.notice} />
           <ConfirmDialog

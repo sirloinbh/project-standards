@@ -4,9 +4,9 @@
 // past level can be completed late (project-standards #1793, ADR-0032 section 4).
 import { type FormEvent, useState } from 'react';
 
+import { BusyButton } from '../components/busy-button/busy-button';
 import { levelName } from '../components/goal-level/level-format';
 import { LevelStatusBadge } from '../components/goal-level/level-status';
-import { Button } from '../components/ui/button';
 import { DateField } from '../components/ui/date-field';
 import { isDate } from '../components/ui/date-fields';
 import { FieldError } from '../components/ui/field';
@@ -92,9 +92,9 @@ export function ResultForm({ view, metric, level: fixedLevel }: { view: LevelVie
             view.fixed && 'Enter a value to see its status.'
           )}
         </p>
-        <Button type="submit" disabled={record.isPending}>
+        <BusyButton type="submit" busy={record.isPending}>
           Save result
-        </Button>
+        </BusyButton>
       </div>
       <Notice notice={notice} />
     </form>
