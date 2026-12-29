@@ -53,6 +53,29 @@ test('a deliberately wrong answer fails: wrong body, extra field, undocumented s
   expectResponse(operations, 'GET /api/things/:id', { status: 200, data: { name: 'a' } });
 });
 
+test('a route with two success statuses checks and documents the body of each (#1898)', () => {
+  const doneSchema = {
+    json: { type: 'object', properties: { done: { type: 'boolean' } } },
+    safeParse: (data) => (typeof data?.done === 'boolean' ? { success: true, data: { done: data.done } } : { success: false, error: { issues: [{ path: ['done'], message: 'expected boolean' }] } }),
+  };
+  const put = { summary: 'Write', body: ['NewThing', nameSchema], response: ['Thing', nameSchema], responses: { 201: ['Thing', nameSchema], 202: ['Done', doneSchema], 204: null }, status: [200, 201, 202, 204, 400] };
+  const table = { 'PUT /api/things/:id': put };
+  const problems = (status, data) => responseProblems(table, 'PUT /api/things/:id', { status, data });
+  for (const [status, data] of [[200, { name: 'a' }], [201, { name: 'a' }], [202, { done: true }], [204, null], [400, { error: 'x' }]]) assert.deepEqual(problems(status, data), [], String(status));
+  assert.match(problems(201, { name: 5 })[0], /201: name expected string/);
+  assert.match(problems(202, { name: 'a' })[0], /202: done expected boolean/);
+  assert.match(problems(418, {})[0], /documented: 200, 201, 202, 204, 400, 401, 413, 429/);
+  assert.deepEqual(errorStatuses(put), [400, 401, 413, 429]);
+  const build = (op) => buildOpenApi({ title: 'T', description: 'D', operations: { 'PUT /api/things/:id': { ...put, ...op } } });
+  const { responses } = build({}).paths['/api/things/{id}'].put;
+  const ref = (status) => responses[status].content?.['application/json'].schema.$ref;
+  assert.deepEqual([200, 201, 202, 204, 400].map(ref), ['#/components/schemas/Thing', '#/components/schemas/Thing', '#/components/schemas/Done', undefined, '#/components/schemas/Error']);
+  assert.throws(() => build({ responses: { 404: null } }), /responses lists 404, which is not a success status/);
+  assert.throws(() => build({ responses: { 200: null } }), /the first status; describe its body with response/);
+  assert.throws(() => build({ responses: { 206: null } }), /responses lists 206, which is not in status/);
+  assert.throws(() => build({ responses: { 204: ['Thing', nameSchema] } }), /a 204 answer has no body/);
+});
+
 test('the document describes a response as the output type and rejects a name used for two schemas', () => {
   const doc = buildOpenApi({ title: 'T', description: 'D', operations: { 'GET /api/things/:id': operations['GET /api/things/:id'] } });
   assert.deepEqual(doc.paths['/api/things/{id}'].get.responses['200'].content['application/json'].schema, { $ref: '#/components/schemas/Thing' });
