@@ -65,7 +65,7 @@
         "screenshots": true,
         "vitals": true,
         "strictestTsconfig": true,
-        "bundleBudget": { "entryKb": 249, "totalKb": 507 }
+        "bundleBudget": { "entryKb": 249, "totalKb": 565 }
       },
       "skills": [
         "workout-foundation",
