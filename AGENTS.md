@@ -1,11 +1,11 @@
 # Project Standards Agent Instructions
 
-This repository is the central repo for `sirloinbh`'s personal app portfolio (8 apps + `shared-aws-infrastructure` + the shared services `shared-auth` and `shared-ai` + the utilities `develop-skill` and `file-control`). It manages the shared standards: settings, conventions, skills, and fixed project values.
+This repository is the central repo for `sirloinbh`'s personal app portfolio (the apps and shared services in [docs/projects.md](docs/projects.md), plus the design system, infrastructure and utility repos in `sync.config.json`). It manages the shared standards: settings, conventions, skills, and fixed project values.
 
 ## Current phase: operation
 
 - The design source is [docs/design.md](docs/design.md) and [docs/adr/](docs/adr/). The requirements source is [docs/bootstrap-prompt.md](docs/bootstrap-prompt.md).
-- The "12. Phased rollout plan" in design.md is done (#116). `sync.config.json` lists the targets (none has `enabled: false`), so all 8 apps, the infrastructure repo, the shared service repos (`shared-auth`, `shared-ai`, `service` profile), and the utilities (`develop-skill`, `file-control`, `utility` profile: agent files only) are sync targets. Which file families each group receives is in [ADR-0029](docs/adr/0029-standards-delivery-per-repo-group.md).
+- The "12. Phased rollout plan" in design.md is done (#116). `sync.config.json` lists the sync targets, each with its profile (`app`, `service`, `infra`, `design-system`, or `utility`: agent files only). Which file families each group receives is in [ADR-0029](docs/adr/0029-standards-delivery-per-repo-group.md).
 - Order for changing a standard from now on: fix the source in this repo → `npm run check` → merge the PR in this repo (agent) → `sync.yml` opens or updates the sync PRs in the downstream repos → the agent reviews each sync PR, records it on the issue, and merges it once CI is green (#591).
 - When you must add a commit directly to a sync PR (for example when a shared package grows and the lockfile needs an update), do not start the commit message with `chore: sync central standards (project-standards@`. The sync bot does not overwrite a branch that has such a commit; it reports it with a PR comment and a workflow warning (#114, #367). While that PR is open, central changes are not applied, so run the `sync` workflow after merging it.
 - The agent merges the daily compliance report PR (`chore/compliance-report`). Register each new `✗` item as an issue in the affected repo or in this repo.
@@ -24,7 +24,7 @@ This repository is the central repo for `sirloinbh`'s personal app portfolio (8 
 4. Run the relevant tests before committing and before creating or updating a PR. Record the results in the docs and the PR.
 5. **The agent reviews and merges its own PRs, in this repo and in every other sirloinbh repo** (user decision, 2026-10-22, #128; extended to all repos on 2026-11-15, #591). Review the PR 1 or 2 times with std-code-review section 8 (more only while blocking findings remain), fix findings on the same branch, and register a new issue for any big problem outside the PR. After `npm run check` passes and the PR body follows the template, merge with a merge commit (`pr merge --merge`; do not use `--delete-branch`, because local branches are cleaned up with the git CLI steps in std-git-writing), then continue with the next issue in std-backlog order.
    - The sync PRs of `shared-auth`, `shared-aws-infrastructure`, `file-control`, and `develop-skill` merge themselves (`autoMergeSync`, ADR-0030, #1105); review and merge one only when `sync.mjs` left it open (its warning says why). Every other sync PR is reviewed and merged by the agent as above.
-   - Merging an app repo to main can be a production deploy; the user chose auto-merge there too. Merging is not applying: `terraform apply` and other real AWS or production changes still need the user's OK.
+   - Merging main in an app or service repo is a production deploy when its autodeploy timer is installed on the server ([sync-and-deploy.md](.claude/rules/sync-and-deploy.md)); the user chose auto-merge there too. Merging is not applying: `terraform apply` and other real AWS or production changes still need the user's OK.
    - Still ask the user first for: `[직접]` (user does it directly) and `needs-user` issues, package installs outside the pre-approved scope, and decisions the issue marks as "user confirmation".
    - If the PR body lists an item to confirm before merging, do not merge; ask the user.
 
