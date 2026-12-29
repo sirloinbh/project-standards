@@ -3,7 +3,8 @@
 //   node scripts/downstream-diff.mjs --base <base-checkout> --head <head-checkout> --work <folder> --out <comment.md>
 //   ... --post <owner/repo>#<pr>   (needs GITHUB_TOKEN with pull-requests: write)
 // It runs `sync.mjs --dry-run` of each checkout with the same fixed commit id, so the commit id and the pinned CI
-// workflow commit never show up as a difference, and compares the two result folders per repo.
+// workflow commit never show up as a difference, and compares the two result folders per repo. A change inside a reusable
+// workflow is in no downstream file, so the shared workflows of the two checkouts are compared as well (#1814).
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -42,6 +43,24 @@ export function compareOutputs(baseDir, headDir) {
   return diffs;
 }
 
+const CALL = /^\s*(?:-\s+)?uses:\s*['"]?sirloinbh\/project-standards\/\.github\/workflows\/([\w.-]+)@/gm;
+
+/** The repos whose files in `headDir` call a shared workflow that differs between the two checkouts: [{ repo, workflows }], sorted by repo. */
+export function changedCi(headDir, baseCheckout, headCheckout) {
+  const read = (checkout, name) => {
+    const file = path.join(checkout, '.github/workflows', name);
+    return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
+  };
+  const found = [];
+  for (const repo of fs.readdirSync(headDir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort()) {
+    const files = listFiles(path.join(headDir, repo)).filter((f) => /^\.github\/workflows\/[^/]+\.ya?ml$/.test(f));
+    const called = new Set(files.flatMap((f) => [...fs.readFileSync(path.join(headDir, repo, f), 'utf8').matchAll(CALL)].map((m) => m[1])));
+    const workflows = [...called].filter((name) => read(baseCheckout, name) !== read(headCheckout, name)).sort();
+    if (workflows.length) found.push({ repo, workflows });
+  }
+  return found;
+}
+
 const list = (label, files) => {
   if (!files.length) return [];
   const shown = files.slice(0, MAX_LISTED).map((f) => `\`${f}\``).join(', ');
@@ -49,9 +68,17 @@ const list = (label, files) => {
   return [`${label}: ${shown}${more}`];
 };
 
-/** The comment text, or null when nothing downstream changes. */
-export function renderComment(diffs) {
-  if (!diffs.length) return null;
+/** The line about the shared workflows, or nothing. One commit pins them all, so the pin moves for the other callers too, without an effect. */
+function ciLine(ci) {
+  if (!ci.length) return [];
+  const names = [...new Set(ci.flatMap((c) => c.workflows))].map((w) => `\`${w}\``).join(', ');
+  return [`CI pin moves in: ${ci.map((c) => c.repo).join(', ')}. Their CI calls ${names}, which this PR changes.`, ''];
+}
+
+/** The comment text, or null when nothing downstream changes. `ci` is the output of changedCi. */
+export function renderComment(diffs, ci = []) {
+  if (!diffs.length && !ci.length) return null;
+  if (!diffs.length) return [MARKER, '## Downstream effect of this PR', 'No other downstream file changes.', '', ...ciLine(ci), 'Comes from `scripts/downstream-diff.mjs`; it updates on each push.'].join('\n');
   const rows = diffs.map((d) => `| ${d.repo} | ${d.added.length} | ${d.changed.length} | ${d.removed.length} |`);
   const details = diffs.map((d) => [`**${d.repo}**`, ...[...list('added', d.added), ...list('changed', d.changed), ...list('no longer managed', d.removed)].map((l) => `- ${l}`)].join('\n'));
   return [
@@ -59,6 +86,7 @@ export function renderComment(diffs) {
     '## Downstream effect of this PR',
     `If this PR merges, the sync will change files in ${diffs.length} downstream repo(s).`,
     '',
+    ...ciLine(ci),
     '| Repo | Added | Changed | No longer managed |',
     '|---|---|---|---|',
     ...rows,
@@ -104,7 +132,7 @@ if (isMain) {
     const work = path.resolve(args.work);
     preview(path.resolve(args.base), path.join(work, 'base'));
     preview(path.resolve(args.head), path.join(work, 'head'));
-    const body = renderComment(compareOutputs(path.join(work, 'base'), path.join(work, 'head')));
+    const body = renderComment(compareOutputs(path.join(work, 'base'), path.join(work, 'head')), changedCi(path.join(work, 'head'), path.resolve(args.base), path.resolve(args.head)));
     if (args.out) fs.writeFileSync(args.out, body ?? '');
     console.log(body ?? 'No downstream file changes.');
     if (args.post) {

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { compareOutputs, MARKER, postComment, renderComment } from '../downstream-diff.mjs';
+import { changedCi, compareOutputs, MARKER, postComment, renderComment } from '../downstream-diff.mjs';
 
 function tree(files) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dd-'));
@@ -28,6 +28,20 @@ test('renderComment is null when nothing changes and a table otherwise, capped p
   assert.match(text, /\| app-a \| 10 \| 1 \| 1 \|/);
   assert.match(text, /added: .*`f7\.md`, and 2 more/);
   assert.match(text, /no longer managed: `r\.md`/);
+});
+
+test('a change inside a shared workflow names the repos that call it, also when no file changes', () => {
+  const call = (name) => ({ '.github/workflows/ci.yml': `jobs:\n  ci:\n    uses: sirloinbh/project-standards/.github/workflows/${name}@${'0'.repeat(40)}\n` });
+  const out = tree(Object.fromEntries([['shared-auth', 'reusable-service-ci.yml'], ['shared-ai', 'reusable-service-ci.yml'], ['app-a', 'reusable-app-ci.yml']].flatMap(([repo, name]) => Object.entries(call(name)).map(([f, text]) => [`${repo}/${f}`, text]))));
+  const checkout = (service) => tree({ '.github/workflows/reusable-service-ci.yml': service, '.github/workflows/reusable-app-ci.yml': 'same' });
+  const base = checkout('old');
+  assert.deepEqual(changedCi(out, base, checkout('old')), []);
+  const ci = changedCi(out, base, checkout('new'));
+  assert.deepEqual(ci, [{ repo: 'shared-ai', workflows: ['reusable-service-ci.yml'] }, { repo: 'shared-auth', workflows: ['reusable-service-ci.yml'] }]);
+  const alone = renderComment([], ci);
+  assert.ok(alone.startsWith(MARKER));
+  assert.match(alone, /CI pin moves in: shared-ai, shared-auth\. Their CI calls `reusable-service-ci\.yml`/);
+  assert.match(renderComment([{ repo: 'app-a', added: ['n.md'], changed: [], removed: [] }], ci), /1 downstream repo\(s\)\.\n\nCI pin moves in: shared-ai/);
 });
 
 function fakeApi(existing) {
