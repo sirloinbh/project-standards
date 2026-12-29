@@ -20,6 +20,7 @@ ${HEADER}
 #   public-check.sh install  install and start the timer
 # Per host: GET https://<host>/api/health through the host nginx (curl --resolve to 127.0.0.1, 200, 10 s).
 # Full: \`dig\` against a public resolver must return the server address, and the certificate must have 14 days left.
+#       It also notes hosts whose first script arrives without gzip (#1801); that is a note, never a failure.
 # Server .env keys (${sharedEnv}, all optional):
 #   HEALTHCHECK_URL_PUBLIC     ping URL of the healthchecks.io check "public" (holds a secret UUID; never printed)
 #   PUBLIC_CHECK_SERVER_IP     the server's public address; when empty it is read from checkip.amazonaws.com
@@ -186,6 +187,12 @@ for host in "\${hosts[@]}"; do
     if ! printf '%s\\n' "$answers" | grep -Fxq "$server_ip"; then
       failures+=("$host: DNS from $resolver does not return the server address")
     fi
+  fi
+  # The first script of the page must arrive compressed (#1801). A host without one (an API, the admin host) is skipped.
+  asset=$(curl -fsS -m 10 --resolve "$host:443:127.0.0.1" "https://$host/" 2> /dev/null | grep -o '/assets/[^"]*\\.js' | head -n 1 || true)
+  if [ -n "$asset" ]; then
+    headers=$(curl -fsS -m 10 -o /dev/null -D - -H 'Accept-Encoding: gzip' --resolve "$host:443:127.0.0.1" "https://$host$asset" 2> /dev/null || true)
+    grep -qi '^content-encoding: *gzip' <<< "$headers" || notes+=("$host: scripts are not compressed")
   fi
   # 14 days = 1209600 seconds. The wildcard certificate is the same for every host; each name is still checked once.
   if ! openssl s_client -connect 127.0.0.1:443 -servername "$host" < /dev/null 2> /dev/null | openssl x509 -noout -checkend 1209600 > /dev/null 2>&1; then

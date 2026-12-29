@@ -23,7 +23,7 @@ const TOKEN = 'github_pat_faketoken0123';
 const AWS_ENV = 'SECRETS_AWS_ACCESS_KEY_ID=AKIAFAKE\nSECRETS_AWS_SECRET_ACCESS_KEY=fakesecret\n';
 
 // failHosts: hosts whose /api/health fails. dnsWrong: hosts whose DNS answer is another address. certOk: false = expiring.
-function run(args, { env = '', failHosts = [], dnsWrong = [], certOk = true, pingOk = true, noDig = false, stateDir = '', now = '1000000', ssmOk = true, ghOk = true } = {}) {
+function run(args, { env = '', failHosts = [], dnsWrong = [], certOk = true, pingOk = true, noDig = false, stateDir = '', now = '1000000', ssmOk = true, ghOk = true, assetHeaders = null } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'public-check-'));
   const bin = path.join(dir, 'bin');
   fs.mkdirSync(bin);
@@ -37,6 +37,8 @@ function run(args, { env = '', failHosts = [], dnsWrong = [], certOk = true, pin
     'if [[ "$*" == *--data-binary* ]]; then cat >> "$FAKE_LOG.curl-stdin"; [ "$PING_OK" = 1 ]; exit $?; fi',
     'if [[ "$*" == *checkip.amazonaws.com* ]]; then echo "' + SERVER_IP + '"; exit 0; fi',
     'for h in $FAIL_HOSTS; do if [[ "$*" == *"--resolve $h:443:127.0.0.1"* ]]; then exit 22; fi; done',
+    'if [ -n "$ASSET_HEADERS" ] && [[ "$*" == *.com/ ]]; then echo \'<link href="/assets/a.css"><script src="/assets/index-a.js">\'; fi',
+    'if [[ "$*" == */assets/index-a.js ]]; then printf "HTTP/1.1 200 OK\\r\\n$ASSET_HEADERS\\r\\n"; fi',
     'exit 0',
   ]);
   if (!noDig) {
@@ -55,7 +57,7 @@ function run(args, { env = '', failHosts = [], dnsWrong = [], certOk = true, pin
   fs.writeFileSync(scriptFile, script);
   const r = spawnSync('bash', ['-c', `export PATH="${pathVar}"; bash "${posix(scriptFile)}" ${args.join(' ')}`], {
     encoding: 'utf8',
-    env: { ...process.env, STANDARDS_ENV_FILE: posix(envFile), FAKE_LOG: log, FAIL_HOSTS: failHosts.join(' '), DNS_WRONG: dnsWrong.join(' '), CERT_OK: certOk ? '1' : '0', PING_OK: pingOk ? '1' : '0', SSM_OK: ssmOk ? '1' : '0', GH_OK: ghOk ? '1' : '0', PUBLIC_CHECK_STATE_DIR: posix(stateDir || path.join(dir, 'state')), PUBLIC_CHECK_NOW: now },
+    env: { ...process.env, STANDARDS_ENV_FILE: posix(envFile), FAKE_LOG: log, FAIL_HOSTS: failHosts.join(' '), DNS_WRONG: dnsWrong.join(' '), CERT_OK: certOk ? '1' : '0', PING_OK: pingOk ? '1' : '0', SSM_OK: ssmOk ? '1' : '0', GH_OK: ghOk ? '1' : '0', PUBLIC_CHECK_STATE_DIR: posix(stateDir || path.join(dir, 'state')), PUBLIC_CHECK_NOW: now, ASSET_HEADERS: assetHeaders ?? '' },
   });
   const read = (suffix) => (fs.existsSync(log + suffix) ? fs.readFileSync(log + suffix, 'utf8') : '');
   const result = { status: r.status, stdout: r.stdout, stderr: r.stderr, curlArgs: read('.curl-args'), curlStdin: read('.curl-stdin'), curlConf: read('.curl-conf'), digArgs: read('.dig-args') };
@@ -128,6 +130,16 @@ test('without dig the DNS check is skipped with a note instead of failing', { sk
   const r = run(['full'], { env: `HEALTHCHECK_URL_PUBLIC=${HC}\nPUBLIC_CHECK_SERVER_IP=${SERVER_IP}\nPUBLIC_CHECK_DIG=dig-that-does-not-exist\n`, noDig: true });
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.curlStdin, /dns skipped: dig is not installed/);
+});
+
+test('full mode notes hosts whose scripts are not compressed, without failing (#1801)', { skip }, () => {
+  const env = `HEALTHCHECK_URL_PUBLIC=${HC}\nPUBLIC_CHECK_SERVER_IP=${SERVER_IP}\n`;
+  const plain = run(['full'], { env, assetHeaders: 'Vary: Accept-Encoding' });
+  assert.equal(plain.status, 0, plain.stderr);
+  assert.ok(plain.curlStdin.includes(`${hosts[0]}: scripts are not compressed`), plain.curlStdin);
+  const gzip = run(['full'], { env, assetHeaders: 'Content-Encoding: gzip' });
+  assert.equal(gzip.curlStdin, `public ok: ${hosts.length} hosts (full)`);
+  assert.match(gzip.curlArgs, /Accept-Encoding: gzip --resolve \S+ https:\/\/\S+\/assets\/index-a\.js/);
 });
 
 test('without a ping URL nothing is sent; a failed ping does not change the result; an unknown sink only warns (NOTIFY_SINK)', { skip }, () => {
