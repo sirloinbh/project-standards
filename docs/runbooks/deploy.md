@@ -149,4 +149,6 @@ SSH and port 80 are limited to `allowed_cidrs` in shared-aws-infrastructure: see
 
 ## 7. Teardown [User]
 
-The server is shared, so removing it removes every app: see section 9 of the [operations document](https://github.com/sirloinbh/shared-aws-infrastructure/blob/main/docs/operations.md), and bring the backups you need to the PC first. Automatic snapshots remain after the instance is deleted and can incur costs, so check in the Lightsail console.
+The server is shared, so removing it removes every app: see section 9 of the [operations document](https://github.com/sirloinbh/shared-aws-infrastructure/blob/main/docs/operations.md), and bring the backups you need to the PC first.
+
+**AWS deletes the automatic snapshots of an instance together with the instance** ([AWS: automatic snapshots](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-configuring-automatic-snapshots.html)). To keep a restore point, copy one to a manual snapshot first: [section 13-1](https://github.com/sirloinbh/shared-aws-infrastructure/blob/main/docs/operations.md#13-1-keep-a-restore-point-before-you-delete-an-instance-195). A manual snapshot costs money until you delete it.
