@@ -176,7 +176,7 @@ The Docker files, which were identical across the 8 apps except for ports, moved
 |---|---|
 | `frontend/Dockerfile` | `versions.images.node`, `versions.images.nginx`, `versions.npm` |
 | `backend/Dockerfile` | `versions.images.node`, `versions.npm`, `project.ports.api` |
-| `frontend/nginx.conf` | `project.ports.api` |
+| `frontend/nginx.conf` | `project.ports.api`, `service.*` (body limits, secret log paths, extra Content Security Policy sources) |
 
 Both Dockerfiles receive the package authentication token only as a BuildKit secret (`npm_token`). So each service's `build` in `compose.yaml` must have `secrets: [npm_token]`, and the top-level `secrets.npm_token.environment: NODE_AUTH_TOKEN` must exist. standards-check verifies this.
 

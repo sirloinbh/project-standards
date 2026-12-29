@@ -101,7 +101,17 @@
         },
         "summary": { "type": "string", "minLength": 5 },
         "ports": { "$ref": "#/$defs/localTool/properties/ports" },
-        "ghcr": { "$ref": "#/$defs/ghcr" }
+        "ghcr": { "$ref": "#/$defs/ghcr" },
+        "ci": {
+          "description": "What the service's CI runs besides the plain tests (#1826). Both default to false",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["postgres"],
+          "properties": {
+            "postgres": { "type": "boolean", "description": "Start the pinned PostgreSQL image and give the tests TEST_DATABASE_URL" },
+            "migration": { "type": "boolean", "description": "Also build the service and run its npm script migrate:ci twice on an empty database; needs postgres" }
+          }
+        }
       }
     },
     "ghcr": {
@@ -116,6 +126,7 @@
     "slug": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
     "port": { "type": "integer", "minimum": 1024, "maximum": 65535 },
     "dbName": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "cspHost": { "type": "string", "pattern": "^https://[a-z0-9-]+([.][a-z0-9-]+)+$", "description": "One https origin with a full host name: no wildcard, port or path" },
     "nullableHost": {
       "description": "null if undecided. Fill in only the value once decided.",
       "type": ["string", "null"],
@@ -193,6 +204,16 @@
                 }
               },
               "description": "Paths that take a much larger body than the rest of /api/, such as a backup restore. The app's nginx and the host proxy pass the body on as it arrives, so the API refuses a caller without a sign-in before the body is stored. The route must check the sign-in before it reads the body (#1821)"
+            },
+            "csp": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Extra sources in the app's Content Security Policy (frontend/nginx.conf). Optional; without it the policy is the shared one. There is no option for a script host: serve scripts from the app (#1822)",
+              "properties": {
+                "wasm": { "type": "boolean", "description": "Adds 'wasm-unsafe-eval' to script-src, so the page and its workers may compile WebAssembly" },
+                "styleHosts": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/cspHost" }, "description": "Hosts added to style-src" },
+                "fontHosts": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/cspHost" }, "description": "Hosts added to font-src" }
+              }
             },
             "publicOrigin": {
               "type": "object",

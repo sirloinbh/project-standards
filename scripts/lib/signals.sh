@@ -10,6 +10,8 @@
 # A signal is failing when its last record is "fail", or "stale" when no record came within its limit: health and
 # public 15 minutes, deploy 30 minutes, backup and report 26 hours, restore 8 days. The server judges only while it
 # runs; the CloudWatch alarm on a missing HeartbeatOk covers a dead server (missing data counts as breaching).
+# evaluate also writes one signal of its own, server.reboot: it fails when Ubuntu has asked for a reboot for 7 days (a new
+# kernel or library is installed but not in use, #1829). The reboot itself is a user step.
 # Server .env keys (__SHARED_ENV__, all needed only for the aws sink):
 #   AWS_ALERT_ACCESS_KEY_ID, AWS_ALERT_SECRET_ACCESS_KEY   the alert IAM user (secret values; never printed)
 #   AWS_ALERT_TOPIC_ARN                                    the SNS topic
@@ -110,8 +112,27 @@ record() {
   mv -f "$state/.$app.$check.tmp" "$file"
 }
 
+# Ubuntu writes the file again with each update, so its time can stay young for weeks: the first time it was seen is kept.
+# /var/run is empty after a reboot, so the file and the kept time go away by themselves.
+check_reboot() {
+  local file=${REBOOT_REQUIRED_FILE:-/var/run/reboot-required} since="$state/.reboot-since" first=""
+  if [ ! -e "$file" ]; then
+    rm -f "$since"
+    record server reboot ok
+    return
+  fi
+  ensure_state_dir || return 1
+  [ -f "$since" ] && first=$(cat "$since")
+  if [[ ! "$first" =~ ^[0-9]+$ ]]; then
+    first=$(stat -c %Y "$file" 2>/dev/null) || first=$(now)
+    printf '%s\n' "$first" > "$since"
+  fi
+  if [ $(($(now) - first)) -gt 604800 ]; then record server reboot fail; else record server reboot ok; fi
+}
+
 evaluate() {
   local list count namespace topic previous current rc=0 subject message
+  check_reboot || echo "signals: the pending reboot could not be checked" >&2
   list=$(failing_signals)
   count=$(printf '%s' "$list" | grep -c . || true)
   namespace=$(read_key AWS_ALERT_NAMESPACE || true)

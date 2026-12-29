@@ -75,6 +75,25 @@ Idle container memory after the last deploy (MiB; `docker stats` falls and rises
 
 The decision above holds: 2 GB is enough for all 8 apps plus the two shared services (available stays above the 300 MiB line). Margin left is about 800 MiB, and swap is in use, so watch it when money-ledger's price jobs and study-log's file features are switched on (both are off for now), and when the ADR-0023 image pull replaces the server builds. Raise to 4 GB if available memory drops under about 300 MiB.
 
+### Measured usage with all services (2026-12-30, #1830)
+
+Read over ssh with `free -m` and the containers' own counters (`memory.current`, `memory.peak`, `memory.swap.current`), 30 days after the last reboot. 36 containers run: ten apps, shared-auth, shared-ai, the develop-skill wiki and the proxy. news-digest, job-hunt, shared-security and shared-billing are not on the server yet.
+
+| Whole server | 2026-11-20 (29 containers) | 2026-12-30 (36 containers) |
+|---|---:|---:|
+| Memory used / available | 1,105 / 800 MiB | 1,397 / 508 MiB |
+| Swap used | 501 MiB | 623 MiB |
+
+| Container | Now, memory | Now, swap | Highest since its start |
+|---|---:|---:|---:|
+| `api` (12) | 20 to 56 MiB | 0 to 35 MiB | 61 to 104 MiB |
+| `db` (12) | 12 to 49 MiB | 12 to 36 MiB | 40 to 104 MiB |
+| `web` (10) | 2 to 4 MiB | 0 to 2 MiB | 4 to 6 MiB |
+
+The kernel has stopped no process for lack of memory since the reboot (`oom_kill 0`), and no process waited for memory in the last five minutes.
+
+**The 4 GB line (about 300 MiB available) is not reached.** About 200 MiB is left above it. One app costs 50 to 100 MiB, so the four services that are not deployed yet can use that up. Measure again after each of them, and raise to 4 GB when available memory goes under 300 MiB. No container has a memory limit yet except the wiki; the standard sizes are in [containers.md](conventions/containers.md).
+
 ### Conversion to Korean won (for illustration)
 
 This assumes an exchange rate of $1 = 1,400 KRW and 10% VAT. Pre-tax won = monthly USD × 1,400, and after-tax won = pre-tax won × 1.10.

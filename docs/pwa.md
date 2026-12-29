@@ -17,9 +17,9 @@ The default setup that lets the 8 apps be installed on a phone's home screen and
 ## Cache rules (sw.js)
 
 - **Screens (page navigation):** Always fetched from the network. When there is no connection, `offline.html` is shown. Pages are not cached, so stale data is never shown.
-- **`/assets/` (build files, with a content hash in the name):** Cache first.
+- **`/assets/` (build files, with a content hash in the name):** The service worker does not get involved. nginx sends them as `immutable` for a year, so the browser's own cache serves them, and that cache removes old files by itself. Until #1802 the service worker kept a second copy that grew with every deploy.
 - **`/api/`, non-GET requests, other origins:** The service worker does not get involved.
-- **Updates:** nginx serves `sw.js` as `no-cache`, so the browser checks for a new version every time. A new version is installed on the next visit and replaces the old one immediately (`skipWaiting`, `clients.claim`), and the caches of the previous version are deleted. When changing the cache format, raise `VERSION` in `sw.js`.
+- **Updates:** nginx serves `sw.js` as `no-cache`, so the browser checks for a new version every time. A new version is installed on the next visit and replaces the old one immediately (`skipWaiting`, `clients.claim`), and the caches of the previous version are deleted. The cache holds only `offline.html`. When changing the cache format or `offline.html`, raise `VERSION` in `sw.js`.
 
 ## Web Push handlers (sw.js, #1110)
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { mapLimit } from '../lib/github-app.mjs';
-import { collectAll, collectKind, overdueCritical, renderReport, sortAlerts } from '../lib/security-report.mjs';
+import { collectAll, collectKind, OFF, overdueCritical, renderReport, sortAlerts, TokenRejected } from '../lib/security-report.mjs';
 import { PRIVATE_REPO, reportRepos, run } from '../security-report.mjs';
 
 const now = new Date('2026-12-15T00:00:00Z');
@@ -15,12 +15,17 @@ const fakeApi = (answers) => async (_method, path) => {
   return answer;
 };
 
-test('collectKind maps severities and returns null when unreadable', async () => {
+test('collectKind maps severities and tells a switched-off feature from an unreadable one and a rejected token', async () => {
   const spec = { kind: 'dependabot', path: 'dependabot/alerts', severity: (a) => a.security_advisory.severity };
   const ok = await collectKind(fakeApi({ 'dependabot/alerts': [dep(1, 'High', '2026-12-01T00:00:00Z')] }), 'o/a', spec);
   assert.equal(ok[0].severity, 'high');
-  assert.equal(await collectKind(fakeApi({}), 'o/a', spec), null);
-  assert.equal(await collectKind(fakeApi({ 'dependabot/alerts': new Error('403') }), 'o/a', spec), null);
+  const failing = (message) => collectKind(fakeApi({ 'dependabot/alerts': new Error(`GitHub API GET /repos/o/a/x failed: ${message}`) }), 'o/a', spec);
+  assert.equal(await collectKind(fakeApi({}), 'o/a', spec), OFF);
+  assert.equal(await failing('403 Dependabot alerts are disabled for this repository.'), OFF);
+  assert.equal(await failing('403 Code scanning is not enabled for this repository. Please enable code scanning in the repository settings.'), OFF);
+  assert.equal(await failing('403 Resource not accessible by personal access token'), null);
+  assert.equal(await failing('502 Bad gateway'), null);
+  await assert.rejects(failing('401 Bad credentials'), TokenRejected);
 });
 
 test('sortAlerts puts severe first and oldest first within a level', () => {
@@ -38,20 +43,23 @@ test('overdueCritical flags critical alerts older than 7 days only', () => {
   assert.deepEqual(overdueCritical(alerts, now).map((a) => a.number), [1]);
 });
 
-test('renderReport lists alerts from three repos, "?" for unreadable kinds, and secrets as critical', async () => {
+test('renderReport lists alerts from three repos, "?" for unreadable kinds, "off" for switched-off ones, and secrets as critical', async () => {
   const api = async (_m, path) => {
     const repo = path.split('/')[2] + '/' + path.split('/')[3];
     if (path.includes('/dependabot/')) return [dep(repo.length, 'medium', '2026-12-10T00:00:00Z')];
     if (path.includes('/secret-scanning/')) return repo === 'o/b' ? [{ number: 9, created_at: '2026-11-01T00:00:00Z', html_url: 'https://x/s', secret_type: 'token' }] : [];
-    return null;
+    if (repo === 'o/c') return null;
+    throw new Error('GitHub API GET x failed: 403 Resource not accessible by personal access token');
   };
   const collected = await collectAll(api, ['o/a', 'o/b', 'o/c'], mapLimit);
   const { markdown, alerts, overdue, unreadable } = renderReport(collected, now);
   assert.equal(alerts.length, 4);
   assert.equal(alerts[0].severity, 'critical');
   assert.deepEqual(overdue.map((a) => a.repo), ['o/b']);
-  assert.equal(unreadable.length, 3);
+  assert.equal(unreadable.length, 2);
   assert.match(markdown, /\| o\/b \| 1 \| \? \| 1 \|/);
+  assert.match(markdown, /\| o\/c \| 1 \| off \| 0 \|/);
+  assert.match(markdown, /\*\*Not read in any repo: Code scanning\.\*\*/);
   assert.match(markdown, /more than 7 days:\*\* o\/b#9/);
 });
 
@@ -103,4 +111,27 @@ test('a failed private write fails the run without printing anything from the re
   const { code, output } = await runWith({ failing: true });
   assert.equal(code, 1);
   assert.equal(output, '::error::security report: fail (the private report could not be written)');
+});
+
+test('a rejected token fails the run with a message that names the token', async () => {
+  const { code, output, writes } = await runWith({ alertsApi: async () => Promise.reject(new Error('GitHub API GET /repos/o/hidden-repo/x failed: 401 Bad credentials')) });
+  assert.equal(code, 1);
+  assert.equal(output, '::error::security report: fail (GitHub rejected SECURITY_ALERTS_TOKEN: it is expired or wrong)');
+  assert.equal(writes.length, 0);
+});
+
+test('a kind that no repo can be read for fails the run, and the report does not say "0 open alerts"', async () => {
+  const noAccess = async (_m, path) => {
+    if (path.includes('/code-scanning/')) throw new Error('GitHub API GET x failed: 403 Resource not accessible by personal access token');
+    return [];
+  };
+  const { code, output, writes } = await runWith({ alertsApi: noAccess });
+  assert.equal(code, 1);
+  assert.equal(output, '::error::security report: fail (SECURITY_ALERTS_TOKEN reads no repo for: Code scanning)');
+  assert.doesNotMatch(writes[0].body.body, /0 open alerts/);
+  // A token without access to any repo gets a 404 everywhere.
+  const blind = await runWith({ alertsApi: async () => null });
+  assert.equal(blind.code, 1);
+  assert.doesNotMatch(blind.writes[0].body.body, /0 open alerts/);
+  assert.match(blind.output, /reads no repo for: Dependabot, Code scanning, Secret scanning/);
 });

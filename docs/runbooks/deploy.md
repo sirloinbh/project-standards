@@ -1,6 +1,6 @@
 # Deployment and operations ({{project.title}})
 
-It runs on a single personal-account Lightsail server with Docker Compose (web, API, PostgreSQL). All 8 apps run on the same server, each with its own compose ([ADR-0009](https://github.com/sirloinbh/project-standards/blob/main/docs/adr/0009-multi-app-single-lightsail.md)). Port 443 is open to everyone, so the app's own auth protects it (SSH and port 80 stay limited to allowed IPs); the app is reached through the app's own address `https://{{service.host}}` ([ADR-0012](https://github.com/sirloinbh/project-standards/blob/main/docs/adr/0012-shared-domain-subdomains.md)).
+It runs on a single personal-account Lightsail server with Docker Compose (web, API, PostgreSQL). All apps run on the same server, each with its own compose ([ADR-0009](https://github.com/sirloinbh/project-standards/blob/main/docs/adr/0009-multi-app-single-lightsail.md)). Port 443 is open to everyone, so the app's own auth protects it (SSH and port 80 stay limited to allowed IPs); the app is reached through the app's own address `https://{{service.host}}` ([ADR-0012](https://github.com/sirloinbh/project-standards/blob/main/docs/adr/0012-shared-domain-subdomains.md)).
 
 ## Value summary
 
@@ -13,8 +13,7 @@ It runs on a single personal-account Lightsail server with Docker Compose (web, 
 | DB name | `{{project.db.name}}` |
 | Auto-deploy timer | `{{project.db.name}}-autodeploy.timer` (starts at `3min {{project.slot}}0s` after boot, then every 2 minutes) |
 | Deploy lock | `/run/lock/apps-deploy.lock` (shared by every app on the server. Only one app builds and deploys at a time) |
-| AWS CLI profile | `{{project.db.name}}-personal` (personal account, separate from the company profile) |
-| SSH key | `~/.ssh/{{project.name}}-lightsail` (kept only on the PC) |
+| Server, firewall, SSH key | Managed in [shared-aws-infrastructure](https://github.com/sirloinbh/shared-aws-infrastructure/blob/main/docs/operations.md), not in the app repo |
 
 ## Server `.env` keys
 
@@ -22,16 +21,27 @@ Create the values only on the server and never leave them in the repository, cha
 
 | Key | Where it is created | Description |
 |---|---|---|
-| `POSTGRES_DB` | user-data (first boot) | `{{project.db.name}}` |
-| `POSTGRES_USER` | user-data | `{{project.db.name}}` |
-| `POSTGRES_PASSWORD` | user-data (generated randomly on the server) | Secret value. Never take it off the server |
-| `WEB_BIND` | user-data | `127.0.0.1`. Only the proxy on the same server reaches the app; the web port is not open in the firewall |
-| `WEB_PORT` | user-data | `{{project.ports.web}}`. The proxy forwards `{{service.host}}` to this port, so it must match the registry |
+| `POSTGRES_DB` | `deploy/bootstrap-env.sh` | `{{project.db.name}}` |
+| `POSTGRES_USER` | `deploy/bootstrap-env.sh` | `{{project.db.name}}` |
+| `POSTGRES_PASSWORD` | `deploy/bootstrap-env.sh` (generated randomly on the server) | Secret value. Never take it off the server |
+| `WEB_BIND` | `deploy/bootstrap-env.sh` | `127.0.0.1`. Only the proxy on the same server reaches the app; the web port is not open in the firewall |
+| `WEB_PORT` | `deploy/bootstrap-env.sh` | `{{project.ports.web}}`. The proxy forwards `{{service.host}}` to this port, so it must match the registry |
+| `OWNER_USER_ID` | `deploy/bootstrap-env.sh`, from the environment of the first deploy (below) | The owner's user id in shared-auth. An app with per-user data does not start without it |
 | `NODE_AUTH_TOKEN` | [User] enter directly | Classic PAT for reading GitHub Packages (`read:packages` only). Secret value |
 | `BACKUP_S3_BUCKET`, `BACKUP_S3_REGION` | [User] enter in the shared file | Bucket and region for the S3 copy of DB dumps. If absent, backups stay only on the server ([Backup and restore](backup-restore.md)) |
 | `BACKUP_AWS_ACCESS_KEY_ID`, `BACKUP_AWS_SECRET_ACCESS_KEY` | [User] enter in the shared file | Upload-only key for the bucket. Secret value |
 | `SECRETS_AWS_ACCESS_KEY_ID`, `SECRETS_AWS_SECRET_ACCESS_KEY` | [User] enter in the shared file | A key that can read only `/sirloinbh/shared/*` and `/sirloinbh/<app>/*` in SSM. Secret value. If present, the deploy script reads every key that `.env.example` tags with `@ssm=` (and `ANTHROPIC_API_KEY` for apps that use the Claude API) from SSM on every deploy and passes it to the app ([ADR-0010](https://github.com/sirloinbh/project-standards/blob/main/docs/adr/0010-claude-api-key-ssm.md), [ADR-0014](https://github.com/sirloinbh/project-standards/blob/main/docs/adr/0014-app-secrets-ssm-paths.md)). With this key in place, those keys can be removed from the server `.env` |
 | `HEALTHCHECK_URL_HEALTH`, `HEALTHCHECK_URL_DEPLOY`, `HEALTHCHECK_URL_BACKUP`, `HEALTHCHECK_URL_RESTORE`, `HEALTHCHECK_URL_REPORT` | [User] enter directly | Per-check ping URLs from healthchecks.io. The URL contains a secret UUID, so treat it as a secret value. No ping is sent for a key that is absent (see "Alerts" below) |
+
+`deploy/remote-deploy.sh` runs `deploy/bootstrap-env.sh` only on a server without a `.env`; an existing file stays as it is.
+
+**First deploy.** An app with per-user data (`features.userData` in the registry) needs the owner's id, so its first deploy on a new or rebuilt server is started by hand. Without the id the deploy stops before it creates `.env`, and says so.
+
+```bash
+sudo grep -hs '^OWNER_USER_ID=' /opt/*/.env | sort -u      # the id, when another app is on the server
+cd /opt/shared-auth && docker compose exec -T db psql -U auth -d auth -Atc "select id from \"user\" where role = 'owner'"   # or from shared-auth
+cd /opt/{{project.name}} && OWNER_USER_ID=<id> bash deploy/remote-deploy.sh deploy origin/main
+```
 
 `IMAGE_TAG` is decided by the deploy script from the commit, so do not put it in `.env`.
 
@@ -44,48 +54,40 @@ install -m 600 /dev/null /opt/project-standards/.env   # then put the keys in wi
 
 Scripts read the shared file first, and read the app `.env` only when a key is missing.
 
-## 1. One-time setup [User]
+## 1. Server and infrastructure [User]
 
-1. **AWS CLI profile**
-   ```powershell
-   aws configure --profile {{project.db.name}}-personal
-   aws sts get-caller-identity --profile {{project.db.name}}-personal   # confirm it is the personal account ID
-   ```
-2. **SSH key**
-   ```powershell
-   ssh-keygen -t ed25519 -f $HOME/.ssh/{{project.name}}-lightsail -C {{project.name}}
-   ```
-3. **Variables file:** copy `infrastructure/terraform.tfvars.example` to `infrastructure/terraform.tfvars` and fill in `aws_profile`, `expected_account_id`, `allowed_cidrs`, and `budget_emails`. This file and `terraform.tfstate` are excluded from git.
+The app repos have no Terraform files. The one server of all the apps, its firewall and its static IP live in [shared-aws-infrastructure](https://github.com/sirloinbh/shared-aws-infrastructure/blob/main/docs/operations.md). In its operations document:
 
-## 2. Apply the infrastructure [User]
+- Section 1: the AWS profile, the SSH key and the variables file
+- Section 2: plan and apply
+- Section 13: a lost server comes back from a snapshot. The first boot of a new server installs only the host baseline (Docker and so on), not the apps.
 
-```powershell
-cd infrastructure
-terraform init
-terraform plan -out=deploy.tfplan     # check the list of resources to create and the account
-terraform apply deploy.tfplan
-terraform output                      # static_ip, url, ssh, server_ip_parameter (the address is also in SSM: `server-ip` prints it)
-```
+## 2. Timers on the server
 
-- On first boot, user-data sets up swap, Docker, the repository clone, the server `.env`, the backup cron, and the auto-deploy timer.
-- If you lose the state, Terraform can no longer manage the resources, so back it up separately in a safe place off the PC.
+Once per server, after the first deploy of the app: `sudo bash /opt/{{project.name}}/deploy/install-autodeploy.sh` (section 4) and `sudo bash /opt/{{project.name}}/deploy/install-backup.sh` (section 4-1).
 
 ## 3. App deploy and rollback
 
-```powershell
-./scripts/deploy.ps1 -Server (server-ip) -Ref origin/main   # deploy
-./scripts/deploy.ps1 -Server (server-ip) -Rollback          # return to the previous deploy
+Normally a merge to main deploys by itself (section 4). By hand, run these **on the server** (`server-ssh`, section 5):
+
+```bash
+bash /opt/{{project.name}}/deploy/remote-deploy.sh deploy origin/main   # deploy
+bash /opt/{{project.name}}/deploy/remote-deploy.sh rollback             # return to the previous deploy
+bash /opt/{{project.name}}/deploy/remote-deploy.sh rollback <tag>       # return to an earlier commit (12 characters)
 ```
+
+**A rollback pauses the auto deploy.** It records the commit that is on main in `.autodeploy-failed`, so the timer does not deploy that commit again. The next commit on main is deployed as usual: merge the fix or a revert.
 
 Deploy order (`deploy/remote-deploy.sh`):
 
-1. Wait until server initialization finishes (`cloud-init status --wait`).
-2. Fetch and check out the ref, and build images tagged with the commit (12 characters).
-3. If there is a previous deploy, make a DB dump first.
-4. Apply migrations (recorded in `schema_migrations`).
-5. Start everything and check `http://127.0.0.1:<WEB_PORT>/api/health` for up to 60 seconds.
-6. If health fails, restart with the previous images and finish as a failure.
-7. On success, record `.deployed` and `.previous` and keep only the current and previous images.
+1. Fetch and check out the ref, and build images tagged with the commit (12 characters).
+2. If there is a previous deploy, make a DB dump first.
+3. Apply migrations (recorded in `schema_migrations`).
+4. Start everything and check `http://127.0.0.1:<WEB_PORT>/api/health` for up to 60 seconds.
+5. If health fails, restart with the previous images and finish as a failure.
+6. On success, record `.deployed` and `.previous` and keep only the current and previous images.
+
+A failure in steps 1 and 2 changes no container (exit code 75), for example when GitHub or SSM does not answer. The auto deploy tries the same commit again on its next runs, three times in all, and marks it as failed only after that (#1825). A failure from step 3 on marks the commit at once.
 
 - **Healthcheck cadence (#1096).** Each api container check starts a Node.js process. At `interval: 5s` across 10 apps that was about two start-ups a second and kept the burstable server throttled (79.6% steal, load 17-21 on 2 vCPUs on 2026-11-23). The scaffold now uses `interval: 60s`, `retries: 3`, `start_period` and `start_interval: 2s` (Docker Engine 25+; the server runs 29.1.3), so `up -d --wait` still sees a ready container within about 2 s and the steady state costs one check a minute. `npm run check` warns on an interval under 30 s.
 - A rollback does not rebuild. Migrations are not reverted, so if you need to roll data back, restore from the dump taken just before the deploy ([Backup and restore](backup-restore.md)).
@@ -119,7 +121,7 @@ rm /opt/{{project.name}}/.autodeploy-failed                        # retry a com
 
 ## 4-1. Alerts (healthchecks.io)
 
-The firewall is open only to allowed IPs, so an outside monitoring service cannot reach the server. So the server sends pings outward, and healthchecks.io sends an email if pings stop or a failure ping arrives (#284). Even if the whole server stops, the pings stop, so you will know.
+Port 443 is open to everyone, but an outside check of the address does not see a failed backup, restore check or deploy. So the server sends pings outward, and healthchecks.io sends an email if pings stop or a failure ping arrives (#284). Even if the whole server stops, the pings stop, so you will know.
 
 | Check | Server `.env` key | Where the ping is sent from | healthchecks.io period / grace |
 |---|---|---|---|
@@ -153,8 +155,10 @@ The nginx in the web container (`frontend/nginx.conf`, a centrally managed file)
 
 ## 6. Changing the allowed IPs
 
-Edit `allowed_cidrs` in `terraform.tfvars`, then run `terraform apply`. Opening to everyone (`/0`) is rejected by variable validation.
+SSH and port 80 are limited to `allowed_cidrs` in shared-aws-infrastructure: see section 7 of its [operations document](https://github.com/sirloinbh/shared-aws-infrastructure/blob/main/docs/operations.md). Port 443 is open to everyone and is not in that list.
 
 ## 7. Teardown [User]
 
-After bringing the backups you need to the PC, run `terraform destroy`. Automatic snapshots remain after the instance is deleted and can incur costs, so check in the Lightsail console.
+The server is shared, so removing it removes every app: see section 9 of the [operations document](https://github.com/sirloinbh/shared-aws-infrastructure/blob/main/docs/operations.md), and bring the backups you need to the PC first.
+
+**AWS deletes the automatic snapshots of an instance together with the instance** ([AWS: automatic snapshots](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-configuring-automatic-snapshots.html)). To keep a restore point, copy one to a manual snapshot first: [section 13-1](https://github.com/sirloinbh/shared-aws-infrastructure/blob/main/docs/operations.md#13-1-keep-a-restore-point-before-you-delete-an-instance-195). A manual snapshot costs money until you delete it.

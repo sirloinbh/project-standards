@@ -64,11 +64,13 @@ function targetProject(data, target) {
   if (target.project) {
     const app = data.projects.projects.find((p) => p.name === target.project);
     if (!app) throw new Error(`${target.repo}: project "${target.project}" is not in the registry`);
-    return { ...app, features: { ...app.features, coverageFloor: app.features?.coverageFloor ?? 0, bundleBudget: { entryKb: app.features?.bundleBudget?.entryKb ?? 0, totalKb: app.features?.bundleBudget?.totalKb ?? 0 } }, deploy: deployVars(app, 'app') };
+    return { ...app, features: { ...app.features, userData: app.features?.userData === true, coverageFloor: app.features?.coverageFloor ?? 0, bundleBudget: { entryKb: app.features?.bundleBudget?.entryKb ?? 0, totalKb: app.features?.bundleBudget?.totalKb ?? 0 } }, deploy: deployVars(app, 'app') };
   }
   const service = (data.projects.sharedServices ?? []).find((s) => s.repo === target.repo.split('/').pop());
   if (!service) return undefined;
-  return { ...service, repos: { umbrella: service.repo }, features: { claude: false }, deploy: deployVars(service, 'service') };
+  // The database of the service's CI, off by default (#1826).
+  const ci = { postgresImage: service.ci?.postgres ? data.versions.images.postgres : '', migration: String(service.ci?.migration === true) };
+  return { ...service, repos: { umbrella: service.repo }, features: { claude: false }, ci, deploy: deployVars(service, 'service') };
 }
 
 const MOBILE_PROJECT = "{ name: 'mobile', use: { viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true }, ignoreSnapshots: true },";
@@ -115,11 +117,18 @@ function secretLogVars(patterns) {
   return { secretLogMaps: maps && `${maps}\n`, secretLogUse: maps && `\n  ${SECRET_ACCESS_LOG}` };
 }
 
+// The sources that service.csp adds to the app's Content Security Policy, each empty when unset (#1822).
+function cspVars(csp = {}) {
+  const list = (hosts) => (hosts ?? []).map((host) => ` ${host}`).join('');
+  return { cspScript: csp.wasm ? " 'wasm-unsafe-eval'" : '', cspStyle: list(csp.styleHosts), cspFont: list(csp.fontHosts) };
+}
+
 // The lines of `location /api/` in templates/app/frontend/nginx.conf.tmpl without the body limit, for the paths of
 // service.largeBodies. scripts/test/large-bodies.test.mjs fails when the two differ.
 const apiProxyDirectives = (project) => `    limit_req zone=api burst=40 nodelay;
     limit_req_status 429;
     proxy_pass http://api:${project.ports.api};
+    proxy_set_header Connection "";
     proxy_read_timeout 300s;
     proxy_send_timeout 300s;
     proxy_set_header Host $host;
@@ -132,13 +141,14 @@ export function buildVars(data, target, { centralSha, workflowSha = centralSha }
     project,
     versions: data.versions,
     platform: data.platform,
-    service: target.project ? { host: serviceHost(project, data.platform), bodyLimit: `${project.service.apiBodyMb ?? 1}m`, largeBodies: largeBodyLocations(project.service.largeBodies, apiProxyDirectives(project)), ...secretLogVars(project.service.secretPaths) } : undefined,
+    service: target.project ? { host: serviceHost(project, data.platform), bodyLimit: `${project.service.apiBodyMb ?? 1}m`, largeBodies: largeBodyLocations(project.service.largeBodies, apiProxyDirectives(project)), ...secretLogVars(project.service.secretPaths), ...cspVars(project.service.csp) } : undefined,
     apps: { list: appsList(data) },
     // `true` or `false` as text for templates/app/eslint.config.mjs.tmpl (#1346): the app's features.boundaries, off when unset.
     // The phone-width Playwright project as text, or an empty string when features.mobileE2e is off (#1424).
     e2e: { mobileProject: project?.features?.mobileE2e === true ? MOBILE_PROJECT : '' },
     sw: { shareTarget: project?.features?.shareTarget === true ? SHARE_TARGET_SW : '' },
-    manifest: { shareTarget: project?.features?.shareTarget === true ? SHARE_TARGET : '' },
+    // The language of the screen text, as in the app's index.html (#1804).
+    manifest: { lang: project?.features?.koreanUi === true ? 'ko' : 'en', shareTarget: project?.features?.shareTarget === true ? SHARE_TARGET : '' },
     lint: { boundaries: project?.features?.boundaries === true ? 'true' : 'false' },
     // The `extends` value of the managed tsconfig.json files (#1506): the entry preset alone, or the entry preset and the strictest
     // preset when features.strictestTsconfig is on.
