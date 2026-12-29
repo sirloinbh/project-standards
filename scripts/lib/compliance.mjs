@@ -6,6 +6,7 @@ import { parseEnvExample, ssmProblems } from './env-tags.mjs';
 import { BRANCH_PREFIX } from './sync-pr.mjs';
 import { opsCells, renderTrend } from './ops.mjs';
 import { securityBaseline, securityCells } from './security-baseline.mjs';
+import { isStalePending, isStaleSyncPr, STALE_SYNC_DAYS } from './sync-age.mjs';
 import { waveOf } from './sync-waves.mjs';
 import { APPS_PATH, authAppsProblems } from './auth-apps.mjs';
 
@@ -102,6 +103,15 @@ export function waveCell(s, held) {
   return held.has(s.repo) ? `${own} (held by wave ${held.get(s.repo)})` : own;
 }
 
+/** Central commit cell (#1828): the synced commit, with a warning when a central change has waited too long for this repo. */
+export function centralCell(s) {
+  if (!s.centralSha) return '—';
+  const sha = `\`${s.centralSha.slice(0, 7)}\``;
+  if (s.pendingError) return `${sha} (waiting changes unknown)`;
+  if (!isStalePending(s.pending)) return sha;
+  return `${sha} △ ${s.pending.days === null ? 'behind, age unknown' : `${s.pending.days} days behind`}`;
+}
+
 /** A Markdown table cell: backslashes first, so a value ending in "\" cannot escape the next "|" (#290). */
 export const cell = (s) => String(s).replace(/\\/g, '\\\\').replace(/\|/g, '\\|');
 
@@ -165,10 +175,10 @@ export function renderCompliance(statuses, { generatedAt, centralSha, history = 
     }
     const files = !s.synced ? '—' : s.problems.length ? `✗ ${s.problems.length} differ` : '✓ match';
     const pkgs = !s.packages.length ? '—' : s.packages.every((p) => p.ok) ? '✓' : `✗ ${s.packages.filter((p) => !p.ok).map((p) => `${p.name} ${p.actual ?? 'none'}≠${p.expected}`).join(', ')}`;
-    const pr = s.syncPr ? `[#${s.syncPr.number}](${s.syncPr.url}) ${s.syncPr.ageDays} days old${s.syncPr.checks === 'red' ? ', CI red' : ''}` : 'none';
+    const pr = s.syncPr ? `[#${s.syncPr.number}](${s.syncPr.url}) ${isStaleSyncPr(s.syncPr) ? '△ ' : ''}${s.syncPr.ageDays} days old${s.syncPr.checks === 'red' ? ', CI red' : ''}` : 'none';
     const env = s.profile !== 'app' ? '—' : s.envProblems.length ? `✗ ${s.envProblems.length} differ` : '✓';
     const ops = opsCells(s.ops, now ?? new Date());
-    lines.push(`| ${s.repo} | ${s.synced ? '✓' : 'not yet'} | ${s.centralSha ? `\`${s.centralSha.slice(0, 7)}\`` : '—'} | ${files} | ${pkgs} | ${pr} | ${waveCell(s, held)} | ${env} | ${settingsCell(s)} | ${metadataCell(s)} | ${koreanCell(s.korean)} | ${strictestCell(s)} | ${epicsCell(s)} | ${ops.ci} | ${ops.alerts} | ${ops.merge} | ${ops.pr} | ${ops.deps} |`);
+    lines.push(`| ${s.repo} | ${s.synced ? '✓' : 'not yet'} | ${centralCell(s)} | ${files} | ${pkgs} | ${pr} | ${waveCell(s, held)} | ${env} | ${settingsCell(s)} | ${metadataCell(s)} | ${koreanCell(s.korean)} | ${strictestCell(s)} | ${epicsCell(s)} | ${ops.ci} | ${ops.alerts} | ${ops.merge} | ${ops.pr} | ${ops.deps} |`);
   }
   const apps = statuses.filter((s) => s.profile === 'app');
   if (apps.length) {
@@ -187,6 +197,15 @@ export function renderCompliance(statuses, { generatedAt, centralSha, history = 
   if (withAuthApps.length) {
     lines.push('', '## Shared-auth app list', '', 'shared-auth keeps a hand-made copy of the registry app list in `backend/src/apps.ts` (#1651). An app missing there is treated as open, so a drifting copy can expose an owner-only app. Update the copy in the shared-auth repo.', '');
     for (const s of withAuthApps) for (const p of s.authApps) lines.push(`- ✗ ${s.repo}: ${cell(p)}`);
+    lines.push('');
+  }
+  const waiting = statuses.filter((s) => !s.unknown && (isStalePending(s.pending) || isStaleSyncPr(s.syncPr)));
+  if (waiting.length) {
+    lines.push('', '## Waiting for a sync', '', `Repos where a central change that applies to them has waited ${STALE_SYNC_DAYS} days or more, or whose sync PR has been open that long (#1828). Merge the open sync PR. When there is none, an earlier wave stopped the sync: fix it, or run the \`sync\` workflow with \`all_waves\`.`, '');
+    for (const s of waiting) {
+      const files = s.pending ? `${s.pending.count} managed file(s) or value(s) differ from the current standards` : 'no difference from the current standards was found';
+      lines.push(`- △ ${s.repo}: ${files}, ${s.syncPr ? `sync PR [#${s.syncPr.number}](${s.syncPr.url}) open for ${s.syncPr.ageDays} days` : 'no open sync PR'}`);
+    }
     lines.push('');
   }
   const details = statuses.filter((s) => !s.unknown && (s.problems.length || s.envProblems.length));
