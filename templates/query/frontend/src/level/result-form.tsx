@@ -10,7 +10,6 @@ import { Button } from '../components/ui/button';
 import { DateField } from '../components/ui/date-field';
 import { isDate } from '../components/ui/date-fields';
 import { FieldError } from '../components/ui/field';
-import { invalidProps } from '../components/ui/field-props';
 import { Label } from '../components/ui/label';
 import { NativeSelect } from '../components/ui/native-select';
 import { Notice } from '../components/ui/notice';
@@ -18,6 +17,7 @@ import { NumberInput } from '../components/ui/number-input';
 import { apiKey, useApiMutation } from '../lib/query';
 import { useNotice } from '../lib/use-notice';
 import { LEVEL_PATH, levelOn, type LevelMetric, type LevelView, previewStatus } from './level-model';
+import { dateError, numberError, useFieldErrors } from './use-field-errors';
 
 type NewResult = { level: number; value: number; date: string };
 
@@ -27,7 +27,7 @@ export function ResultForm({ view, metric, level: fixedLevel }: { view: LevelVie
   const [value, setValue] = useState('');
   const [date, setDate] = useState(view.today);
   const [chosen, setChosen] = useState<number | null>(null);
-  const [errors, setErrors] = useState<{ value?: string | undefined; date?: string | undefined }>({});
+  const fields = useFieldErrors();
   const { notice, status, error, clear } = useNotice();
   const record = useApiMutation<unknown, NewResult>((r) => ({ path: `${LEVEL_PATH}/results`, body: { metricId: metric.id, level: r.level, value: r.value, measuredOn: r.date } }), {
     invalidate: [apiKey(LEVEL_PATH)],
@@ -46,14 +46,12 @@ export function ResultForm({ view, metric, level: fixedLevel }: { view: LevelVie
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const next = {
-      value: Number.isFinite(number) ? undefined : 'Enter a number.',
-      date: !isDate(date) ? 'Enter a date as YYYY-MM-DD.' : date > view.today ? 'The measured day cannot be in the future.' : undefined,
-    };
-    setErrors(next);
     clear();
-    if (next.value || next.date) return;
-    record.mutate({ level, value: number, date });
+    const valid = fields.check([
+      [`${id}-value`, numberError(value)],
+      [`${id}-date`, dateError(date) ?? (date > view.today ? 'The measured day cannot be in the future.' : undefined)],
+    ]);
+    if (valid) record.mutate({ level, value: number, date });
   };
 
   return (
@@ -62,14 +60,14 @@ export function ResultForm({ view, metric, level: fixedLevel }: { view: LevelVie
         <span aria-hidden className="text-body-sm font-medium">
           {metric.label} ({unit})
         </span>
-        <NumberInput label={`${metric.label} in ${unit}`} value={value} onValueChange={setValue} step={metric.roundingUnit ?? 1} {...invalidProps(`${id}-value`, errors.value)} />
-        <FieldError name={`${id}-value`}>{errors.value}</FieldError>
+        <NumberInput id={`${id}-value`} label={`${metric.label} in ${unit}`} value={value} onValueChange={setValue} step={metric.roundingUnit ?? 1} {...fields.props(`${id}-value`)} />
+        <FieldError name={`${id}-value`}>{fields.of(`${id}-value`)}</FieldError>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="flex flex-col gap-2">
           <Label htmlFor={`${id}-date`}>Measured on</Label>
-          <DateField id={`${id}-date`} label="Measured on" value={date} onValueChange={setDate} max={view.today} {...invalidProps(`${id}-date`, errors.date)} />
-          <FieldError name={`${id}-date`}>{errors.date}</FieldError>
+          <DateField id={`${id}-date`} label="Measured on" value={date} onValueChange={setDate} max={view.today} {...fields.props(`${id}-date`)} />
+          <FieldError name={`${id}-date`}>{fields.of(`${id}-date`)}</FieldError>
         </div>
         {fixedLevel === undefined && (
           <div className="flex flex-col gap-2">
