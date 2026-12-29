@@ -2,7 +2,10 @@
 
 ## Why
 
-shared-security and shared-billing had missed 12 days of central changes, including the backup upload fix (#1754), and no report said so. They are in the last sync wave. Wave 2 kept ending red, so the sync never opened a PR in them: there was no old PR to notice.
+shared-security and shared-billing had missed 12 days of central changes, including the backup upload fix (#1754), and no report said so. The sync never opened a PR in them, so there was no old PR to notice. Two causes:
+
+- The sync App `project-standards-sync` is not installed on these two repos, so a sync that reaches them cannot write there. This was found in the past sync logs after the first version of this record, which named only the second cause.
+- They are in the last sync wave, and wave 2 often ended red, which holds the last wave.
 
 ## What changed
 
@@ -19,5 +22,5 @@ shared-security and shared-billing had missed 12 days of central changes, includ
 
 ## Still open on #1828
 
-- job-hunt already has the current `backup.sh`. shared-security and shared-billing need their sync PR, which waits for the Actions budget of private repos.
-- The daily report itself is not published until #1799 is done.
+- job-hunt already has the current `backup.sh`. shared-security and shared-billing need their sync PR, which waits for two owner steps: installing the App on both repos, and the Actions budget of private repos.
+- #1799 is done, and the report is published again.
