@@ -63,6 +63,54 @@ test('the service worker parses and never caches the API or pages', () => {
   assert.match(sw, /cache\.add\(OFFLINE\)/);
 });
 
+test('two deploys leave no old build file in the cache, and the offline page still works (#1802)', async () => {
+  const origin = 'https://app.example';
+  const stores = new Map([['static-v1', new Map([[`${origin}/assets/index-old1.js`, 'old'], [`${origin}/offline.html`, 'old page']])]]);
+  const urlOf = (request) => new URL(request.url ?? request, origin).href;
+  const caches = {
+    open: async (name) => {
+      if (!stores.has(name)) stores.set(name, new Map());
+      const store = stores.get(name);
+      return { add: async (request) => void store.set(urlOf(request), await (await fetchFile(request)).text()), put: async (request, response) => void store.set(urlOf(request), await response.text()) };
+    },
+    keys: async () => [...stores.keys()],
+    delete: async (name) => stores.delete(name),
+    match: async (request) => {
+      for (const store of stores.values()) if (store.has(urlOf(request))) return new Response(store.get(urlOf(request)));
+      return undefined;
+    },
+  };
+  let online = true;
+  const fetchFile = async (request) => {
+    if (!online) throw new TypeError('offline');
+    return new Response(`body of ${new URL(urlOf(request)).pathname}`);
+  };
+  // One visit after a deploy: the worker installs, activates, and the page loads its build files.
+  const visit = async (files) => {
+    const listeners = {};
+    const self = { location: { origin }, skipWaiting: async () => {}, clients: { claim: async () => {} }, addEventListener: (type, fn) => { listeners[type] = fn; } };
+    vm.runInNewContext(study['frontend/public/sw.js'], { self, caches, URL, Response, fetch: fetchFile });
+    for (const type of ['install', 'activate']) {
+      let work;
+      listeners[type]({ waitUntil: (p) => { work = p; } });
+      await work;
+    }
+    const get = async (pathname, mode) => {
+      let answer;
+      listeners.fetch({ request: { url: origin + pathname, method: 'GET', mode }, respondWith: (p) => { answer = p; } });
+      return answer === undefined ? undefined : (await answer).text();
+    };
+    for (const file of files) await get(file, 'no-cors');
+    return get;
+  };
+  await visit(['/assets/index-aaa1.js']);
+  const get = await visit(['/assets/index-bbb2.js']);
+  assert.deepEqual([...stores.values()].flatMap((s) => [...s.keys()]), [`${origin}/offline.html`]);
+  assert.equal(await get('/entries', 'navigate'), 'body of /entries');
+  online = false;
+  assert.equal(await get('/entries', 'navigate'), 'body of /offline.html');
+});
+
 test('the service worker shows a push notification and opens or focuses the app on click, same origin only', async () => {
   const origin = 'https://app.example';
   const listeners = {};
