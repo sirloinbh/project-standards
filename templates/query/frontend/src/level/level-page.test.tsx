@@ -56,11 +56,12 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 function renderPage(fetch: ReturnType<typeof vi.fn>) {
   vi.stubGlobal('fetch', fetch);
   const client = createQueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  render(
     <QueryClientProvider client={client}>
       <LevelPage goal="Strength" />
     </QueryClientProvider>,
   );
+  return client;
 }
 
 afterEach(async () => {
@@ -217,4 +218,28 @@ test('Lv1 can only start on a January 1 after Lv0 (#1788)', async () => {
   await waitFor(() => expect(fetch.mock.calls.some(([url]) => url === '/api/level/setup')).toBe(true));
   const body = JSON.parse(String(fetch.mock.calls.find(([url]) => url === '/api/level/setup')?.[1]?.body));
   expect(body.lv1Start).toBe('2028-01-01');
+});
+
+test('a failed refresh keeps the setup form and what was typed, and a retry removes the message (#1791)', async () => {
+  let down = false;
+  const fetch = vi.fn((_url: string) => Promise.resolve(down ? json({ error: 'The server is restarting' }, 503) : json(draft)));
+  const client = renderPage(fetch);
+  fireEvent.change(await screen.findByRole('textbox', { name: 'Final value (Lv11)' }), { target: { value: '300' } });
+  down = true;
+  await client.refetchQueries();
+  expect(await screen.findByText(/could not be refreshed.*The server is restarting/)).toBeTruthy();
+  expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Final value (Lv11)' }).value).toBe('300');
+  down = false;
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await waitFor(() => expect(screen.queryByText(/could not be refreshed/)).toBeNull());
+  expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Final value (Lv11)' }).value).toBe('300');
+});
+
+test('a first load that fails shows only the failure and a retry (#1791)', async () => {
+  const fetch = vi.fn((_url: string) => Promise.resolve(json({ error: 'The server is restarting' }, 503)));
+  renderPage(fetch);
+  expect(await screen.findByText('The server is restarting')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  expect(screen.queryByText('Lv0 setup')).toBeNull();
+  expect(screen.queryByRole('status', { name: 'Loading the levels' })).toBeNull();
 });
