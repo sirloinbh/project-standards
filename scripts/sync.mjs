@@ -142,8 +142,12 @@ export async function apply({ data, targets, centralSha, workflowSha = centralSh
     for (const target of wave.targets) synced.push({ target, ...(await syncOne(target)) });
     if (index === waves.length - 1) break;
 
-    // The next wave starts only when every sync PR of this wave is green.
+    // The next wave starts only when every sync PR of this wave is green. A kept PR (a commit added by hand) did not get
+    // this central change, so its checks say nothing about it (#1781).
     const failures = synced.filter((s) => s.result.status === 'failed').map((s) => ({ target: s.target.repo, reason: `sync failed: ${s.result.error}` }));
+    for (const s of synced.filter((x) => x.result.status === 'kept')) {
+      failures.push({ target: s.target.repo, reason: `not verified: the PR has a direct commit and did not get this change; merge it first: ${s.result.pr}` });
+    }
     const deadline = Date.now() + opts.timeoutMs;
     for (const s of synced.filter((x) => ['opened', 'updated'].includes(x.result.status))) {
       try {

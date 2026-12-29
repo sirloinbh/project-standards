@@ -13,7 +13,7 @@ const t = (name, wave) => ({ repo: `sirloinbh/${name}`, profile: 'utility', proj
 const run = (conclusion, status = 'completed', name = 'ci') => ({ name, status, conclusion });
 
 // A fake world: every sync opens a PR; `checks[repo]` is the list of answers to the check-runs call, one per poll (the last one repeats).
-function world({ checks = {}, failSync = [] } = {}) {
+function world({ checks = {}, failSync = [], keep = [] } = {}) {
   const synced = [];
   const comments = [];
   const polls = {};
@@ -31,6 +31,7 @@ function world({ checks = {}, failSync = [] } = {}) {
   const syncTargetFn = async ({ target }) => {
     if (failSync.includes(target.repo)) throw new Error('boom');
     synced.push(target.repo);
+    if (keep.includes(target.repo)) return { status: 'kept', pr: `https://x/${target.repo}`, branch: 'chore/standards-sync-abc', changes: [], deletions: [] };
     return { status: 'opened', pr: `https://x/${target.repo}`, branch: 'chore/standards-sync-abc', changes: [], deletions: [] };
   };
   return { synced, comments, polls, makeClient, syncTargetFn };
@@ -141,6 +142,24 @@ test('a wave-1 sync error holds the later waves', async () => {
   const w = world({ failSync: ['sirloinbh/a'] });
   await apply(base(w, [t('a', 1), t('b', 2)]));
   assert.deepEqual(w.synced, []);
+});
+
+test('a wave-1 sync PR kept because of a direct commit holds the later waves and is named (#1781)', async () => {
+  const w = world({ keep: ['sirloinbh/a'] });
+  const logs = [];
+  const results = await apply(base(w, [t('a', 1), t('d', 1), t('b', 2), t('c')], { log: (l) => logs.push(l) }));
+  assert.deepEqual(w.synced, ['sirloinbh/a', 'sirloinbh/d']);
+  assert.deepEqual(results.filter((r) => r.status === 'held').map((r) => r.target), ['sirloinbh/b', 'sirloinbh/c']);
+  for (const text of [w.comments[0], logs.find((l) => l.startsWith('::warning::Sync stopped'))]) assert.match(text, /sirloinbh\/a \(not verified: .*merge it first: https:\/\/x\/sirloinbh\/a\)/);
+});
+
+test('a kept PR in the last wave or with all_waves holds nothing', async () => {
+  for (const [targets, extra] of [[[t('b', 1), t('a')], {}], [[t('a', 1), t('b', 2)], { allWaves: true }]]) {
+    const w = world({ keep: ['sirloinbh/a'] });
+    const results = await apply(base(w, targets, extra));
+    assert.equal(w.synced.length, 2);
+    assert.ok(!results.some((r) => r.status === 'held' || r.status === 'failed'));
+  }
 });
 
 test('all_waves syncs everything at once without reading checks', async () => {
