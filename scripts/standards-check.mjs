@@ -366,7 +366,8 @@ export function rangeVersions(pkg) {
 /** The language of the page must be the one of its text, or a screen reader reads it with the wrong voice (#1804). */
 export function pageLanguageProblem(html, korean) {
   const want = korean ? 'ko' : 'en';
-  const lang = /<html\b[^>]*\blang=["']?([\w-]+)/i.exec(html.replace(/<!--[\s\S]*?-->/g, ''))?.[1];
+  // Prettier puts the tag at the start of a line, so one inside a comment is not taken for it.
+  const lang = /^<html\b[^>]*\blang=["']?([\w-]+)/im.exec(html)?.[1];
   return lang === want ? null : `<html> has ${lang ? `lang="${lang}"` : 'no lang'}, but the screen text is ${korean ? 'Korean (features.koreanUi)' : 'English'}: use <html lang="${want}">`;
 }
 
