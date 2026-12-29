@@ -42,7 +42,7 @@ function sandbox(sharedEnv = AWS_ENV, appEnv = '') {
     const r = spawnSync('bash', ['-c', `export PATH="${msys(bin)}:$PATH"; ${prelude} bash "${posix(script)}" ${args.map((a) => `'${a}'`).join(' ')}`], {
       encoding: 'utf8',
       cwd: app,
-      env: { ...process.env, FAKE_LOG: log, FAIL_URLS: failUrls.join(' '), STANDARDS_ENV_FILE: posix(path.join(dir, 'shared.env')), SIGNALS_STATE_DIR: posix(path.join(dir, 'state')), SIGNALS_NOW: String(now), SIGNALS_SH: posix(signals), ...extraEnv },
+      env: { ...process.env, FAKE_LOG: log, FAIL_URLS: failUrls.join(' '), STANDARDS_ENV_FILE: posix(path.join(dir, 'shared.env')), SIGNALS_STATE_DIR: posix(path.join(dir, 'state')), SIGNALS_NOW: String(now), SIGNALS_SH: posix(signals), REBOOT_REQUIRED_FILE: posix(path.join(dir, 'reboot-required')), ...extraEnv },
     });
     return { status: r.status, out: r.stdout, err: r.stderr, all: r.stdout + r.stderr };
   };
@@ -128,6 +128,34 @@ test('a signal with no record within its limit is stale and counts as failing; a
     assert.equal(again.status, 0, again.err);
     assert.match(box.args(), /Action=Publish/);
     assert.equal(box.published(), 'workout-memo.health (stale)');
+  } finally {
+    box.done();
+  }
+});
+
+test('a reboot that has been pending for more than 7 days fails server.reboot, and the reboot clears it (#1829)', { skip }, () => {
+  const box = sandbox();
+  const DAY = 86400;
+  const start = 1_000_000;
+  const file = path.join(box.dir, 'reboot-required');
+  // Each update writes the file again, so its own time is never old.
+  const pending = (day) => (fs.writeFileSync(file, '*** System restart required ***\n'), fs.utimesSync(file, start + day * DAY, start + day * DAY));
+  const evaluate = (day) => aws(box, ['evaluate'], { now: start + day * DAY });
+  try {
+    assert.match(evaluate(0).out, /signals: 0 failing/);
+    for (const day of [0, 3, 6]) {
+      pending(day);
+      assert.match(evaluate(day).out, /signals: 0 failing/, `day ${day}`);
+    }
+    pending(8);
+    assert.match(evaluate(8).out, /signals: 1 failing: server\.reboot/);
+    assert.match(box.args(), /Message=Failing signals: server\.reboot\./);
+    fs.rmSync(file);
+    assert.match(evaluate(9).out, /signals: 0 failing/);
+    // The next request starts a new count, from the time of the file.
+    pending(9);
+    assert.match(evaluate(10).out, /signals: 0 failing/);
+    assert.match(evaluate(17).out, /server\.reboot/);
   } finally {
     box.done();
   }
