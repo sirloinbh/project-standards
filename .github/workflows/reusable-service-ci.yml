@@ -82,7 +82,7 @@ jobs:
   # A failed retention step never fails the run: the image is pushed, old ones are just not removed yet.
   image-push:
     needs: [docker-build]
-    if: ${{ !cancelled() && needs.docker-build.result == 'success' && inputs.push-images && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    if: ${{ !cancelled() && needs.docker-build.result == 'success' && inputs.push-images && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read

@@ -49,7 +49,7 @@ test('callerInputs reads quoted strings and booleans from the with: block', () =
 test('inlineReusable fills inputs, applies defaults, and runs once per commit (main pushes and pull requests, #699)', () => {
   const out = inlineReusable(reusable, { 'node-version': '24.21.0', e2e: true });
   assert.match(out, /^# A public repo cannot call/);
-  assert.match(out, /\nname: ci\n\n# One run per commit[^\n]*\non:\n {2}push:\n {4}branches: \[main\]\n {2}pull_request:\n\npermissions:/);
+  assert.match(out, /\nname: ci\n\n# One run per commit[^\n]*\n#[^\n]*\non:\n {2}push:\n {4}branches: \[main\]\n {2}pull_request:\n {2}workflow_dispatch:\n\npermissions:/);
   assert.match(out, /if: true && !false\n/);
   assert.match(out, /node-version: 24\.21\.0\n/);
   assert.doesNotMatch(out, /inputs\.|workflow_call|how it is called/);

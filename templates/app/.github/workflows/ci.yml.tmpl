@@ -2,10 +2,12 @@
 name: ci
 
 # One run per commit: a pull request is tested through pull_request only; push runs on main (#699).
+# workflow_dispatch: dependabot-auto-merge.yml starts it on main after its merge, which makes no push run (#1777).
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read

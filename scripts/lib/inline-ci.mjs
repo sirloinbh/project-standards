@@ -55,7 +55,7 @@ export function inlineReusable(reusable, given) {
   // The reusable workflow's own leading comments describe how it is called, so they are dropped.
   const rest = before.filter((l) => !l.startsWith('#')).map((l) => (/^name:/.test(l) ? 'name: ci' : l));
   // Same triggers as the caller template: one run per commit (#699).
-  const body = [...rest, '# One run per commit: a pull request is tested through pull_request only; push runs on main (#699).', 'on:', '  push:', '    branches: [main]', '  pull_request:', '', ...after]
+  const body = [...rest, '# One run per commit: a pull request is tested through pull_request only; push runs on main (#699).', '# workflow_dispatch: dependabot-auto-merge.yml starts it on main after its merge, which makes no push run (#1777).', 'on:', '  push:', '    branches: [main]', '  pull_request:', '  workflow_dispatch:', '', ...after]
     .join('\n')
     // A whole ${{ inputs.x }} expression becomes the plain value...
     .replace(/\$\{\{\s*inputs\.([\w-]+)\s*\}\}/g, (_, name) => String(value(name)))

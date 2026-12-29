@@ -1,7 +1,8 @@
 # Calls the central shared CI (reusable-service-ci) pinned to the central commit that was synced.
 name: ci
 
-on: [push, pull_request]
+# workflow_dispatch: dependabot-auto-merge.yml starts it on main after its merge, which makes no push run (#1777).
+on: [push, pull_request, workflow_dispatch]
 
 permissions:
   contents: read
