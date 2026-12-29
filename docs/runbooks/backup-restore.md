@@ -117,7 +117,7 @@ from information_schema.tables where table_schema not in ('pg_catalog', 'informa
 - `no identity matched any of the recipients` means the key file is not the one that belongs to the server's `BACKUP_AGE_RECIPIENT`. `age-keygen -y <key file>` prints the public key of a file, to compare.
 - The warning `the encrypted file could be decrypted by a future quantum computer` is expected: the key is a classic one on purpose (see above).
 - If you took the key out of the password manager only for the drill, delete that file afterwards. Never paste the key, a dump or a count file anywhere.
-- `row counts differ` by a row or two in a busy table can be a write between the dump and the count. Run the drill with the next night's dump before you call it a failure.
+- `row counts differ` is a real difference: the dump and its counts come from one database snapshot, so writes during the dump do not matter (#1784). Only a dump made before the server had that version of `backup.sh` can differ by a row or two in a busy table.
 - A dump with no `.counts.age` file in S3, or a new `.sql.gz` without `.age`, is a finding: open an issue.
 
 `node scripts/restore-drill.mjs --dry-run` in the central repo prints the issue body that the next quarter will open.
