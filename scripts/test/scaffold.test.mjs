@@ -6,7 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { checkAll, loadAll } from '../lib/registry.mjs';
 import { CONTRACT_COPIES, packageVars, renderScaffold, RUNBOOKS, writeScaffold } from '../scaffold.mjs';
-import { checkComposeWarnings, pageLanguageProblem, runCheck } from '../standards-check.mjs';
+import { checkComposeWarnings, checkMemoryLimits, pageLanguageProblem, runCheck } from '../standards-check.mjs';
 
 const root = path.join(import.meta.dirname, '..', '..');
 const sha = 'a'.repeat(40);
@@ -269,6 +269,12 @@ test('the scaffold gives api a healthcheck on /api/health and web waits for it (
   assert.match(api, /^ {4}healthcheck:\n {6}test:\n {8}\[\n {10}'CMD',\n {10}'node',\n {10}'-e',\n {10}"fetch\('http:\/\/127\.0\.0\.1:\d+\/api\/health'\)/m);
   assert.match(compose, /^ {4}depends_on:\n {6}api: \{ condition: service_healthy \}\n/m);
   assert.deepEqual(checkComposeWarnings(compose), []);
+});
+
+test('the scaffold limits the memory of every container (#1830)', () => {
+  const compose = byPath.get('compose.yaml');
+  assert.deepEqual(checkMemoryLimits(compose), []);
+  assert.deepEqual([...compose.matchAll(/^ {4}(mem_limit|memswap_limit): (\w+)$/gm)].map((m) => m[2]), ['256m', '512m', '512m', '1g', '64m', '128m']);
 });
 
 // #1389, #1281: a fresh `npm install` hoists the newest playwright-core for @axe-core/playwright, so the scaffold pins it to @playwright/test.

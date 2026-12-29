@@ -7,7 +7,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { buildManifest, MANIFEST_PATH } from '../lib/manifest.mjs';
 import { loadAll, serviceHost } from '../lib/registry.mjs';
-import { ADOPTION_RULES, checkAdoption, checkApi, checkComposeDeploy, checkComposeWarnings, checkFileNames, checkKoreanScreenText, checkMinFontSize, checkZodArrays, formatReport, rangeVersions, runCheck, checkWorkflowPins } from '../standards-check.mjs';
+import { ADOPTION_RULES, checkAdoption, checkApi, checkComposeDeploy, checkComposeWarnings, checkFileNames, checkKoreanScreenText, checkMemoryLimits, checkMinFontSize, checkZodArrays, formatReport, rangeVersions, runCheck, checkWorkflowPins } from '../standards-check.mjs';
 import { renderProfile } from '../lib/templates.mjs';
 import { buildVars } from '../lib/vars.mjs';
 import { parseEnvExample, ssmServiceWarnings } from '../lib/env-tags.mjs';
@@ -22,7 +22,7 @@ const host = serviceHost(project, data.platform);
 // Files that carry registry values, written the way study-log writes them today. (frontend/vite.config.ts is a managed
 // template with the ports filled in since #680, so the rendered one is used.)
 const appFiles = {
-  'compose.yaml': `services:\n  db:\n    ports: ['127.0.0.1:${ports.db}:5432']\n  api:\n    build: { context: ./backend, secrets: [npm_token] }\n    image: ${db.name}-backend:\${IMAGE_TAG:-local}\n    environment:\n      PORT: ${ports.api}\n    healthcheck:\n      test: x\n  web:\n    build:\n      context: ./frontend\n      secrets:\n        - npm_token\n    image: ${db.name}-frontend:\${IMAGE_TAG:-local}\n    ports: ['\${WEB_BIND:-127.0.0.1}:\${WEB_PORT:-${ports.web}}:80']\nsecrets:\n  npm_token:\n    environment: NODE_AUTH_TOKEN\n`,
+  'compose.yaml': `services:\n  db:\n    mem_limit: 256m\n    memswap_limit: 512m\n    ports: ['127.0.0.1:${ports.db}:5432']\n  api:\n    mem_limit: 256m\n    memswap_limit: 512m\n    build: { context: ./backend, secrets: [npm_token] }\n    image: ${db.name}-backend:\${IMAGE_TAG:-local}\n    environment:\n      PORT: ${ports.api}\n    healthcheck:\n      test: x\n  web:\n    mem_limit: 256m\n    memswap_limit: 512m\n    build:\n      context: ./frontend\n      secrets:\n        - npm_token\n    image: ${db.name}-frontend:\${IMAGE_TAG:-local}\n    ports: ['\${WEB_BIND:-127.0.0.1}:\${WEB_PORT:-${ports.web}}:80']\nsecrets:\n  npm_token:\n    environment: NODE_AUTH_TOKEN\n`,
   'backend/src/server.ts': `const port = Number(process.env.PORT ?? ${ports.api});\nconst host = listenHost(auth !== undefined);\n`,
   '.env.example': `POSTGRES_DB=${db.name}\nDATABASE_URL=postgres://u:p@localhost:${ports.db}/${db.name}\nPORT=${ports.api}\n`,
 };
@@ -477,6 +477,17 @@ test('an app that opts in with features.koreanUi keeps Korean screen text (#1578
     write(MANIFEST_PATH, JSON.stringify(manifest, null, 2));
   };
   assert.ok(!check(korean).problems.some((p) => p.group === 'screen text'));
+});
+
+test('a compose file without memory limits is a warning that names the services (#1830)', () => {
+  const service = (name, ...lines) => `  ${name}:\n${['image: x', ...lines].map((l) => `    ${l}\n`).join('')}`;
+  const both = ['mem_limit: 256m', 'memswap_limit: 512m'];
+  assert.match(checkMemoryLimits(`services:\n${service('db')}${service('api', ...both)}${service('web', both[0])}`)[0], /for db, web\./);
+  assert.deepEqual(checkMemoryLimits(`services:\n${service('db', ...both)}${service('api', ...both)}`), []);
+  assert.deepEqual(checkMemoryLimits(`services:\n${service('job')}`), [], 'only the standard services');
+  const result = check(({ write }) => write('compose.yaml', `services:\n${service('api')}`));
+  assert.ok(result.warnings.some((w) => /no memory limit \(mem_limit and memswap_limit\) for api/.test(w)));
+  assert.ok(!result.problems.some((p) => /memory/.test(p.message)));
 });
 
 test('the page language matches the screen text (#1804)', () => {

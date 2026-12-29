@@ -17,6 +17,9 @@ services:
       start_period: 30s
       start_interval: 2s
     restart: unless-stopped
+    # A leak stops this container, not another app (docs/conventions/containers.md, #1830). memswap_limit is memory plus swap.
+    mem_limit: 256m
+    memswap_limit: 512m
     # Container hardening (docs/conventions/containers.md, threat H1). Postgres starts as root to fix the data directory
     # ownership and then drops to its own user, so it keeps the capabilities for that; its root filesystem stays writable for now.
     security_opt: ['no-new-privileges:true']
@@ -61,6 +64,9 @@ services:
       start_period: 60s
       start_interval: 2s
     restart: unless-stopped
+    # Use 1g and 2g in an app that restores a backup of 50 MB or more in one request (docs/conventions/containers.md).
+    mem_limit: 512m
+    memswap_limit: 1g
     # Runs as the image's `node` user; nothing may be written outside /tmp (docs/conventions/containers.md).
     read_only: true
     tmpfs: [/tmp]
@@ -77,6 +83,8 @@ services:
     depends_on:
       api: { condition: service_healthy }
     restart: unless-stopped
+    mem_limit: 64m
+    memswap_limit: 128m
     # nginx starts as root to bind port 80 and then runs its workers as `nginx`: it keeps only the capabilities for that and
     # writes only to the tmpfs paths (docs/conventions/containers.md).
     read_only: true
