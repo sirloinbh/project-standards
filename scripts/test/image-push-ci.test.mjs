@@ -23,7 +23,7 @@ test('image pushing is an input that defaults to off', () => {
 test('only the image-push job can write packages, and only on a push to main after docker-build passed', () => {
   const push = job(reusable, 'image-push');
   assert.match(push, /needs: \[changes, docker-build\]\n/);
-  assert.match(push, /needs\.docker-build\.result == 'success' && inputs\.push-images && github\.event_name == 'push' && github\.ref == 'refs\/heads\/main'/);
+  assert.match(push, /needs\.docker-build\.result == 'success' && inputs\.push-images && github\.event_name != 'pull_request' && github\.ref == 'refs\/heads\/main'/);
   assert.match(push, /\n {4}permissions:\n {6}contents: read\n {6}packages: write\n/);
   // Everything else stays at the read-only top-level permissions.
   assert.equal((reusable.match(/^\s+packages: write$/gm) ?? []).length, 1);
@@ -53,7 +53,7 @@ test('a public app inlines the workflow with the job switched off', () => {
     'image-prefix': 'ghcr.io/sirloinbh/x',
   });
   const push = job(text, 'image-push');
-  assert.match(push, /&& false && github\.event_name == 'push'/);
+  assert.match(push, /&& false && github\.event_name != 'pull_request'/);
   assert.match(push, /IMAGE_PREFIX: ghcr\.io\/sirloinbh\/x\n/);
   assert.match(push, /IMAGE_KEEP: 2\n/);
   assert.doesNotMatch(text, /inputs\./);
@@ -71,7 +71,7 @@ test('the service CI pushes one backend image to GHCR, off by default, with writ
   assert.match(serviceCaller, /^permissions:\n {2}contents: read\n(?: {2}#.*\n)* {2}packages: write\n/m);
   const push = job(service, 'image-push');
   assert.match(push, /needs: \[docker-build\]\n/);
-  assert.match(push, /needs\.docker-build\.result == 'success' && inputs\.push-images && github\.event_name == 'push' && github\.ref == 'refs\/heads\/main'/);
+  assert.match(push, /needs\.docker-build\.result == 'success' && inputs\.push-images && github\.event_name != 'pull_request' && github\.ref == 'refs\/heads\/main'/);
   assert.match(push, /\n {4}permissions:\n {6}contents: read\n {6}packages: write\n/);
   assert.equal((service.match(/^\s+packages: write$/gm) ?? []).length, 1);
   assert.match(service, /\npermissions:\n {2}contents: read\n {2}packages: read/);

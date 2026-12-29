@@ -141,6 +141,23 @@ if [ -z "$state" ]; then
 fi
 case "$state" in
   pending)
+    # A commit whose CI never starts or never ends must not look healthy forever (#1777): .autodeploy-pending holds
+    # "<commit> <epoch seconds when it was first seen waiting>", and after AUTODEPLOY_PENDING_LIMIT seconds the signal is a fail.
+    now=$(date +%s)
+    pending_since=$(sed -n "s/^$full //p" .autodeploy-pending 2> /dev/null | head -n 1 || true)
+    case "$pending_since" in
+      '' | *[!0-9]*)
+        pending_since=$now
+        echo "$full $now" > .autodeploy-pending
+        ;;
+    esac
+    if [ $((now - pending_since)) -ge "${AUTODEPLOY_PENDING_LIMIT:-3600}" ]; then
+      reason="no finished CI for $sha after $(((now - pending_since) / 60)) minutes: a run is missing or stuck, so it is not deployed"
+      # The minutes change on every run, so the journal line leaves them out.
+      say "no finished CI for $sha for too long: a run is missing or stuck (deployed: $(cat .deployed 2> /dev/null || echo none))"
+      signal fail "$reason. Check the Actions runs of this commit; start one with: gh workflow run ci.yml --ref main"
+      exit 0
+    fi
     say "waiting for CI of $sha (deployed: $(cat .deployed 2> /dev/null || echo none))"
     signal ok "waiting for CI of $sha"
     exit 0
@@ -157,6 +174,7 @@ case "$state" in
     exit 0
     ;;
 esac
+rm -f .autodeploy-pending
 if [ -n "$ci_retry" ]; then
   echo "CI of $sha is green now; deploying"
   rm -f .autodeploy-failed .autodeploy-ci-failed
