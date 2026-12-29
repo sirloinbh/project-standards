@@ -13,8 +13,10 @@ A double tap on Save, a retry after a lost answer, or a write replayed from an o
 - The key counts for one **user, method, route path and key** (the query string is ignored), so the same key on another route or from another user is a different key.
 - The first request runs. A **2xx** answer is stored (status and JSON body) before it is sent. A repeat gets that answer again with the header `Idempotent-Replay: true`, and the handler does not run.
 - The same key with a different body is refused with **422**. A repeat while the first request still runs is refused with **409** and `Retry-After: 1`.
-- An answer that is not 2xx is **not kept**, and neither is a connection that closed early: the key is given back, so the client can fix the request and send it again with the same key.
-- A claim that never got an answer (a crashed process) can be claimed again after 60 seconds.
+- An answer that is not 2xx is **not kept**: the key is given back, so the client can fix the request and send it again with the same key.
+- A connection that closes early **keeps the key claimed**, because the handler still runs and may save its record. A retry gets 409 until the handler answers, and then the stored answer.
+- An answer that could not be stored is logged (`idempotency_keys store failed`) and the claim stays open.
+- A claim that never got an answer (a crashed process, or a handler that never answers) can be claimed again after 60 seconds.
 - Answers are kept one day (`ttlSeconds`). Expired rows are replaced when their key comes back, and `purgeExpiredKeys` deletes the rest. An app must schedule it (step 5), or the table grows without end.
 - Without the header the route behaves as before, unless the app passes `required: true`. Only `POST` is guarded by default (`methods`); a `PUT` or `DELETE` by id is idempotent already.
 

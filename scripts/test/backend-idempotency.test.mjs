@@ -55,6 +55,7 @@ function exchange({ method = 'POST', url = '/api/entries?x=1', key, body = { amo
     statusCode: 200,
     headers: {},
     ended: false,
+    closed: false,
     writableFinished: false,
     sent: undefined,
     status(code) {
@@ -71,6 +72,7 @@ function exchange({ method = 'POST', url = '/api/entries?x=1', key, body = { amo
     },
     end() {
       res.ended = true;
+      if (res.closed) return res; // Node sends no 'finish' once the connection is gone.
       res.writableFinished = true;
       res.emit('finish');
       return res;
@@ -198,15 +200,54 @@ test('an answer without a JSON body (204) is stored and replayed without a body'
   assert.equal(again.res.ended, true);
 });
 
-test('a connection that closes before an answer gives the key back', async () => {
-  const db = fakeDb();
-  const middleware = idempotent(db);
+/** A first request whose client disconnects while the handler still runs; `res` is the handler's to answer later. */
+async function disconnected(middleware) {
   const { req, res } = exchange({ key: KEY });
   await middleware(req, res, () => undefined);
-  assert.equal(db.rows.size, 1);
+  res.closed = true;
   res.emit('close');
   await new Promise((resolve) => setImmediate(resolve));
+  return res;
+}
+
+test('a disconnect keeps the key claimed: a retry gets 409, then the answer the handler gave after it (#1775)', async () => {
+  const middleware = idempotent(fakeDb());
+  const res = await disconnected(middleware);
+  const early = await run(middleware, { key: KEY });
+  assert.equal(early.nextCalled, false);
+  assert.equal(early.res.statusCode, 409);
+  assert.equal(early.res.headers['Retry-After'], '1');
+
+  res.status(201).json({ id: 7 });
+  await new Promise((resolve) => setImmediate(resolve));
+  const late = await run(middleware, { key: KEY });
+  assert.equal(late.nextCalled, false);
+  assert.equal(late.res.statusCode, 201);
+  assert.deepEqual(late.res.sent, { id: 7 });
+  assert.equal(late.res.headers['Idempotent-Replay'], 'true');
+});
+
+test('after a disconnect a plain end is stored too, and an error gives the key back (#1775)', async () => {
+  const middleware = idempotent(fakeDb());
+  (await disconnected(middleware)).status(204).end();
+  const again = await run(middleware, { key: KEY });
+  assert.equal(again.nextCalled, false);
+  assert.equal(again.res.statusCode, 204);
+
+  const db = fakeDb();
+  const failing = idempotent(db);
+  (await disconnected(failing)).status(500).json({ error: 'failed' });
+  await new Promise((resolve) => setImmediate(resolve));
   assert.equal(db.rows.size, 0);
+});
+
+test('an answer that cannot be stored is logged, and the client still gets it (#1775)', async (t) => {
+  const warn = t.mock.method(console, 'warn', () => undefined);
+  const db = fakeDb();
+  db.failOn = 'UPDATE';
+  const out = await run(idempotent(db), { key: KEY });
+  assert.deepEqual(out.res.sent, { id: 7 });
+  assert.deepEqual(warn.mock.calls.map((c) => c.arguments), [['idempotency_keys store failed', 'db down']]);
 });
 
 test('an expired answer is claimed again, and purgeExpiredKeys deletes it', async () => {
