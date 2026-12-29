@@ -80,13 +80,14 @@ bash /opt/{{project.name}}/deploy/remote-deploy.sh rollback <tag>       # return
 
 Deploy order (`deploy/remote-deploy.sh`):
 
-1. Wait until server initialization finishes (`cloud-init status --wait`).
-2. Fetch and check out the ref, and build images tagged with the commit (12 characters).
-3. If there is a previous deploy, make a DB dump first.
-4. Apply migrations (recorded in `schema_migrations`).
-5. Start everything and check `http://127.0.0.1:<WEB_PORT>/api/health` for up to 60 seconds.
-6. If health fails, restart with the previous images and finish as a failure.
-7. On success, record `.deployed` and `.previous` and keep only the current and previous images.
+1. Fetch and check out the ref, and build images tagged with the commit (12 characters).
+2. If there is a previous deploy, make a DB dump first.
+3. Apply migrations (recorded in `schema_migrations`).
+4. Start everything and check `http://127.0.0.1:<WEB_PORT>/api/health` for up to 60 seconds.
+5. If health fails, restart with the previous images and finish as a failure.
+6. On success, record `.deployed` and `.previous` and keep only the current and previous images.
+
+A failure in steps 1 and 2 changes no container (exit code 75), for example when GitHub or SSM does not answer. The auto deploy tries the same commit again on its next runs, three times in all, and marks it as failed only after that (#1825). A failure from step 3 on marks the commit at once.
 
 - **Healthcheck cadence (#1096).** Each api container check starts a Node.js process. At `interval: 5s` across 10 apps that was about two start-ups a second and kept the burstable server throttled (79.6% steal, load 17-21 on 2 vCPUs on 2026-11-23). The scaffold now uses `interval: 60s`, `retries: 3`, `start_period` and `start_interval: 2s` (Docker Engine 25+; the server runs 29.1.3), so `up -d --wait` still sees a ready container within about 2 s and the steady state costs one check a minute. `npm run check` warns on an interval under 30 s.
 - A rollback does not rebuild. Migrations are not reverted, so if you need to roll data back, restore from the dump taken just before the deploy ([Backup and restore](backup-restore.md)).
