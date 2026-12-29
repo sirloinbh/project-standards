@@ -105,4 +105,4 @@ export async function waitForChecks({ api, repo, branch, required, sleep, now = 
 
 /** The one-line explanation of why later waves were held. */
 export const describeHold = ({ wave, failures, held }) =>
-  `Sync stopped after wave ${wave}: ${failures.map((f) => `${f.target} (${f.reason})`).join('; ')}. Held on their current central commit: ${held.length ? held.join(', ') : 'none'}. Fix the central change, merge it, and the next push syncs them; run the workflow with all_waves for an urgent fix.`;
+  `Sync stopped after wave ${wave}: ${failures.map((f) => `${f.target} (${f.reason})`).join('; ')}. Held on their current central commit: ${held.length ? held.join(', ') : 'none'}. Fix the central change, or merge the PR named above; the next push or a manual run of the workflow syncs them. Run it with all_waves for an urgent fix.`;
