@@ -422,15 +422,15 @@ export function LevelPage({ goal }: { goal: string }) {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Level" description={`${goal}: Lv0 is the measured start, Lv11 the final goal, one calendar year per level.`} />
-      {query.isPending ? (
-        <LoadingRegion label="Loading the levels" />
-      ) : query.isError ? (
-        <LoadFailed message={query.error.message} onRetry={() => void query.refetch()} pending={query.isFetching} />
-      ) : query.data.fixed ? (
-        <Overview view={query.data} goal={goal} />
-      ) : (
-        <LevelSetup view={query.data} />
+      {/* A failed refresh keeps the page under the message: the setup form holds what is typed (#1791). */}
+      {query.isError && (
+        <LoadFailed
+          message={query.data ? `The levels could not be refreshed, so this may be out of date. ${query.error.message}` : query.error.message}
+          onRetry={() => void query.refetch()}
+          pending={query.isFetching}
+        />
       )}
+      {query.data ? query.data.fixed ? <Overview view={query.data} goal={goal} /> : <LevelSetup view={query.data} /> : !query.isError && <LoadingRegion label="Loading the levels" />}
     </div>
   );
 }
