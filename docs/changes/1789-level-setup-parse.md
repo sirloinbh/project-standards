@@ -8,6 +8,8 @@
 - A milestone title may contain `|`: a line is split on the first two only.
 - The messages appear after the first save that fails and go away while the user types. "Fix the plan" stays disabled while there is a problem.
 
+- When the page has more than one metric, choosing another one left the entry form of the first on the screen (a mistake of #1792 in this series). Both parts now change together.
+
 The server is unchanged: an empty baseline still means "use the latest Lv0 result".
 
 ## Verification

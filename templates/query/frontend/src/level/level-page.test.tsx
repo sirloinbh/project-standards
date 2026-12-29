@@ -522,3 +522,14 @@ test('each milestone line the setup cannot read is named, and a title may contai
     ],
   });
 });
+
+test('another metric replaces the entry form and the result list of the first one (#1792)', async () => {
+  const run = { ...lift, id: 2, key: 'run', label: 'Run', unit: 'km' };
+  const ladder = fixed.ladder.map((row) => ({ ...row, metrics: [...row.metrics, ...row.metrics.map((m) => ({ ...m, metricId: 2 }))] }));
+  renderPage(vi.fn((_url: string) => Promise.resolve(json({ ...fixed, metrics: [lift, run], ladder }))));
+  await screen.findByRole('form', { name: 'Record a result of Lift total' });
+  fireEvent.click(screen.getByText('Run'));
+  expect(await screen.findByRole('form', { name: 'Record a result of Run' })).toBeTruthy();
+  expect(screen.queryByRole('form', { name: 'Record a result of Lift total' })).toBeNull();
+  expect(screen.getAllByRole('heading', { name: 'Recorded results' })).toHaveLength(1);
+});
