@@ -20,7 +20,7 @@ import { loadAll } from './lib/registry.mjs';
 import { planTarget } from './lib/sync-plan.mjs';
 import { syncTarget } from './lib/sync-pr.mjs';
 import { autoMergeSyncPr } from './lib/sync-merge.mjs';
-import { DEFAULT_WAIT, describeHold, groupWaves, waitForChecks } from './lib/sync-waves.mjs';
+import { DEFAULT_WAIT, describeHold, groupWaves, requiredChecksOf, waitForChecks } from './lib/sync-waves.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -147,7 +147,7 @@ export async function apply({ data, targets, centralSha, workflowSha = centralSh
     const deadline = Date.now() + opts.timeoutMs;
     for (const s of synced.filter((x) => ['opened', 'updated'].includes(x.result.status))) {
       try {
-        const checked = await waitForChecks({ api: s.api, repo: s.target.repo, branch: s.result.branch, sleep, deadline, pollMs: opts.pollMs, noChecksGraceMs: opts.noChecksGraceMs, log });
+        const checked = await waitForChecks({ api: s.api, repo: s.target.repo, branch: s.result.branch, required: requiredChecksOf(data.sync, s.target), sleep, deadline, pollMs: opts.pollMs, noChecksGraceMs: opts.noChecksGraceMs, log });
         s.result.checks = checked.state;
         log(`${s.target.repo}: checks ${checked.state} (${checked.detail})`);
         if (checked.state !== 'green') failures.push({ target: s.target.repo, reason: `CI ${checked.state}: ${checked.detail}` });
@@ -181,7 +181,7 @@ export async function apply({ data, targets, centralSha, workflowSha = centralSh
     if (!result || !['opened', 'updated'].includes(result.status)) continue;
     try {
       const api = makeClient(await getToken(target.repo));
-      const merge = await autoMergeFn({ api, repo: target.repo, result, sleep, deadline, pollMs: opts.pollMs, noChecksGraceMs: opts.noChecksGraceMs, log });
+      const merge = await autoMergeFn({ api, repo: target.repo, result, required: requiredChecksOf(data.sync, target), sleep, deadline, pollMs: opts.pollMs, noChecksGraceMs: opts.noChecksGraceMs, log });
       result.merged = merge.merged;
       if (!merge.merged) result.mergeSkipped = merge.reason;
     } catch (error) {

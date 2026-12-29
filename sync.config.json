@@ -5,6 +5,7 @@
       "templates": ["common", "deploy", "app"],
       "packages": ["@sirloinbh/eslint-config", "@sirloinbh/prettier-config", "@sirloinbh/tsconfig", "@sirloinbh/design-tokens", "@sirloinbh/auth-client", "@sirloinbh/goal-levels"],
       "ci": "reusable-app-ci.yml",
+      "requiredChecks": ["verify", "docker-build"],
       "featureTemplates": { "ui": "ui", "e2e": "e2e", "vitest": "vitest", "devcontainer": "devcontainer", "lighthouse": "lighthouse", "msw": "msw", "query": "query", "jobs": "jobs", "webPush": "web-push", "screenshots": "screenshots", "vitals": "vitals", "feedback": "feedback", "idempotency": "idempotency", "userData": "user-data", "userSettings": "user-settings", "securityEvents": "security-events", "meSummary": "me-summary", "shareTarget": "share-target" },
       "neverTouch": []
     },
@@ -12,18 +13,21 @@
       "templates": ["common", "infra"],
       "packages": [],
       "ci": "reusable-infra-ci.yml",
+      "requiredChecks": ["validate"],
       "neverTouch": ["**/*.tf", "**/*.tfvars", "**/*.tfvars.*", "**/*.sh", ".terraform.lock.hcl"]
     },
     "service": {
       "templates": ["common", "deploy", "backend", "service"],
       "packages": [],
       "ci": "reusable-service-ci.yml",
+      "requiredChecks": ["verify", "docker-build"],
       "neverTouchExcept": ["backend/src/apps.generated.ts", "backend/test/standard/*.ts", "backend/Dockerfile", "backend/.npmrc", "backend/.dockerignore", "backend/package.json"],
       "neverTouch": ["backend/**", "compose.yaml", "README.md", ".env.example", "AGENTS.project.md"]
     },
     "design-system": {
       "templates": ["common"],
       "packages": ["@sirloinbh/eslint-config", "@sirloinbh/prettier-config", "@sirloinbh/tsconfig"],
+      "requiredChecks": ["check"],
       "neverTouch": []
     },
     "utility": {
@@ -51,7 +55,7 @@
     { "repo": "sirloinbh/shared-ai", "profile": "service", "project": null, "generatedFiles": { "backend/src/apps.generated.ts": "apps-ts" } },
     { "repo": "sirloinbh/shared-security", "profile": "service", "project": null },
     { "repo": "sirloinbh/shared-billing", "profile": "service", "project": null },
-    { "repo": "sirloinbh/develop-skill", "wave": 2, "profile": "utility", "project": null, "autoMergeSync": true },
-    { "repo": "sirloinbh/file-control", "wave": 1, "profile": "utility", "project": null, "autoMergeSync": true }
+    { "repo": "sirloinbh/develop-skill", "wave": 2, "profile": "utility", "project": null, "requiredChecks": ["build", "gate"], "autoMergeSync": true },
+    { "repo": "sirloinbh/file-control", "wave": 1, "profile": "utility", "project": null, "requiredChecks": ["test"], "autoMergeSync": true }
   ]
 }

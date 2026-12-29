@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { resolveDesignSystem } from './design-system.mjs';
 import { validate } from './schema.mjs';
+import { requiredChecksOf } from './sync-waves.mjs';
 
 export const FILES = {
   projects: ['registry/projects.json', 'registry/projects.schema.json'],
@@ -144,6 +145,13 @@ export function checkAll({ data, schemas }, { today = new Date().toISOString().s
   duplicates(targets.filter((t) => t.project).map((t) => [t.project, t.repo]), 'sync project', errors);
   for (const t of targets) {
     if (!profiles[t.profile]) errors.push(`sync target ${t.repo}: unknown profile "${t.profile}"`);
+    else {
+      try {
+        requiredChecksOf(data.sync, t);
+      } catch (error) {
+        errors.push(error.message);
+      }
+    }
     if (t.profile === 'app' && !active.has(t.project)) errors.push(`sync target ${t.repo}: project "${t.project}" is not an active registry project`);
     if (t.profile !== 'app' && t.project !== null) errors.push(`sync target ${t.repo}: only app targets may name a project`);
     const project = projects.find((p) => p.name === t.project);

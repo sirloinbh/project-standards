@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { loadAll } from '../lib/registry.mjs';
-import { classifyChecks, groupWaves, waitForChecks } from '../lib/sync-waves.mjs';
+import { classifyChecks, groupWaves, requiredChecksOf, waitForChecks } from '../lib/sync-waves.mjs';
 import { apply } from '../sync.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,8 +9,8 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const { data } = loadAll(root);
 const SHA = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678';
-const t = (name, wave) => ({ repo: `sirloinbh/${name}`, profile: 'utility', project: null, ...(wave ? { wave } : {}) });
-const run = (conclusion, status = 'completed') => ({ name: 'ci', status, conclusion });
+const t = (name, wave) => ({ repo: `sirloinbh/${name}`, profile: 'utility', project: null, requiredChecks: ['ci'], ...(wave ? { wave } : {}) });
+const run = (conclusion, status = 'completed', name = 'ci') => ({ name, status, conclusion });
 
 // A fake world: every sync opens a PR; `checks[repo]` is the list of answers to the check-runs call, one per poll (the last one repeats).
 function world({ checks = {}, failSync = [] } = {}) {
@@ -60,6 +60,51 @@ test('classifyChecks', () => {
   assert.equal(classifyChecks([run('failure'), run(null, 'in_progress')]), 'red');
 });
 
+test('classifyChecks needs a success of every required job, by its job name', () => {
+  const verify = run('success', 'completed', 'ci / verify');
+  assert.equal(classifyChecks([], ['verify']), 'pending');
+  assert.equal(classifyChecks([run('skipped', 'completed', 'auto-merge')], ['verify']), 'pending', 'only the skipped Dependabot job');
+  assert.equal(classifyChecks([verify, run('skipped', 'completed', 'ci / docker-build')], ['verify', 'docker-build']), 'pending');
+  assert.equal(classifyChecks([verify, run('success', 'completed', 'docker-build'), run('skipped', 'completed', 'ci / e2e')], ['verify', 'docker-build']), 'green');
+  assert.equal(classifyChecks([run('success', 'completed', 'test (node 22)'), run('success', 'completed', 'test (node 24)')], ['test']), 'green');
+  assert.equal(classifyChecks([verify, run('success', 'completed', 'ci / verify-docs')], ['verify', 'docker-build']), 'pending');
+});
+
+test('every sync target has required checks or a noCi mark', () => {
+  for (const target of data.sync.targets) assert.ok(requiredChecksOf(data.sync, target) === null || requiredChecksOf(data.sync, target).length, target.repo);
+  assert.equal(requiredChecksOf(data.sync, { repo: 'o/r', profile: 'utility', noCi: true }), null);
+  assert.throws(() => requiredChecksOf(data.sync, { repo: 'o/r', profile: 'utility' }), /no requiredChecks/);
+});
+
+// Polls a fake repo until the wait ends; `answers` maps a part of the path to the answer.
+async function wait(required, answers) {
+  let now = 0;
+  const api = async (_, p) => Object.entries(answers).find(([part]) => p.includes(part))?.[1] ?? null;
+  return waitForChecks({ api, repo: 'o/r', branch: 'b', required, sleep: async (ms) => { now += ms; }, now: () => now, deadline: 1000, pollMs: 300, noChecksGraceMs: 0 });
+}
+
+test('a repo with CI is not green with only a skipped check, or with no check at all', async () => {
+  const skipped = await wait(['verify'], { 'check-runs': { check_runs: [run('skipped', 'completed', 'auto-merge')] } });
+  assert.deepEqual(skipped, { state: 'timeout', detail: 'required check(s) without a success: verify' });
+  assert.equal((await wait(['verify'], { 'check-runs': { check_runs: [] } })).state, 'timeout');
+});
+
+test('a repo marked noCi is green without a check', async () => {
+  assert.deepEqual(await wait(null, { 'check-runs': { check_runs: [] } }), { state: 'green', detail: 'no checks' });
+});
+
+test('a workflow that failed to start is red', async () => {
+  const answers = { 'check-runs': { check_runs: [] }, 'actions/runs?head_sha=abc&event=pull_request': { workflow_runs: [{ name: 'ci', conclusion: 'startup_failure' }] }, 'commits/b': { sha: 'abc' } };
+  assert.deepEqual(await wait(['verify'], answers), { state: 'red', detail: 'the workflow ci failed to start' });
+});
+
+test('wave 2 is held when a wave-1 sync PR shows only a skipped check', async () => {
+  const w = world({ checks: { 'sirloinbh/a': [[run('skipped', 'completed', 'auto-merge')]] } });
+  await apply(base(w, [t('a', 1), t('b', 2)], { wait: { pollMs: 10, timeoutMs: 0, noChecksGraceMs: 0 } }));
+  assert.deepEqual(w.synced, ['sirloinbh/a']);
+  assert.match(w.comments[0], /without a success: ci/);
+});
+
 test('wave 2 is synced when every wave-1 sync PR passes CI', async () => {
   const w = world({ checks: { 'sirloinbh/a': [[run(null, 'in_progress')], [run('success')]] } });
   const results = await apply(base(w, [t('b', 2), t('a', 1)]));
@@ -107,7 +152,7 @@ test('all_waves syncs everything at once without reading checks', async () => {
 
 test('waitForChecks times out when a PR never shows a check and the grace is longer than the deadline', async () => {
   let now = 0;
-  const out = await waitForChecks({ api: async () => ({ check_runs: [] }), repo: 'o/r', branch: 'b', sleep: async (ms) => { now += ms; }, now: () => now, deadline: 1000, pollMs: 300, noChecksGraceMs: 5000 });
+  const out = await waitForChecks({ api: async () => ({ check_runs: [] }), repo: 'o/r', branch: 'b', required: null, sleep: async (ms) => { now += ms; }, now: () => now, deadline: 1000, pollMs: 300, noChecksGraceMs: 5000 });
   assert.equal(out.state, 'timeout');
 });
 
