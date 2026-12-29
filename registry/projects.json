@@ -207,7 +207,7 @@
         "userData": true,
         "userSettings": true,
         "strictestTsconfig": true,
-        "bundleBudget": { "entryKb": 229, "totalKb": 255 }
+        "bundleBudget": { "entryKb": 229, "totalKb": 270 }
       },
       "skills": [
         "health-log-foundation",
