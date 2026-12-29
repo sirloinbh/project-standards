@@ -115,6 +115,12 @@ function secretLogVars(patterns) {
   return { secretLogMaps: maps && `${maps}\n`, secretLogUse: maps && `\n  ${SECRET_ACCESS_LOG}` };
 }
 
+// The sources that service.csp adds to the app's Content Security Policy, each empty when unset (#1822).
+function cspVars(csp = {}) {
+  const list = (hosts) => (hosts ?? []).map((host) => ` ${host}`).join('');
+  return { cspScript: csp.wasm ? " 'wasm-unsafe-eval'" : '', cspStyle: list(csp.styleHosts), cspFont: list(csp.fontHosts) };
+}
+
 // The lines of `location /api/` in templates/app/frontend/nginx.conf.tmpl without the body limit, for the paths of
 // service.largeBodies. scripts/test/large-bodies.test.mjs fails when the two differ.
 const apiProxyDirectives = (project) => `    limit_req zone=api burst=40 nodelay;
@@ -132,7 +138,7 @@ export function buildVars(data, target, { centralSha, workflowSha = centralSha }
     project,
     versions: data.versions,
     platform: data.platform,
-    service: target.project ? { host: serviceHost(project, data.platform), bodyLimit: `${project.service.apiBodyMb ?? 1}m`, largeBodies: largeBodyLocations(project.service.largeBodies, apiProxyDirectives(project)), ...secretLogVars(project.service.secretPaths) } : undefined,
+    service: target.project ? { host: serviceHost(project, data.platform), bodyLimit: `${project.service.apiBodyMb ?? 1}m`, largeBodies: largeBodyLocations(project.service.largeBodies, apiProxyDirectives(project)), ...secretLogVars(project.service.secretPaths), ...cspVars(project.service.csp) } : undefined,
     apps: { list: appsList(data) },
     // `true` or `false` as text for templates/app/eslint.config.mjs.tmpl (#1346): the app's features.boundaries, off when unset.
     // The phone-width Playwright project as text, or an empty string when features.mobileE2e is off (#1424).
