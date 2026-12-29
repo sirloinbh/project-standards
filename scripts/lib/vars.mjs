@@ -68,7 +68,9 @@ function targetProject(data, target) {
   }
   const service = (data.projects.sharedServices ?? []).find((s) => s.repo === target.repo.split('/').pop());
   if (!service) return undefined;
-  return { ...service, repos: { umbrella: service.repo }, features: { claude: false }, deploy: deployVars(service, 'service') };
+  // The database of the service's CI, off by default (#1826).
+  const ci = { postgresImage: service.ci?.postgres ? data.versions.images.postgres : '', migration: String(service.ci?.migration === true) };
+  return { ...service, repos: { umbrella: service.repo }, features: { claude: false }, ci, deploy: deployVars(service, 'service') };
 }
 
 const MOBILE_PROJECT = "{ name: 'mobile', use: { viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true }, ignoreSnapshots: true },";
