@@ -7,6 +7,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createAppJwt, createClient, getInstallationToken } from '../lib/github-app.mjs';
+import { centralSection, sha256 } from '../lib/hash.mjs';
 import { MANIFEST_PATH } from '../lib/manifest.mjs';
 import { loadAll } from '../lib/registry.mjs';
 import { adoptionNotes, centralChanges, gitBlobSha, renderBody, syncTarget, verifyPackages } from '../lib/sync-pr.mjs';
@@ -190,6 +191,38 @@ test('files dropped from the standard are deleted only if untouched', async () =
   assert.equal(after['old/untouched.txt'], undefined);
   assert.equal(after['old/edited.txt'], 'changed by the project\n');
   assert.match(repo.pulls.at(-1).body, /`old\/edited\.txt` is no longer managed centrally/);
+});
+
+test('an untouched file registered in allowedDifferences stays in the repo and is named as owned by the project (#1776)', async () => {
+  const repo = studyRepo();
+  const first = await syncTarget({ root, data, target: studyTarget, centralSha: SHA1, api: repo.api });
+  repo.merge(first.branch);
+  const before = repo.filesAt('main');
+  const excepted = structuredClone(data);
+  excepted.projects.projects.find((p) => p.name === 'study-log').allowedDifferences.push({ path: 'frontend/nginx.conf', reason: 'test exception', until: null });
+  const result = await syncTarget({ root, data: excepted, target: studyTarget, centralSha: SHA2, api: repo.api });
+  assert.equal(result.status, 'opened');
+  assert.deepEqual(result.deletions, []);
+  const after = repo.filesAt(result.branch);
+  assert.ok(before['frontend/nginx.conf']);
+  assert.equal(after['frontend/nginx.conf'], before['frontend/nginx.conf']);
+  assert.equal(JSON.parse(after[MANIFEST_PATH]).files['frontend/nginx.conf'], undefined, 'the project may edit it now');
+  assert.match(repo.pulls.at(-1).body, /\| `frontend\/nginx\.conf` \| kept \| now owned by this project/);
+});
+
+test('a section file dropped from the standard is deleted only when it has no project lines (#1776)', async () => {
+  const central = '# central\n# --- project ---\n';
+  const entry = { mode: 'section', sha256: sha256(centralSection(central)) };
+  const manifest = { files: { 'old/.ignore-own': entry, 'old/.ignore-empty': entry } };
+  const repo = fakeRepo('sirloinbh/study-log', {
+    [MANIFEST_PATH]: JSON.stringify(manifest),
+    'old/.ignore-own': `${central}my-project-only/\n`,
+    'old/.ignore-empty': `${central}\n`,
+  });
+  const result = await syncTarget({ root, data, target: studyTarget, centralSha: SHA1, api: repo.api });
+  assert.deepEqual(result.deletions, ['old/.ignore-empty']);
+  assert.equal(repo.filesAt(result.branch)['old/.ignore-own'], `${central}my-project-only/\n`);
+  assert.match(repo.pulls[0].body, /- \[ \] `old\/\.ignore-own` is no longer managed centrally but was modified in this repo or has project lines/);
 });
 
 test('the infra PR states that it does not touch .tf files or run apply', async () => {
