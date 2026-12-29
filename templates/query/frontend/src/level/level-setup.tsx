@@ -14,7 +14,7 @@ import { NativeSelect } from '../components/ui/native-select';
 import { Notice } from '../components/ui/notice';
 import { Textarea } from '../components/ui/textarea';
 import { apiKey, useApiMutation } from '../lib/query';
-import { type CurveName, draftTargets, formatValue, latestResult, LEVEL_PATH, type LevelMetric, type LevelView, type MetricKind } from './level-model';
+import { type CurveName, draftTargets, formatValue, latestResult, LEVEL_PATH, type LevelMetric, type LevelView, type MetricKind, plannedMetric } from './level-model';
 
 /** One metric being edited: numbers stay text until they are saved. */
 type Draft = {
@@ -81,6 +81,16 @@ function metricBody(d: Draft) {
       .map(([lv, key, title]) => ({ level: Number(lv), key, title })),
   };
 }
+
+/** What fixing the plan makes final, one line per metric (#1787). */
+function planLine(view: LevelView, metric: LevelMetric) {
+  if (metric.kind === 'hold') return `${formatValue(metric.bandMin, '')} to ${formatValue(metric.bandMax, metric.unit)} at every level`;
+  if (metric.kind === 'milestone') return metric.items.map((it) => `Lv${it.level} ${it.title}`).join(' · ');
+  const targets = draftTargets(plannedMetric(view, metric));
+  return targets ? targetsLine(targets, metric.unit) : 'no baseline or final value yet';
+}
+
+const targetsLine = (targets: number[], unit: string) => targets.map((t, n) => `Lv${n} ${formatValue(t, unit)}`).join(' · ');
 
 function MetricFields({ draft, onChange, onRemove, index }: { draft: Draft; onChange: (d: Draft) => void; onRemove: () => void; index: number }) {
   const set = (patch: Partial<Draft>) => onChange({ ...draft, ...patch });
@@ -156,7 +166,7 @@ function MetricFields({ draft, onChange, onRemove, index }: { draft: Draft; onCh
       )}
       {targets && (
         <p className="text-meta text-muted-foreground tabular-nums">
-          Targets: {targets.map((t, n) => `Lv${n} ${formatValue(t, draft.unit)}`).join(' · ')}
+          Targets: {targetsLine(targets, draft.unit)}
         </p>
       )}
       <div>
@@ -176,6 +186,11 @@ export function LevelSetup({ view }: { view: LevelView }) {
   const [error, setError] = useState<string | null>(null);
   const client = useQueryClient();
   const invalidate = [apiKey(LEVEL_PATH)];
+  // Fixing uses the saved setup, so it waits until the form shows exactly that (#1787).
+  const setupBody = (lv0: string, lv1: string, rows: Draft[]) => JSON.stringify([lv0, lv1, rows.map(metricBody)]);
+  const unsaved = setupBody(lv0Start, lv1Start, drafts) !== setupBody(view.lv0Start, view.lv1Start, view.metrics.map(draftOf));
+  const fixRef = useRef<HTMLButtonElement>(null);
+  const [fixing, setFixing] = useState(false);
   const saveRef = useRef<HTMLButtonElement>(null);
   const [confirming, setConfirming] = useState(false);
   // Saved metrics that are no longer in the form and have results, which a save would delete (#1786).
@@ -279,12 +294,36 @@ export function LevelSetup({ view }: { view: LevelView }) {
           <CardTitle>Fix the plan</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
-          <p className="text-body-sm text-muted-foreground">Save the setup first. Fixing makes the targets above version 1 of the plan.</p>
+          <p id="level-fix-note" className="text-body-sm text-muted-foreground">
+            {unsaved ? 'The setup has changes that are not saved. Save the setup first.' : 'Fixing makes the targets above version 1 of the plan. The setup cannot be opened again.'}
+          </p>
           <div>
-            <Button type="button" onClick={() => fix.mutate()} disabled={fix.isPending || !view.metrics.length}>
+            <Button ref={fixRef} type="button" aria-describedby="level-fix-note" onClick={() => setFixing(true)} disabled={fix.isPending || unsaved || !view.metrics.length}>
               Fix the plan
             </Button>
           </div>
+          <ConfirmDialog
+            open={fixing}
+            onOpenChange={setFixing}
+            returnFocusRef={fixRef}
+            title="Fix this plan?"
+            description={
+              <>
+                <span className="block">The setup cannot be opened again. Later changes need a reason and are kept in the plan history.</span>
+                <span className="mt-2 block">
+                  Lv0 starts on {view.lv0Start}, Lv1 on {view.lv1Start}.
+                </span>
+                {view.metrics.map((m) => (
+                  <span key={m.id} className="mt-2 block tabular-nums">
+                    {m.label}: {planLine(view, m)}
+                  </span>
+                ))}
+              </>
+            }
+            confirmLabel="Fix the plan"
+            destructive={false}
+            onConfirm={() => fix.mutate()}
+          />
         </CardContent>
       </Card>
     </div>

@@ -149,3 +149,57 @@ test('removing a metric with results asks first and names the metric and the cou
   await waitFor(() => expect(setupBodies(fetch)).toHaveLength(1));
   expect(setupBodies(fetch)[0]).toMatchObject({ metrics: [{ id: null }], confirmRemoved: [1] });
 });
+
+test('with an unsaved edit the plan cannot be fixed, and the reason is shown (#1787)', async () => {
+  const fetch = vi.fn((_url: string, _init?: RequestInit) => Promise.resolve(json(draft)));
+  renderPage(fetch);
+  const button = await screen.findByRole<HTMLButtonElement>('button', { name: 'Fix the plan' });
+  expect(button.disabled).toBe(false);
+  const final = screen.getByRole('textbox', { name: 'Final value (Lv11)' });
+  fireEvent.change(final, { target: { value: '300' } });
+  expect(button.disabled).toBe(true);
+  expect(screen.getByText('The setup has changes that are not saved. Save the setup first.')).toBeTruthy();
+  fireEvent.change(final, { target: { value: '210' } });
+  expect(button.disabled).toBe(false);
+  // A metric that is not saved yet counts as well.
+  fireEvent.click(screen.getByRole('button', { name: 'Add a metric' }));
+  expect(button.disabled).toBe(true);
+});
+
+test('after a save the plan can be fixed, new metrics included (#1787)', async () => {
+  let view: LevelView = { ...draft, metrics: [] };
+  const fetch = vi.fn((_url: string, init?: RequestInit) => {
+    if (init?.method === 'PUT') view = { ...draft, metrics: [{ ...lift, id: 9 }] };
+    return Promise.resolve(json(view));
+  });
+  renderPage(fetch);
+  for (const [name, value] of [
+    ['Name', 'Lift total'],
+    [/^Key/, 'lift'],
+    [/^Unit/, 'kg'],
+    [/^Baseline/, '100'],
+    [/^Final value/, '210'],
+    ['Rounding unit', '5'],
+  ] as const)
+    fireEvent.change(await screen.findByRole('textbox', { name }), { target: { value } });
+  const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Fix the plan' });
+  expect(button.disabled).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Save setup' }));
+  await waitFor(() => expect(button.disabled).toBe(false));
+});
+
+test('fixing the plan shows the final targets and dates and asks first (#1787)', async () => {
+  // Without a baseline the plan starts from the latest Lv0 result.
+  const view = { ...draft, metrics: [{ ...lift, baseline: null }], results: [{ id: 1, metricId: 1, level: 0, value: 100, itemKey: null, measuredOn: '2026-12-01' }] };
+  const fetch = vi.fn((_url: string, _init?: RequestInit) => Promise.resolve(json(view)));
+  renderPage(fetch);
+  fireEvent.click(await screen.findByRole('button', { name: 'Fix the plan' }));
+  const dialog = await screen.findByRole('dialog');
+  expect(dialog.textContent).toContain('The setup cannot be opened again.');
+  expect(dialog.textContent).toContain('Lv0 starts on 2026-11-29, Lv1 on 2027-01-01.');
+  expect(dialog.textContent).toContain('Lift total: Lv0 100 kg · Lv1 110 kg');
+  const fixes = () => fetch.mock.calls.filter(([url]) => url === '/api/level/plan').length;
+  expect(fixes()).toBe(0);
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Fix the plan' }));
+  await waitFor(() => expect(fixes()).toBe(1));
+});
