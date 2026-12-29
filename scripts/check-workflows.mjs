@@ -1,6 +1,7 @@
 // Checks GitHub Actions workflow files without external tools:
 // every `uses:` is pinned to a commit SHA listed in versions.json, and every workflow
-// declares top-level permissions, and every `runs-on:` uses versions.json "runner". Covers .github/workflows/ and workflow templates.
+// declares top-level permissions, every `runs-on:` uses versions.json "runner",
+// and every job with a runner has `timeout-minutes`. Covers .github/workflows/ and workflow templates.
 // Usage: node scripts/check-workflows.mjs
 import fs from 'node:fs';
 import path from 'node:path';
@@ -45,7 +46,35 @@ export function checkWorkflow(file, text, actions, runner, windowsRunner) {
     else if (comment !== expected.version) problems.push(`${where}: add the version comment "# ${expected.version}"`);
   }
   if (!/^permissions:/m.test(text)) problems.push(`${file}: top-level permissions are missing`);
-  problems.push(...expressionsInRun(file, text));
+  problems.push(...expressionsInRun(file, text), ...jobsWithoutTimeout(file, text));
+  return problems;
+}
+
+// Without `timeout-minutes` a job that hangs runs for GitHub's default of 6 hours and holds
+// its concurrency group, so later runs wait behind it (#1803). A job that calls a reusable
+// workflow has no `runs-on` and cannot take a limit; the jobs it calls have their own.
+export function jobsWithoutTimeout(file, text) {
+  const problems = [];
+  let inJobs = false;
+  let job = null;
+  const finish = () => {
+    if (job?.runner && !job.timeout) problems.push(`${file}:${job.line}: job ${job.name} has no timeout-minutes`);
+    job = null;
+  };
+  for (const [i, line] of text.split(/\r?\n/).entries()) {
+    if (/^[^\s#]/.test(line)) {
+      finish();
+      inJobs = /^jobs:/.test(line);
+    }
+    if (!inJobs) continue;
+    const name = /^ {2}(['"]?)([\w-]+)\1:/.exec(line);
+    if (name) {
+      finish();
+      job = { name: name[2], line: i + 1 };
+    } else if (job && /^ {4}runs-on:/.test(line)) job.runner = true;
+    else if (job && /^ {4}timeout-minutes:\s*[^\s#]/.test(line)) job.timeout = true;
+  }
+  finish();
   return problems;
 }
 

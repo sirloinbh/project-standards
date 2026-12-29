@@ -21,6 +21,7 @@ env:
 jobs:
   publish:
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - name: Check tag format and read package and version
         id: tag

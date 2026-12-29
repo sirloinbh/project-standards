@@ -4,7 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { changelogSection } from '../changelog-section.mjs';
-import { checkAll, checkWorkflow } from '../check-workflows.mjs';
+import { checkAll, checkWorkflow, jobsWithoutTimeout } from '../check-workflows.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const { actions, runner } = JSON.parse(fs.readFileSync(path.join(root, 'versions.json'), 'utf8'));
@@ -38,12 +38,13 @@ test('tags, wrong SHAs, unknown actions, missing comments, and missing permissio
 });
 
 test('runs-on must use the pinned runner from versions.json', () => {
-  const text = ['permissions: {}', 'jobs:', '  a:', '    runs-on: ubuntu-latest', '  b:', `    runs-on: ${runner}`, '  c:', `    runs-on: '${runner}'`].join('\n');
+  const limit = '    timeout-minutes: 5';
+  const text = ['permissions: {}', 'jobs:', '  a:', '    runs-on: ubuntu-latest', limit, '  b:', `    runs-on: ${runner}`, limit, '  c:', `    runs-on: '${runner}'`, limit].join('\n');
   assert.deepEqual(checkWorkflow('w.yml', text, actions, runner), [`w.yml:4: runs-on must be ${runner} (versions.json runner), got ubuntu-latest`]);
   assert.deepEqual(checkWorkflow('w.yml', text, actions), [], 'no runner given: runs-on is not checked');
   // The pinned Windows runner is accepted only when versions.json names it (#165).
-  const windows = ['permissions: {}', 'jobs:', '  a:', '    runs-on: windows-2025', '  b:', '    runs-on: windows-latest'].join('\n');
-  assert.deepEqual(checkWorkflow('w.yml', windows, actions, runner, 'windows-2025'), [`w.yml:6: runs-on must be ${runner} or windows-2025 (versions.json runner), got windows-latest`]);
+  const windows = ['permissions: {}', 'jobs:', '  a:', '    runs-on: windows-2025', limit, '  b:', '    runs-on: windows-latest', limit].join('\n');
+  assert.deepEqual(checkWorkflow('w.yml', windows, actions, runner, 'windows-2025'), [`w.yml:7: runs-on must be ${runner} or windows-2025 (versions.json runner), got windows-latest`]);
   assert.equal(checkWorkflow('w.yml', windows, actions, runner).length, 2);
 });
 
@@ -161,4 +162,28 @@ test('CI cancels superseded pull request runs and never a run on main (#873)', (
     // Cancelling is on only for pull_request events, so autodeploy never sees a cancelled run of a main commit.
     assert.match(text, /\n {2}cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}\n/, `${rel} cancels only pull_request runs`);
   }
+});
+
+test('a job with a runner and no timeout-minutes is reported; a reusable workflow call is not (#1803)', () => {
+  const text = [
+    'on:',
+    '  push:',
+    'jobs:',
+    '  # a comment between jobs',
+    '  limited:',
+    '    runs-on: ubuntu-24.04',
+    '    timeout-minutes: 30 # why',
+    '  open:',
+    '    runs-on: ubuntu-24.04',
+    '    steps:',
+    '      - run: sleep 1',
+    '        timeout-minutes: 1',
+    '  called:',
+    '    uses: ./.github/workflows/reusable-app-ci.yml',
+    '  last:',
+    '    timeout-minutes:',
+    '    runs-on: ubuntu-24.04',
+  ].join('\n');
+  assert.deepEqual(jobsWithoutTimeout('w.yml', text), ['w.yml:8: job open has no timeout-minutes', 'w.yml:15: job last has no timeout-minutes'], 'a step limit does not count for the job');
+  assert.equal(jobsWithoutTimeout('w.yml', text.replaceAll('\n', '\r\n')).length, 2);
 });
