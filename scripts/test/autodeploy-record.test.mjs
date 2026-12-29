@@ -56,7 +56,7 @@ for (const target of targets) {
   const name = target.project ?? target.repo;
 
   test(`${name}: the record is written only after a successful deploy, and never changes the exit status`, () => {
-    assert.match(text, /rm -f \.autodeploy-failed\n {2}signal ok "deployed \$sha"\n {2}deploy_record "\$full" \|\| true\nelse/);
+    assert.match(text, /rm -f \.autodeploy-failed\n {2}signal ok "deployed \$sha\$token_note"\n {2}deploy_record "\$full" \|\| true\nelse/);
     assert.equal(text.split('deploy_record "$full"').length, 2, 'called once, in the success branch only');
   });
 
