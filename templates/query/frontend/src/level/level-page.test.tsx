@@ -243,3 +243,64 @@ test('a first load that fails shows only the failure and a retry (#1791)', async
   expect(screen.queryByText('Lv0 setup')).toBeNull();
   expect(screen.queryByRole('status', { name: 'Loading the levels' })).toBeNull();
 });
+
+/** A server that holds `view` and answers a write through `write`, which returns the next view. */
+function server(view: LevelView, write: (view: LevelView, url: string, init: RequestInit) => LevelView) {
+  let current = view;
+  return vi.fn((url: string, init?: RequestInit) => {
+    if (init?.method && init.method !== 'GET') current = write(current, url, init);
+    return Promise.resolve(json(init?.method && init.method !== 'GET' ? { ok: true } : current));
+  });
+}
+const sent = (fetch: ReturnType<typeof vi.fn>, method: string) => fetch.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === method) as [string, RequestInit][];
+const typo = { id: 7, metricId: 1, level: 2, value: 1450, itemKey: null, measuredOn: '2028-02-01' };
+
+test('a wrong result is found and deleted after a confirmation, and focus goes to the list (#1792)', async () => {
+  const fetch = server({ ...fixed, results: [...fixed.results, typo] }, (view) => ({ ...view, results: fixed.results }));
+  renderPage(fetch);
+  const list = await screen.findByRole('region', { name: 'Recorded results' });
+  expect(within(list).getAllByRole('listitem').map((li) => li.textContent)[0]).toContain('Lv2 · 1,450 kg');
+  const open = within(list).getByRole('button', { name: /^Delete 1,450 kg of/ });
+  fireEvent.click(open);
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(document.activeElement).toBe(open));
+  expect(sent(fetch, 'DELETE')).toHaveLength(0);
+  fireEvent.click(open);
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }));
+  await waitFor(() => expect(within(list).queryByText(/1,450 kg/)).toBeNull());
+  expect(sent(fetch, 'DELETE').map(([url]) => url)).toEqual(['/api/level/results/7']);
+  expect(await within(list).findByText('Result deleted.')).toBeTruthy();
+  expect(document.activeElement).toBe(within(list).getByRole('heading', { name: 'Recorded results' }));
+});
+
+test('a long result list starts with the latest five (#1792)', async () => {
+  const results = Array.from({ length: 8 }, (_, i) => ({ ...typo, id: i + 1, value: 100 + i, measuredOn: `2028-01-0${i + 1}` }));
+  renderPage(vi.fn((_url: string) => Promise.resolve(json({ ...fixed, results }))));
+  const list = await screen.findByRole('region', { name: 'Recorded results' });
+  expect(within(list).getAllByRole('listitem').map((li) => /(\d+) kg/.exec(li.textContent)?.[1])).toEqual(['107', '106', '105', '104', '103']);
+  fireEvent.click(within(list).getByRole('button', { name: 'Show all 8' }));
+  expect(within(list).getAllByRole('listitem')).toHaveLength(8);
+});
+
+const goal = { id: 3, level: 2, block: 1, title: 'Bench 80', startDate: '2028-01-01', deadline: '2028-03-20', metricId: null, target: 80, actual: 70, done: true, status: null };
+
+test('a sub-goal is renamed with its other values kept, and can be deleted (#1792)', async () => {
+  const fetch = server({ ...fixed, subGoals: [goal] }, (view, _url, init) => ({ ...view, subGoals: init.method === 'DELETE' ? [] : [{ ...goal, title: 'Bench 85' }] }));
+  renderPage(fetch);
+  const select = await screen.findByRole('combobox', { name: 'Change a sub-goal' });
+  fireEvent.change(select, { target: { value: '3' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Bench 85' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save sub-goal' }));
+  expect(await screen.findByText('Sub-goal saved.')).toBeTruthy();
+  const [url, init] = sent(fetch, 'PUT')[0] ?? [];
+  expect(url).toBe('/api/level/sub-goals/3');
+  expect(JSON.parse(String(init?.body))).toMatchObject({ title: 'Bench 85', done: true, block: 1, target: 80, actual: 70, deadline: '2028-03-20' });
+  expect(document.activeElement).toBe(select);
+
+  fireEvent.change(select, { target: { value: '3' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Delete sub-goal' }));
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }));
+  expect(await screen.findByText('Sub-goal deleted.')).toBeTruthy();
+  expect(sent(fetch, 'DELETE').map(([u]) => u)).toEqual(['/api/level/sub-goals/3']);
+  expect(screen.queryByText('Bench 85')).toBeNull();
+});
