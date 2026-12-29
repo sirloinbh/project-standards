@@ -223,34 +223,51 @@ function latest(results: LevelResult[], metricId: number, lv: number) {
 /**
  * The ladder: per level and metric, the target, the latest actual value, the rate and the status; per level, the lowest
  * rate (ADR-0032 section 4). A level is not rated while a curve or hold metric has no result at it. It is late when it
- * was reached on or after its end date.
+ * was reached on or after its end date. The reached day is the first day each metric met this level, so items of later
+ * levels and later measurements do not move it (#1790).
  */
 export function buildLadder(metrics: LevelMetric[], plan: PlanRow[], results: LevelResult[], dates: { level: number; start: string; end: string }[]): LadderRow[] {
   return dates.map(({ level: lv, start, end }) => {
+    // The first day each metric met this level.
+    const met: string[] = [];
+    const firstMet = (metricId: number, rateOf: (value: number) => number | null) => {
+      const days = results.filter((r) => r.metricId === metricId && r.level === lv && r.itemKey === null && (rateOf(r.value) ?? 0) >= 1).map((r) => r.measuredOn);
+      const first = days.sort()[0];
+      if (first !== undefined) met.push(first);
+    };
     const rows = metrics.map((metric): MetricAtLevel => {
       if (metric.kind === 'milestone') {
         const items = plan
           .filter((p) => p.metricId === metric.id)
           .flatMap((p) => p.items)
-          .map((it) => ({ level: it.level, done: results.some((r) => r.metricId === metric.id && r.itemKey === it.key) }));
+          .map((it) => {
+            const first = results.filter((r) => r.metricId === metric.id && r.itemKey === it.key).map((r) => r.measuredOn).sort()[0];
+            return { level: it.level, done: first !== undefined, first };
+          });
         const rate = milestoneRate(items, lv);
-        const done = results.filter((r) => r.metricId === metric.id && r.itemKey !== null).map((r) => r.measuredOn).sort();
-        const due = items.filter((it) => it.level <= lv).length;
-        return { metricId: metric.id, target: due || null, actual: items.filter((it) => it.level <= lv && it.done).length, rate, status: rate === null ? null : statusOf(rate), measuredOn: done.at(-1) ?? null };
+        const due = items.filter((it) => it.level <= lv);
+        const last = due.flatMap((it) => it.first ?? []).sort().at(-1);
+        if (last !== undefined) met.push(last);
+        return { metricId: metric.id, target: due.length || null, actual: due.filter((it) => it.done).length, rate, status: rate === null ? null : statusOf(rate), measuredOn: last ?? null };
       }
       const result = latest(results, metric.id, lv);
       if (metric.kind === 'hold') {
-        const rate = result && metric.bandMin !== null && metric.bandMax !== null ? holdRate({ min: metric.bandMin, max: metric.bandMax }, result.value) : null;
+        const { bandMin: min, bandMax: max } = metric;
+        const rateOf = (value: number) => (min !== null && max !== null ? holdRate({ min, max }, value) : null);
+        const rate = result ? rateOf(result.value) : null;
+        firstMet(metric.id, rateOf);
         return { metricId: metric.id, target: null, actual: result?.value ?? null, rate, status: rate === null ? null : statusOf(rate), measuredOn: result?.measuredOn ?? null };
       }
       const targets = targetsOf(plan, metric.id);
       const target = targets[lv] === undefined || Number.isNaN(targets[lv]) ? null : targets[lv];
-      const rate = result && target !== null && targets.every((t) => !Number.isNaN(t)) ? curveRate(curveOf(metric, targets), targets, lv, result.value) : null;
+      const rateOf = (value: number) => (target !== null && targets.every((t) => !Number.isNaN(t)) ? curveRate(curveOf(metric, targets), targets, lv, value) : null);
+      const rate = result ? rateOf(result.value) : null;
+      firstMet(metric.id, rateOf);
       return { metricId: metric.id, target, actual: result?.value ?? null, rate, status: rate === null ? null : statusOf(rate), measuredOn: result?.measuredOn ?? null };
     });
     const missing = metrics.some((m, i) => m.kind !== 'milestone' && rows[i]?.actual === null);
     const rate = !metrics.length || missing ? null : levelRate(rows.map((r) => r.rate));
-    const reachedOn = rows.map((r) => r.measuredOn).filter((d): d is string => d !== null).sort().at(-1);
+    const reachedOn = met.sort().at(-1);
     const late = rate !== null && rate >= 1 && reachedOn !== undefined && isLate(reachedOn, end);
     return { level: lv, start, end, rate, status: rate === null ? null : statusOf(rate), late, metrics: rows };
   });
