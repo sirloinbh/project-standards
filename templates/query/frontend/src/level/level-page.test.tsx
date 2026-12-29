@@ -122,3 +122,30 @@ test('before the plan is fixed the setup screen shows the computed targets and s
   const body = JSON.parse(String(fetch.mock.calls.find(([url]) => url === '/api/level/setup')?.[1]?.body));
   expect(body.metrics[0]).toMatchObject({ key: 'lift', kind: 'curve', curve: 'linear', baseline: 100, final: 210, roundingUnit: 5 });
 });
+
+const setupBodies = (fetch: ReturnType<typeof vi.fn>) =>
+  fetch.mock.calls.filter(([url]) => url === '/api/level/setup').map(([, init]) => JSON.parse(String((init as RequestInit).body)) as { metrics: { id: number | null; key: string }[]; confirmRemoved: number[] });
+
+test('a changed key is saved with the metric id, so its results stay (#1786)', async () => {
+  const fetch = vi.fn((_url: string, _init?: RequestInit) => Promise.resolve(json({ ...draft, results: fixed.results })));
+  renderPage(fetch);
+  fireEvent.change(await screen.findByRole('textbox', { name: /^Key/ }), { target: { value: 'total' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save setup' }));
+  await waitFor(() => expect(setupBodies(fetch)).toHaveLength(1));
+  expect(setupBodies(fetch)[0]).toMatchObject({ metrics: [{ id: 1, key: 'total' }], confirmRemoved: [] });
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('removing a metric with results asks first and names the metric and the count (#1786)', async () => {
+  const fetch = vi.fn((_url: string, _init?: RequestInit) => Promise.resolve(json({ ...draft, results: fixed.results })));
+  renderPage(fetch);
+  fireEvent.click(await screen.findByRole('button', { name: 'Remove Lift total' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add a metric' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save setup' }));
+  const dialog = await screen.findByRole('dialog');
+  expect(dialog.textContent).toContain('Lift total with 1 recorded result.');
+  expect(setupBodies(fetch)).toHaveLength(0);
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Remove and save' }));
+  await waitFor(() => expect(setupBodies(fetch)).toHaveLength(1));
+  expect(setupBodies(fetch)[0]).toMatchObject({ metrics: [{ id: null }], confirmRemoved: [1] });
+});

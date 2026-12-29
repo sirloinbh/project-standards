@@ -43,6 +43,8 @@ const item = z.object({
 
 export const levelMetricInput = z
   .object({
+    // The saved metric this one replaces, so a changed key keeps its results (#1786); null or absent for a new metric.
+    id: z.int().positive().nullable().default(null),
     key: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/, 'A metric key starts with a letter and uses lowercase letters, digits and _.'),
     label: z.string().trim().min(1, 'Enter a metric name.').max(80, 'Keep the metric name under 80 characters.'),
     kind: z.enum(['curve', 'hold', 'milestone'], 'Choose curve, hold or milestone.'),
@@ -82,11 +84,16 @@ export const levelSetupInput = z
     lv0Start: isoDate.default(DEFAULT_SCHEDULE.lv0Start),
     lv1Start: isoDate.default(DEFAULT_SCHEDULE.lv1Start),
     metrics: z.array(levelMetricInput).min(1, 'Add at least one metric.').max(20, 'Keep the goal under 20 metrics.'),
+    // Ids of the metrics whose recorded results may be deleted with them, after the person confirmed it (#1786).
+    confirmRemoved: z.array(z.int().positive()).max(100).default([]),
   })
   .superRefine((s, ctx) => {
     if (s.lv1Start <= s.lv0Start) ctx.addIssue({ code: 'custom', path: ['lv1Start'], message: 'Lv1 must start after Lv0.' });
     const keys = new Set<string>();
+    const ids = new Set<number>();
     for (const [i, m] of s.metrics.entries()) {
+      if (m.id !== null && ids.has(m.id)) ctx.addIssue({ code: 'custom', path: ['metrics', i, 'id'], message: 'A metric can be listed once.' });
+      if (m.id !== null) ids.add(m.id);
       if (keys.has(m.key)) ctx.addIssue({ code: 'custom', path: ['metrics', i, 'key'], message: 'Metric keys must be different.' });
       keys.add(m.key);
     }
@@ -492,6 +499,32 @@ export async function restoreLevel(db: Db, backup: LevelBackup, mode: 'replace' 
   return { restored: true, deleted: existing, added };
 }
 
+/**
+ * Matches the metrics of a setup to the saved ones, by id or, without one, by key, and deletes the saved ones that are
+ * left over. A metric with recorded results is deleted only when `confirmRemoved` names it (#1786). Returns the id each
+ * metric keeps, null for a new one.
+ */
+async function matchMetrics(db: Db, input: z.output<typeof levelSetupInput>): Promise<(number | null)[]> {
+  // The row locks make a result that is being recorded wait, so none is deleted uncounted.
+  const saved = (await db.query('SELECT id, key, label FROM goal_metrics ORDER BY position, id FOR UPDATE')).rows.map((r) => ({ id: Number(r.id), key: String(r.key), label: String(r.label) }));
+  const named = new Set(input.metrics.map((m) => m.id));
+  const ids = input.metrics.map((m) => {
+    if (m.id === null) return saved.find((s) => s.key === m.key && !named.has(s.id))?.id ?? null;
+    if (!saved.some((s) => s.id === m.id)) throw new HttpError(409, `${m.label} was removed on another device. Reload the page.`);
+    return m.id;
+  });
+  const removed = saved.filter((s) => !ids.includes(s.id));
+  for (const metric of removed) {
+    if (input.confirmRemoved.includes(metric.id)) continue;
+    const count = Number((await db.query('SELECT count(*) AS n FROM level_results WHERE metric_id = $1', [metric.id])).rows[0].n);
+    if (count) throw new HttpError(409, `Saving would remove ${metric.label} and its ${count} recorded ${count === 1 ? 'result' : 'results'}. Confirm the removal first.`);
+  }
+  await db.query('DELETE FROM goal_metrics WHERE id = ANY($1::bigint[])', [removed.map((m) => m.id)]);
+  // Keys are unique row by row, so two metrics that swap keys need a free name in between.
+  await db.query("UPDATE goal_metrics SET key = 'renaming_' || id");
+  return ids;
+}
+
 // ---- Routes ---------------------------------------------------------------------------------------------------------
 
 export const levelOperations: Record<string, Operation> = {
@@ -524,15 +557,15 @@ export function registerLevelRoutes(app: Express, pool: Pool) {
          ON CONFLICT (id) DO UPDATE SET lv0_start = EXCLUDED.lv0_start, lv1_start = EXCLUDED.lv1_start`,
         [input.lv0Start, input.lv1Start],
       );
-      await db.query('DELETE FROM goal_metrics WHERE NOT (key = ANY($1::text[]))', [input.metrics.map((m) => m.key)]);
+      const ids = await matchMetrics(db, input);
       for (const [position, m] of input.metrics.entries()) {
+        const id = ids[position] ?? null;
         await db.query(
-          `INSERT INTO goal_metrics (key, label, kind, direction, unit, rounding_unit, curve, baseline, final_value, table_values, band_min, band_max, items, position)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
-           ON CONFLICT (key) DO UPDATE SET label = EXCLUDED.label, kind = EXCLUDED.kind, direction = EXCLUDED.direction, unit = EXCLUDED.unit,
-             rounding_unit = EXCLUDED.rounding_unit, curve = EXCLUDED.curve, baseline = EXCLUDED.baseline, final_value = EXCLUDED.final_value,
-             table_values = EXCLUDED.table_values, band_min = EXCLUDED.band_min, band_max = EXCLUDED.band_max, items = EXCLUDED.items,
-             position = EXCLUDED.position`,
+          id === null
+            ? `INSERT INTO goal_metrics (key, label, kind, direction, unit, rounding_unit, curve, baseline, final_value, table_values, band_min, band_max, items, position)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`
+            : `UPDATE goal_metrics SET key = $1, label = $2, kind = $3, direction = $4, unit = $5, rounding_unit = $6, curve = $7, baseline = $8,
+                 final_value = $9, table_values = $10, band_min = $11, band_max = $12, items = $13, position = $14 WHERE id = $15`,
           [
             m.key,
             m.label,
@@ -548,6 +581,7 @@ export function registerLevelRoutes(app: Express, pool: Pool) {
             m.bandMax,
             JSON.stringify(m.items),
             position,
+            ...(id === null ? [] : [id]),
           ],
         );
       }

@@ -448,6 +448,56 @@ test(
   },
 );
 
+test(
+  'a renamed metric keeps its results, and removing one with results needs a confirmation (#1786)',
+  { skip: !process.env['TEST_DATABASE_URL'] },
+  async (t) => {
+    const pool = await (await ownDatabase(t))('level_rename');
+    const app = express();
+    app.use(express.json());
+    registerLevelRoutes(app, pool);
+    app.use(errorHandler);
+
+    await withApi(app, async (call) => {
+      type View = { metrics: { id: number; key: string }[]; results: { metricId: number; value: number }[] };
+      const metric = (key: string, id?: number) => ({ ...(id ? { id } : {}), key, label: `Metric ${key}`, kind: 'curve', curve: 'linear', final: 210 });
+      const save = (metrics: object[], confirmRemoved?: number[]) =>
+        call('/api/level/setup', { method: 'PUT', body: { lv0Start: '2020-01-01', lv1Start: '2021-01-01', metrics, ...(confirmRemoved ? { confirmRemoved } : {}) } });
+      const ids = (data: unknown) => (data as View).metrics.map((m) => [m.key, m.id]);
+
+      const first = await save([metric('lift'), metric('run')]);
+      const [lift = 0, run = 0] = (first.data as View).metrics.map((m) => m.id);
+      for (const [metricId, value] of [
+        [lift, 100],
+        [lift, 105],
+        [run, 5],
+      ])
+        assert.equal((await call('/api/level/results', { method: 'POST', body: { metricId, level: 0, value, measuredOn: '2020-06-01' } })).status, 201);
+
+      const renamed = await save([metric('squat', lift), metric('run', run)]);
+      assert.equal(renamed.status, 200);
+      assert.deepEqual(ids(renamed.data), [['squat', lift], ['run', run]]);
+      assert.equal((renamed.data as View).results.filter((r) => r.metricId === lift).length, 2);
+      const swapped = await save([metric('run', lift), metric('squat', run)]);
+      assert.deepEqual(ids(swapped.data), [['run', lift], ['squat', run]], 'two metrics can swap keys');
+
+      // A form that knows no ids (an older tab) matches by key, and a key it changed is a removal.
+      assert.deepEqual(ids((await save([metric('run'), metric('squat')])).data), [['run', lift], ['squat', run]]);
+      const refused = await save([metric('other'), metric('squat')]);
+      assert.equal(refused.status, 409);
+      assert.equal(refused.data['error'], 'Saving would remove Metric run and its 2 recorded results. Confirm the removal first.');
+      assert.equal((await save([metric('squat', run)], [run])).status, 409, 'only the named metric is confirmed');
+      assert.equal(((await call('/api/level')).data as View).results.length, 3, 'a refused save changes nothing');
+
+      const removed = await save([metric('squat', run)], [lift]);
+      assert.deepEqual(ids(removed.data), [['squat', run]]);
+      assert.equal((removed.data as View).results.length, 1);
+      assert.equal((await save([metric('lift', lift)])).status, 409, 'an id that is gone is refused');
+      assert.equal((await save([metric('a', run), metric('b', run)])).status, 400);
+    });
+  },
+);
+
 test('the backup section is checked before a restore', () => {
   const tables = {
     goal_settings: [],
