@@ -5,6 +5,7 @@ import { publicCheckScript, publicCheckService, publicCheckTimer } from './publi
 import { signalsScript } from './signals.mjs';
 import { adminAllowScript, ADMIN_ALLOW_PARAM, ADMIN_SERVICE } from './admin-allow.mjs';
 import { serviceHost } from './registry.mjs';
+import { largeBodyLocations } from './large-bodies.mjs';
 import { SECRET_ACCESS_LOG, secretLogMaps } from './secret-paths.mjs';
 
 export const PROXY_DIR = '/opt/project-standards/proxy';
@@ -19,7 +20,7 @@ export function proxyApps(data, domain) {
     .map((p) => {
       // The one wildcard certificate covers only names directly under the root domain.
       if (p.service.domain && p.service.domain !== domain) throw new Error(`${p.name}: service.domain "${p.service.domain}" is not covered by the *.${domain} certificate`);
-      return { name: p.name, slot: p.slot, host: serviceHost(p, { rootDomain: domain }), port: p.ports.web, apiPort: p.ports.api, apiTimeoutSec: p.service.apiTimeoutSec, apiBodyMb: p.service.apiBodyMb, publicOrigin: p.service.publicOrigin, secretPaths: p.service.secretPaths };
+      return { name: p.name, slot: p.slot, host: serviceHost(p, { rootDomain: domain }), port: p.ports.web, apiPort: p.ports.api, apiTimeoutSec: p.service.apiTimeoutSec, apiBodyMb: p.service.apiBodyMb, largeBodies: p.service.largeBodies, publicOrigin: p.service.publicOrigin, secretPaths: p.service.secretPaths };
     });
   const services = [...(data.projects.sharedServices ?? []), ...(data.projects.sites ?? [])].map((s) => ({ name: s.name, slot: s.slot, host: `${s.subdomain}.${domain}`, port: s.ports.web }));
   return [...apps, ...services].sort((a, b) => a.slot - b.slot);
@@ -37,11 +38,12 @@ const proxyHeaders = (app) => `    proxy_pass http://127.0.0.1:${app.port};
 // An app that sets service.apiBodyMb (#589, #1117) gets the same request body limit here as in its
 // own nginx, so the host proxy's 1m default does not answer 413 first.
 const apiLocation = (app) => {
-  const limits = [
-    app.apiBodyMb ? `    client_max_body_size ${app.apiBodyMb}m;` : '',
-    app.apiTimeoutSec ? `    proxy_read_timeout ${app.apiTimeoutSec}s;\n    proxy_send_timeout ${app.apiTimeoutSec}s;` : '',
-  ].filter(Boolean);
-  return limits.length ? `\n  location /api/ {\n${proxyHeaders(app)}\n${limits.join('\n')}\n  }\n` : '';
+  const timeouts = app.apiTimeoutSec ? `    proxy_read_timeout ${app.apiTimeoutSec}s;\n    proxy_send_timeout ${app.apiTimeoutSec}s;` : '';
+  const limits = [app.apiBodyMb ? `    client_max_body_size ${app.apiBodyMb}m;` : '', timeouts].filter(Boolean);
+  const api = limits.length ? `\n  location /api/ {\n${proxyHeaders(app)}\n${limits.join('\n')}\n  }\n` : '';
+  // The app's nginx allows a restore 300 s (nginx.conf.tmpl), so this one waits as long.
+  const large = largeBodyLocations(app.largeBodies, [proxyHeaders(app), timeouts || '    proxy_read_timeout 300s;\n    proxy_send_timeout 300s;'].join('\n'));
+  return api + (large && `${large}\n`);
 };
 
 // An app that sets service.publicOrigin gets its own TLS port that anyone may reach, for a webhook a

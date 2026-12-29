@@ -181,6 +181,19 @@
             "domain": { "$ref": "#/$defs/nullableHost", "description": "Parent domain of this app's address. null uses rootDomain in platform.json (ADR-0012)" },
             "subdomain": { "type": "string", "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$", "description": "One DNS label. Must equal name (ADR-0012). The address is <subdomain>.<domain or rootDomain>" },
             "apiBodyMb": { "type": "integer", "minimum": 1, "maximum": 100, "description": "Largest request body in MB that the web server passes to /api/ (nginx client_max_body_size). Optional, default 1 (the nginx default). Set it a little above the API's own upload limit so the API answers with its own 413 (#589)" },
+            "largeBodies": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["path", "mb"],
+                "additionalProperties": false,
+                "properties": {
+                  "path": { "type": "string", "pattern": "^/api(/[a-z0-9-]+)+$", "description": "Exact request path" },
+                  "mb": { "type": "integer", "minimum": 2, "maximum": 100, "description": "The API's own limit for this path in MB, rounded up. nginx allows 1 MB more, so the API answers with its own 413" }
+                }
+              },
+              "description": "Paths that take a much larger body than the rest of /api/, such as a backup restore. The app's nginx and the host proxy pass the body on as it arrives, so the API refuses a caller without a sign-in before the body is stored. The route must check the sign-in before it reads the body (#1821)"
+            },
             "publicOrigin": {
               "type": "object",
               "required": ["port", "path", "method"],
