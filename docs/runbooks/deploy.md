@@ -26,6 +26,7 @@ Create the values only on the server and never leave them in the repository, cha
 | `POSTGRES_PASSWORD` | `deploy/bootstrap-env.sh` (generated randomly on the server) | Secret value. Never take it off the server |
 | `WEB_BIND` | `deploy/bootstrap-env.sh` | `127.0.0.1`. Only the proxy on the same server reaches the app; the web port is not open in the firewall |
 | `WEB_PORT` | `deploy/bootstrap-env.sh` | `{{project.ports.web}}`. The proxy forwards `{{service.host}}` to this port, so it must match the registry |
+| `OWNER_USER_ID` | `deploy/bootstrap-env.sh`, from the environment of the first deploy (below) | The owner's user id in shared-auth. An app with per-user data does not start without it |
 | `NODE_AUTH_TOKEN` | [User] enter directly | Classic PAT for reading GitHub Packages (`read:packages` only). Secret value |
 | `BACKUP_S3_BUCKET`, `BACKUP_S3_REGION` | [User] enter in the shared file | Bucket and region for the S3 copy of DB dumps. If absent, backups stay only on the server ([Backup and restore](backup-restore.md)) |
 | `BACKUP_AWS_ACCESS_KEY_ID`, `BACKUP_AWS_SECRET_ACCESS_KEY` | [User] enter in the shared file | Upload-only key for the bucket. Secret value |
@@ -33,6 +34,14 @@ Create the values only on the server and never leave them in the repository, cha
 | `HEALTHCHECK_URL_HEALTH`, `HEALTHCHECK_URL_DEPLOY`, `HEALTHCHECK_URL_BACKUP`, `HEALTHCHECK_URL_RESTORE`, `HEALTHCHECK_URL_REPORT` | [User] enter directly | Per-check ping URLs from healthchecks.io. The URL contains a secret UUID, so treat it as a secret value. No ping is sent for a key that is absent (see "Alerts" below) |
 
 `deploy/remote-deploy.sh` runs `deploy/bootstrap-env.sh` only on a server without a `.env`; an existing file stays as it is.
+
+**First deploy.** An app with per-user data (`features.userData` in the registry) needs the owner's id, so its first deploy on a new or rebuilt server is started by hand. Without the id the deploy stops before it creates `.env`, and says so.
+
+```bash
+sudo grep -hs '^OWNER_USER_ID=' /opt/*/.env | sort -u      # the id, when another app is on the server
+cd /opt/shared-auth && docker compose exec -T db psql -U auth -d auth -Atc "select id from \"user\" where role = 'owner'"   # or from shared-auth
+cd /opt/{{project.name}} && OWNER_USER_ID=<id> bash deploy/remote-deploy.sh deploy origin/main
+```
 
 `IMAGE_TAG` is decided by the deploy script from the commit, so do not put it in `.env`.
 
