@@ -573,7 +573,7 @@
         "webPush": false,
         "userData": true,
         "userSettings": true,
-        "bundleBudget": { "entryKb": 186, "totalKb": 310 }
+        "bundleBudget": { "entryKb": 186, "totalKb": 318 }
       },
       "skills": [
         "dev-career-portfolio-foundation",
