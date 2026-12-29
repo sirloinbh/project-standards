@@ -119,6 +119,16 @@ export function checkComposeWarnings(text) {
   return warnings;
 }
 
+/** Warns when api, db or web in compose.yaml has no memory limit: one leak can then make the kernel stop another app on the shared server (#1830). */
+export function checkMemoryLimits(text) {
+  const missing = [];
+  for (const name of ['db', 'api', 'web']) {
+    const body = text.match(new RegExp(`^ {2}${name}:[ \\t]*\\r?\\n((?: {3,}.*(?:\\r?\\n|$)|[ \\t]*\\r?\\n)*)`, 'm'))?.[1];
+    if (body !== undefined && !(/^ {4}mem_limit:/m.test(body) && /^ {4}memswap_limit:/m.test(body))) missing.push(name);
+  }
+  return missing.length ? [`compose.yaml: no memory limit (mem_limit and memswap_limit) for ${missing.join(', ')}. The sizes are in docs/conventions/containers.md in project-standards (#1830).`] : [];
+}
+
 /**
  * Managed helpers that a repo-owned file must use (#906). Sync updates the managed file, but the repo-owned file
  * that calls it does not change, so a helper can sit unused for weeks (#866 added `listenHost`, and 5 of 8 apps still
@@ -416,6 +426,7 @@ export function runCheck(root) {
   if (compose !== null && (manifest.files['frontend/Dockerfile'] || manifest.files['backend/Dockerfile'])) {
     for (const message of checkComposeSecrets(compose)) problems.push({ group: 'build secret', path: 'compose.yaml', message });
   }
+  if (compose !== null && ['app', 'service'].includes(manifest.profile)) warnings.push(...checkMemoryLimits(compose));
   if (compose !== null && manifest.profile === 'app') {
     let scripts = {};
     try {
