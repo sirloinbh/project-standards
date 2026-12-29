@@ -81,6 +81,7 @@ test('design-system receives the common files and the three shared config packag
   assert.deepEqual(data.sync.profiles['design-system'], {
     templates: ['common'],
     packages: ['@sirloinbh/eslint-config', '@sirloinbh/prettier-config', '@sirloinbh/tsconfig'],
+    requiredChecks: ['check'],
     neverTouch: [],
   });
   const dsTarget = data.sync.targets.find((t) => t.repo === 'sirloinbh/design-system');
