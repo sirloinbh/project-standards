@@ -199,6 +199,33 @@ test('the latest result counts, a result on or after the end date is late, and d
   assert.equal(rows[1]?.late, true);
 });
 
+test('a level met on time stays on time after later items and later measurements (#1790)', () => {
+  const metrics = [lift, weight, books];
+  const plan = firstPlan(metrics, dates);
+  const onTime = [
+    result(1, 1, 1, 105, '2027-02-01'),
+    result(2, 1, 1, 112, '2027-06-01'),
+    result(3, 2, 1, 61, '2027-06-01'),
+    result(4, 3, 1, 1, '2027-02-01', 'a'),
+    result(5, 3, 1, 1, '2027-12-31', 'b'),
+  ];
+  const lv1 = (results: typeof onTime) => buildLadder(metrics, plan, results, dates)[1];
+  assert.equal(lv1(onTime)?.late, false);
+  // An Lv2 item, a second entry of an Lv1 item, and new curve and hold values, all after Lv1 ended.
+  const later = lv1([
+    ...onTime,
+    result(6, 3, 2, 1, '2028-03-01', 'c'),
+    result(7, 3, 2, 1, '2028-03-01', 'a'),
+    result(8, 1, 1, 115, '2028-03-01'),
+    result(9, 2, 1, 60, '2028-03-01'),
+  ]);
+  assert.equal(later?.rate, 1);
+  assert.equal(later?.late, false);
+  assert.equal(later?.metrics[2]?.measuredOn, '2027-12-31', 'the Lv2 item does not date Lv1');
+  // The last Lv1 item done after the end date still makes the level late.
+  assert.equal(lv1([...onTime.slice(0, 4), result(5, 3, 1, 1, '2028-01-01', 'b')])?.late, true);
+});
+
 test('a sub-goal with a target is rated from the previous level target of its metric', () => {
   const plan = firstPlan([lift], dates);
   const goal = {
