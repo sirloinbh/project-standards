@@ -6151,6 +6151,7 @@
     "full .standards/secret-scan.mjs",
     "full .vscode/settings.json",
     "full LICENSE",
+    "fields package.json",
     "full skills/orca-lanes/SKILL.md",
     "full skills/std-backlog/SKILL.md",
     "full skills/std-code-review/SKILL.md",

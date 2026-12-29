@@ -51,6 +51,11 @@ export function indexErrors(index, sync, projectsSchema) {
   }
 
   for (const profile of Object.keys(index.fields ?? {})) checkProfiles([profile], 'fields');
+  // The manifest tells a repo which version of each of these packages it has, so the sync must also set that version (#1807).
+  for (const [profile, { packages }] of Object.entries(sync.profiles ?? {})) {
+    const managed = new Set(Object.values(index.fields?.[profile] ?? {}).flatMap((file) => [...SECTIONS].flatMap((section) => Object.keys(file[section] ?? {}))));
+    for (const name of packages ?? []) if (!managed.has(name)) errors.push(`${where} fields.${profile}: "${name}" is in the packages of this profile (sync.config.json), but no managed field sets its version`);
+  }
   return errors;
 }
 
