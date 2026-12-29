@@ -16,7 +16,7 @@ import { Notice } from '../components/ui/notice';
 import { NumberInput } from '../components/ui/number-input';
 import { apiKey, useApiMutation } from '../lib/query';
 import { useNotice } from '../lib/use-notice';
-import { LEVEL_PATH, levelOn, type LevelMetric, type LevelView, previewStatus } from './level-model';
+import { LEVEL_PATH, type LevelMetric, levelOn, type LevelView, previewStatus } from './level-model';
 import { dateError, numberError, useFieldErrors } from './use-field-errors';
 
 type NewResult = { level: number; value: number; date: string };
