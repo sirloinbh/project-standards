@@ -27,7 +27,9 @@ import { APPS, CURRENT_APP } from '../lib/apps';
 import { formatDate } from '../lib/format';
 import { apiKey, useApiMutation, useApiQuery } from '../lib/query';
 import { actualText, ladderRows, LEVEL_PATH, type LevelMetric, LEVELS, type LevelView, linkHref, previewStatus, targetText } from './level-model';
+import { RecordedResults } from './level-results';
 import { LevelSetup } from './level-setup';
+import { SubGoalEditor } from './sub-goal-editor';
 
 const invalidate = [apiKey(LEVEL_PATH)];
 
@@ -204,6 +206,7 @@ function SubGoals({ view }: { view: LevelView }) {
   return (
     <div className="flex flex-col gap-4">
       <SubGoalList groups={groups} onToggle={(id, done) => toggle.mutate({ id: Number(id), done })} />
+      <SubGoalEditor goals={mine} />
       <form aria-label="Add a sub-goal" onSubmit={submit} noValidate className="grid gap-3 sm:grid-cols-2">
         <div className="flex flex-col gap-2 sm:col-span-2">
           <Label htmlFor="sub-goal-title">Sub-goal</Label>
@@ -379,6 +382,7 @@ function Overview({ view, goal }: { view: LevelView; goal: string }) {
             />
           )}
           <ErrorText error={error} />
+          {metric.kind !== 'milestone' && <RecordedResults key={metric.id} view={view} metric={metric} />}
         </CardContent>
       </Card>
       <section aria-labelledby="ladder-title" className="flex flex-col gap-3">
