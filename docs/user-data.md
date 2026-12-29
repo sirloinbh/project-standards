@@ -46,12 +46,12 @@ test('one user cannot reach another user\'s entries', async () => {
 });
 ```
 
-It checks that user B cannot read, update or delete user A's row, cannot insert a row for user A, that user A still reads their own row, and that a request with no user sees nothing. Add one case per table of user data. The central test `scripts/test/backend-user-data.test.mjs` runs the same file against a fake pool that follows the policy.
+It checks that user B cannot read, update or delete user A's row, cannot insert a row for user A, that user A still reads their own row, and that a request with no user sees nothing. Add one case per table of user data. The central test `scripts/test/backend-user-data.test.mjs` runs the same check against a fake pool that follows the policy.
 
 ## Adopting it in an app
 
 1. Wait for the shared sign-in (#1320) to set `req.user`; turn `features.userData` on for the app in `registry/projects.json`. The next sync PR delivers the file. It imports only types, so no package is added.
-2. Create the app's login role without superuser and without table ownership; grant it the table rights.
+2. Create the app's login role without superuser and without table ownership; grant it the table rights, and `USAGE, SELECT, UPDATE` on the id sequences (a restore moves them on).
 3. Add the migration (above), then move the routes to `withUser`, one table at a time, with the cross-user test for that table.
 4. The in-app backup and restore use `exportUserBackup` and `restoreUserBackup` (below). The deploy scripts' whole-database dump (`backup.sh`) still runs as the owner role and sees every row, on purpose.
 
@@ -66,7 +66,11 @@ router.post('/restore', async (req, res) =>
   res.json(await restoreUserBackup(pool, userIdOf(req), TABLES, req.body, { mode: 'empty' })));
 ```
 
-- The export runs in `withUser` and also says `WHERE user_id = $1`: it holds only the signed-in user's rows.
-- The restore runs in one transaction as the signed-in user and rewrites every `user_id` in the file to that user, so a file from someone else lands in the restorer's own account. `mode: 'empty'` (default) refuses when the user already has rows; `mode: 'replace'` deletes only that user's rows first (children before parents). It rejects tables it was not given and column names that are not plain identifiers.
+- The file is `{ "version": 1, "tables": { "<table>": [rows] } }`. A restore refuses any other version.
+- The export runs in `withUser` and also says `WHERE user_id = $1`: it holds only the signed-in user's rows. All tables come from one snapshot. PostgreSQL writes the values as JSON, so dates and times stay exact; `bigint` and `numeric` are text.
+- The restore runs in one transaction as the signed-in user and rewrites every `user_id` in the file to that user, so a file from someone else lands in the restorer's own account. `mode: 'empty'` (default) refuses when the user already has rows; `mode: 'replace'` deletes only that user's rows first (children before parents). It rejects tables it was not given and columns the table does not have.
+- `mode: 'replace'` refuses a file that lacks one of the tables, before it deletes anything. `mode: 'empty'` takes such a file (an older backup may lack a newer table) and reports 0 rows for it.
+- Ids are kept, also for `GENERATED ALWAYS AS IDENTITY` columns, and the id counter then moves past the highest restored id. It never moves back: row-level security hides the other users' higher ids. An id in the upper half of the counter's range is refused, because it would use up the ids of every user.
+- The restore locks its tables against other writes until it ends.
 - A table with a generated id that other tables point to needs the app's own mapping if ids can collide with another user's rows; keep the ids from the file only when the key is unique per user.
-- Each app adds the two-user test: B's export has none of A's rows, and B's restore leaves A's rows alone (the central test `backend-user-data.test.mjs` shows the shape).
+- Each app adds the two-user test: B's export has none of A's rows, and B's restore leaves A's rows alone (the central test `backend-user-data.test.mjs` shows the shape; it runs the helper on a real PostgreSQL).
