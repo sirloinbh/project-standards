@@ -22,7 +22,7 @@ export function pendingConfirmations(body = '') {
 
 /**
  * Merges the sync PR of one target. Returns { merged: boolean, reason }.
- * `result` is the syncTarget result ({ pr, number, branch }); `required` lists the checks that must succeed (requiredChecksOf); `deadline` bounds the wait for them.
+ * `result` is the syncTarget result ({ pr, number, sha }); `required` lists the checks that must succeed (requiredChecksOf); `deadline` bounds the wait for them.
  */
 export async function autoMergeSyncPr({ api, repo, result, required, sleep, deadline, pollMs, noChecksGraceMs, log = () => {} }) {
   const skip = (reason) => {
@@ -40,7 +40,7 @@ export async function autoMergeSyncPr({ api, repo, result, required, sleep, dead
 
   let checked;
   try {
-    checked = await waitForChecks({ api, repo, branch: result.branch, required, sleep, deadline, pollMs, noChecksGraceMs, log });
+    checked = await waitForChecks({ api, repo, sha: pull.head.sha, required, sleep, deadline, pollMs, noChecksGraceMs, log });
   } catch (error) {
     return skip(/ 403 /.test(error.message) ? 'the sync App cannot read check runs (grant Checks: Read, docs/github-app.md)' : `could not read checks: ${error.message}`);
   }

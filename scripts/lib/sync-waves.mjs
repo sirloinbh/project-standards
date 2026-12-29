@@ -57,11 +57,9 @@ export function classifyChecks(runs, required = null) {
 
 // A workflow file that cannot be loaded creates no check run, only a workflow run that failed at startup. Reading those
 // needs the App's "Actions: Read"; without it this finds nothing and the wait ends in a timeout, which holds the wave too.
-async function startupFailure({ api, repo, branch }) {
+async function startupFailure({ api, repo, sha }) {
   try {
-    const head = await api('GET', `/repos/${repo}/commits/${encodeURIComponent(branch).replaceAll('%2F', '/')}`);
-    if (!head?.sha) return null;
-    const answer = await api('GET', `/repos/${repo}/actions/runs?head_sha=${head.sha}&event=pull_request&per_page=100`);
+    const answer = await api('GET', `/repos/${repo}/actions/runs?head_sha=${sha}&event=pull_request&per_page=100`);
     return (answer?.workflow_runs ?? []).find((r) => r.conclusion === 'startup_failure')?.name ?? null;
   } catch {
     return null;
@@ -69,16 +67,23 @@ async function startupFailure({ api, repo, branch }) {
 }
 
 /**
- * Polls the check runs of `branch` in `repo` until they are green or red, or `deadline` passes. `required` lists the
+ * Polls the check runs of the commit `sha` in `repo` until they are green or red, or `deadline` passes. The commit and not
+ * the branch, because merging the PR deletes the branch (#1860). A PR `number` that is merged meanwhile counts as green: its
+ * reviewer took the change. One that is closed without a merge is red. `required` lists the
  * jobs that must succeed (requiredChecksOf); null is a repo without CI, the only case where no check at all is green.
  * Returns { state: 'green' | 'red' | 'timeout', detail }. Needs the App's "Checks: Read" permission.
  */
-export async function waitForChecks({ api, repo, branch, required, sleep, now = Date.now, deadline, pollMs = DEFAULT_WAIT.pollMs, noChecksGraceMs = DEFAULT_WAIT.noChecksGraceMs, log = () => {} }) {
+export async function waitForChecks({ api, repo, sha, number, required, sleep, now = Date.now, deadline, pollMs = DEFAULT_WAIT.pollMs, noChecksGraceMs = DEFAULT_WAIT.noChecksGraceMs, log = () => {} }) {
   if (required === undefined) throw new Error(`${repo}: waitForChecks needs the required checks`);
+  if (!sha) throw new Error(`${repo}: waitForChecks needs the commit of the sync PR`);
   const started = now();
   for (;;) {
-    const answer = await api('GET', `/repos/${repo}/commits/${encodeURIComponent(branch).replaceAll('%2F', '/')}/check-runs?per_page=100`);
-    if (!answer) throw new Error(`${repo}: check runs of ${branch} not found`);
+    // Before the check runs: a merge can cancel runs that were still going, which would read as red.
+    const pull = number ? await api('GET', `/repos/${repo}/pulls/${number}`) : null;
+    if (pull?.merged) return { state: 'green', detail: 'the PR is already merged' };
+    if (pull?.state === 'closed') return { state: 'red', detail: 'the PR was closed without merging' };
+    const answer = await api('GET', `/repos/${repo}/commits/${sha}/check-runs?per_page=100`);
+    if (!answer) throw new Error(`${repo}: check runs of ${sha} not found`);
     const runs = answer.check_runs ?? [];
     const state = classifyChecks(runs, required);
     const missing = missingChecks(runs, required);
@@ -92,7 +97,7 @@ export async function waitForChecks({ api, repo, branch, required, sleep, now = 
       return { state: 'green', detail: 'no checks' };
     }
     if (missing.length && runs.every((r) => r.status === 'completed')) {
-      const workflow = await startupFailure({ api, repo, branch });
+      const workflow = await startupFailure({ api, repo, sha });
       if (workflow) return { state: 'red', detail: `the workflow ${workflow} failed to start` };
     }
     if (now() + pollMs > deadline) {

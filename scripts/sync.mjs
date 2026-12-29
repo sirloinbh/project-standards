@@ -153,7 +153,7 @@ export async function apply({ data, targets, centralSha, workflowSha = centralSh
     const deadline = Date.now() + opts.timeoutMs;
     for (const s of synced.filter((x) => ['opened', 'updated'].includes(x.result.status))) {
       try {
-        const checked = await waitForChecks({ api: s.api, repo: s.target.repo, branch: s.result.branch, required: requiredChecksOf(data.sync, s.target), sleep, deadline, pollMs: opts.pollMs, noChecksGraceMs: opts.noChecksGraceMs, log });
+        const checked = await waitForChecks({ api: s.api, repo: s.target.repo, sha: s.result.sha, number: s.result.number, required: requiredChecksOf(data.sync, s.target), sleep, deadline, pollMs: opts.pollMs, noChecksGraceMs: opts.noChecksGraceMs, log });
         s.result.checks = checked.state;
         log(`${s.target.repo}: checks ${checked.state} (${checked.detail})`);
         if (checked.state !== 'green') failures.push({ target: s.target.repo, reason: `CI ${checked.state}: ${checked.detail}` });

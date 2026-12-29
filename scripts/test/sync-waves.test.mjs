@@ -13,7 +13,7 @@ const t = (name, wave) => ({ repo: `sirloinbh/${name}`, profile: 'utility', proj
 const run = (conclusion, status = 'completed', name = 'ci') => ({ name, status, conclusion });
 
 // A fake world: every sync opens a PR; `checks[repo]` is the list of answers to the check-runs call, one per poll (the last one repeats).
-function world({ checks = {}, failSync = [], keep = [], withdrawn = false } = {}) {
+function world({ checks = {}, failSync = [], keep = [], withdrawn = false, pulls = {} } = {}) {
   const synced = [];
   const comments = [];
   const polls = {};
@@ -25,6 +25,9 @@ function world({ checks = {}, failSync = [], keep = [], withdrawn = false } = {}
       const i = polls[m[1]] = (polls[m[1]] ?? -1) + 1;
       return { check_runs: answers[Math.min(i, answers.length - 1)] };
     }
+    // `pulls[repo]` is the list of answers to the PR call, one per poll like `checks`; without it the PR stays open.
+    const pull = /^\/repos\/([^/]+\/[^/]+)\/pulls\/7$/.exec(p);
+    if (pull) return (pulls[pull[1]]?.length > 1 ? pulls[pull[1]].shift() : pulls[pull[1]]?.[0]) ?? { state: 'open', merged: false };
     if (method === 'POST' && /\/issues\/\d+\/comments$/.test(p)) comments.push(body.body);
     return null;
   };
@@ -32,7 +35,7 @@ function world({ checks = {}, failSync = [], keep = [], withdrawn = false } = {}
     if (failSync.includes(target.repo)) throw new Error('boom');
     synced.push(target.repo);
     if (keep.includes(target.repo)) return { status: 'kept', withdrawn, pr: `https://x/${target.repo}`, branch: 'chore/standards-sync-abc', changes: [], deletions: [] };
-    return { status: 'opened', pr: `https://x/${target.repo}`, branch: 'chore/standards-sync-abc', changes: [], deletions: [] };
+    return { status: 'opened', pr: `https://x/${target.repo}`, number: 7, branch: 'chore/standards-sync-abc', sha: 'abc', changes: [], deletions: [] };
   };
   return { synced, comments, polls, makeClient, syncTargetFn };
 }
@@ -81,7 +84,7 @@ test('every sync target has required checks or a noCi mark', () => {
 async function wait(required, answers) {
   let now = 0;
   const api = async (_, p) => Object.entries(answers).find(([part]) => p.includes(part))?.[1] ?? null;
-  return waitForChecks({ api, repo: 'o/r', branch: 'b', required, sleep: async (ms) => { now += ms; }, now: () => now, deadline: 1000, pollMs: 300, noChecksGraceMs: 0 });
+  return waitForChecks({ api, repo: 'o/r', sha: 'abc', required, sleep: async (ms) => { now += ms; }, now: () => now, deadline: 1000, pollMs: 300, noChecksGraceMs: 0 });
 }
 
 test('a repo with CI is not green with only a skipped check, or with no check at all', async () => {
@@ -95,7 +98,7 @@ test('a repo marked noCi is green without a check', async () => {
 });
 
 test('a workflow that failed to start is red', async () => {
-  const answers = { 'check-runs': { check_runs: [] }, 'actions/runs?head_sha=abc&event=pull_request': { workflow_runs: [{ name: 'ci', conclusion: 'startup_failure' }] }, 'commits/b': { sha: 'abc' } };
+  const answers = { 'check-runs': { check_runs: [] }, 'actions/runs?head_sha=abc&event=pull_request': { workflow_runs: [{ name: 'ci', conclusion: 'startup_failure' }] } };
   assert.deepEqual(await wait(['verify'], answers), { state: 'red', detail: 'the workflow ci failed to start' });
 });
 
@@ -168,6 +171,29 @@ test('a kept PR whose change was withdrawn does not hold the later waves (#1808)
   assert.deepEqual(w.synced, ['sirloinbh/a', 'sirloinbh/b']);
 });
 
+test('a sync PR merged during the wait counts as green, although its branch is gone (#1860)', async () => {
+  const open = { state: 'open', merged: false };
+  const w = world({ checks: { 'sirloinbh/a': [[run(null, 'in_progress')], [run('cancelled')]] }, pulls: { 'sirloinbh/a': [open, { state: 'closed', merged: true }] } });
+  const paths = [];
+  const makeClient = (token) => async (method, p, body) => {
+    paths.push(p);
+    // What GitHub answers for a branch that the merge deleted.
+    if (p.includes('/commits/chore/')) throw new Error(`GitHub API GET ${p} failed: 422 No commit found for SHA`);
+    return w.makeClient(token)(method, p, body);
+  };
+  const results = await apply(base({ ...w, makeClient }, [t('a', 1), t('b', 2)]));
+  assert.deepEqual(w.synced, ['sirloinbh/a', 'sirloinbh/b']);
+  assert.equal(results.find((r) => r.target === 'sirloinbh/a').checks, 'green');
+  assert.ok(paths.includes('/repos/sirloinbh/a/commits/abc/check-runs?per_page=100'), 'reads the commit, not the branch');
+});
+
+test('a sync PR closed without a merge holds the later waves, also with green checks', async () => {
+  const w = world({ pulls: { 'sirloinbh/a': [{ state: 'closed', merged: false }] } });
+  await apply(base(w, [t('a', 1), t('b', 2)]));
+  assert.deepEqual(w.synced, ['sirloinbh/a']);
+  assert.match(w.comments[0], /closed without merging/);
+});
+
 test('all_waves syncs everything at once without reading checks', async () => {
   const w = world({ checks: { 'sirloinbh/a': [[run('failure')]] } });
   await apply(base(w, [t('a', 1), t('b', 2), t('c')], { allWaves: true }));
@@ -177,7 +203,7 @@ test('all_waves syncs everything at once without reading checks', async () => {
 
 test('waitForChecks times out when a PR never shows a check and the grace is longer than the deadline', async () => {
   let now = 0;
-  const out = await waitForChecks({ api: async () => ({ check_runs: [] }), repo: 'o/r', branch: 'b', required: null, sleep: async (ms) => { now += ms; }, now: () => now, deadline: 1000, pollMs: 300, noChecksGraceMs: 5000 });
+  const out = await waitForChecks({ api: async () => ({ check_runs: [] }), repo: 'o/r', sha: 'abc', required: null, sleep: async (ms) => { now += ms; }, now: () => now, deadline: 1000, pollMs: 300, noChecksGraceMs: 5000 });
   assert.equal(out.state, 'timeout');
 });
 
