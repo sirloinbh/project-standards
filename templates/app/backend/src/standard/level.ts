@@ -89,6 +89,8 @@ export const levelSetupInput = z
   })
   .superRefine((s, ctx) => {
     if (s.lv1Start <= s.lv0Start) ctx.addIssue({ code: 'custom', path: ['lv1Start'], message: 'Lv1 must start after Lv0.' });
+    // Lv1 to Lv11 are calendar years; levelDates throws on any other day (#1788).
+    if (!s.lv1Start.endsWith('-01-01')) ctx.addIssue({ code: 'custom', path: ['lv1Start'], message: 'Lv1 must start on January 1.' });
     const keys = new Set<string>();
     const ids = new Set<number>();
     for (const [i, m] of s.metrics.entries()) {
@@ -550,7 +552,7 @@ export function registerLevelRoutes(app: Express, pool: Pool) {
 
   app.put('/api/level/setup', async (req, res) => {
     const input = levelSetupInput.parse(req.body);
-    await withTransaction(pool, async (db) => {
+    const view = await withTransaction(pool, async (db) => {
       if (await currentVersion(db)) throw new HttpError(409, 'The plan is fixed. Change it with a target change or a re-plan.');
       await db.query(
         `INSERT INTO goal_settings (id, lv0_start, lv1_start) VALUES (1, $1, $2)
@@ -585,8 +587,10 @@ export function registerLevelRoutes(app: Express, pool: Pool) {
           ],
         );
       }
+      // Read inside the transaction: a setup the page cannot show is not stored (#1788).
+      return readLevelView(db);
     });
-    res.json(await readLevelView(pool));
+    res.json(view);
   });
 
   app.post('/api/level/plan', async (_req, res) => {

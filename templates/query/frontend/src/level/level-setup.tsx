@@ -92,6 +92,13 @@ function planLine(view: LevelView, metric: LevelMetric) {
 
 const targetsLine = (targets: number[], unit: string) => targets.map((t, n) => `Lv${n} ${formatValue(t, unit)}`).join(' · ');
 
+/** The January 1 dates Lv1 can start on: the five years after Lv0 starts, and the chosen one. */
+function lv1Starts(lv0Start: string, chosen: string) {
+  const year = Number(lv0Start.slice(0, 4));
+  const next = year ? Array.from({ length: 5 }, (_, n) => `${year + n + 1}-01-01`) : [];
+  return [...new Set([...next, chosen])].sort();
+}
+
 function MetricFields({ draft, onChange, onRemove, index }: { draft: Draft; onChange: (d: Draft) => void; onRemove: () => void; index: number }) {
   const set = (patch: Partial<Draft>) => onChange({ ...draft, ...patch });
   const id = `metric-${index}`;
@@ -235,7 +242,14 @@ export function LevelSetup({ view }: { view: LevelView }) {
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="level-lv1-start">Lv1 starts on</Label>
-              <DateField id="level-lv1-start" label="Lv1 starts on" value={lv1Start} onValueChange={setLv1Start} />
+              {/* A level is a calendar year, so only January 1 can be chosen (#1788). */}
+              <NativeSelect id="level-lv1-start" value={lv1Start} onChange={(e) => setLv1Start(e.target.value)}>
+                {lv1Starts(lv0Start, lv1Start).map((date) => (
+                  <option key={date} value={date}>
+                    {date}
+                  </option>
+                ))}
+              </NativeSelect>
             </div>
           </div>
           {drafts.map((d, i) => (
