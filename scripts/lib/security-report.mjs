@@ -1,9 +1,12 @@
 // Daily security report (#1611): the open Dependabot, code scanning and secret scanning alerts of every sync target,
 // most severe and oldest first. Pure functions; the CLI is scripts/security-report.mjs.
-// A kind the token cannot read (or a repo where the feature is off) is `null` and shows as "?", never as zero.
+// A repo where the feature is off is OFF and shows as "off"; a kind the token cannot read is `null` and shows as "?". Neither is
+// ever a zero, and a rejected token stops the run (#1812).
 
 export const SEVERITY_ORDER = ['critical', 'high', 'medium', 'low', 'unknown'];
 export const OVERDUE_DAYS = 7;
+/** The feature is not on in this repo, so there is nothing to read. */
+export const OFF = 'off';
 const DAY_MS = 86_400_000;
 const PAGE = 100;
 const MAX_PAGES = 5;
@@ -23,17 +26,26 @@ const normalise = (value) => {
   return SEVERITY_ORDER.includes(level) ? level : 'unknown';
 };
 
-/** Open alerts of one kind in one repo: an array of { kind, repo, number, severity, createdAt, url, title }, or null when unreadable. */
+// The 403 answers for a switched-off feature: "Dependabot alerts are disabled for this repository", "Code scanning is not enabled
+// for this repository", "Advanced Security must be enabled ...". A missing permission reads "Resource not accessible by ...".
+const isOff = (message) => /failed: 403 .*(disabled|not enabled|must be enabled)/is.test(message);
+
+/** GitHub answered 401: the token is wrong or expired, so no repo can be read. */
+export class TokenRejected extends Error {}
+
+/** Open alerts of one kind in one repo: an array of { kind, repo, number, severity, createdAt, url, title }, OFF, or null when unreadable. */
 export async function collectKind(api, repo, spec) {
   const alerts = [];
   for (let page = 1; page <= MAX_PAGES; page++) {
     let batch;
     try {
       batch = await api('GET', `/repos/${repo}/${spec.path}?state=open&per_page=${PAGE}&page=${page}`);
-    } catch {
-      return null;
+    } catch (error) {
+      if (/failed: 401\b/.test(error.message)) throw new TokenRejected('the token was rejected (401)');
+      return isOff(error.message) ? OFF : null;
     }
-    if (!Array.isArray(batch)) return null; // 404 (feature off) or an unreadable answer
+    if (batch === null) return OFF; // the client answers null for a 404
+    if (!Array.isArray(batch)) return null;
     alerts.push(...batch);
     if (batch.length < PAGE) break;
   }
@@ -57,6 +69,9 @@ export async function collectAll(api, repos, mapLimit) {
   });
 }
 
+/** The labels of the kinds that no repo gave an answer for. A token without access gets a 404 everywhere, which looks like OFF in a single repo. */
+export const unreadKinds = (collected) => KINDS.filter((k) => !collected.some((r) => Array.isArray(r.results[k.kind]))).map((k) => k.label);
+
 const rank = (alert) => SEVERITY_ORDER.indexOf(alert.severity);
 
 /** Every alert, most severe first, then oldest first. */
@@ -73,26 +88,29 @@ const cell = (value) => String(value ?? '').replace(/\\/g, '\\\\').replace(/\|/g
 
 /** The markdown report. `collected` is the output of collectAll. */
 export function renderReport(collected, now = new Date()) {
-  const alerts = sortAlerts(collected.flatMap((r) => Object.values(r.results).flatMap((v) => v ?? [])));
+  const alerts = sortAlerts(collected.flatMap((r) => Object.values(r.results).flatMap((v) => (Array.isArray(v) ? v : []))));
   const overdue = overdueCritical(alerts, now);
   const unreadable = collected.flatMap((r) => KINDS.filter((k) => r.results[k.kind] === null).map((k) => `${r.repo} (${k.label})`));
+  const unread = unreadKinds(collected);
   const lines = [`# Security report ${now.toISOString().slice(0, 10)}`, ''];
   const bySeverity = SEVERITY_ORDER.map((s) => `${s}: ${alerts.filter((a) => a.severity === s).length}`).join(', ');
-  lines.push(`${alerts.length} open alerts in ${collected.length} repos (${bySeverity}).`, '');
+  if (unread.length) lines.push(`**Not read in any repo: ${unread.join(', ')}.** Check the permissions and the expiry date of SECURITY_ALERTS_TOKEN.`, '');
+  if (alerts.length || !(unreadable.length || unread.length)) lines.push(`${alerts.length} open alerts in ${collected.length} repos (${bySeverity}).${unreadable.length ? ' Some sources could not be read, see the end.' : ''}`, '');
+  else lines.push('No open alerts in the sources that could be read. Some could not be read.', '');
   if (overdue.length) lines.push(`**${overdue.length} critical alert(s) open for more than ${OVERDUE_DAYS} days:** ${overdue.map((a) => `${a.repo}#${a.number}`).join(', ')}`, '');
   lines.push('## Per repo', '', '| Repo | Dependabot | Code scanning | Secret scanning |', '|---|---|---|---|');
   for (const r of collected) {
-    const count = (kind) => (r.results[kind] === null ? '?' : String(r.results[kind].length));
+    const count = (kind) => (r.results[kind] === null ? '?' : r.results[kind] === OFF ? OFF : String(r.results[kind].length));
     lines.push(`| ${r.repo} | ${count('dependabot')} | ${count('code-scanning')} | ${count('secret-scanning')} |`);
   }
   lines.push('', '## Open alerts, most severe and oldest first', '');
-  if (alerts.length === 0) lines.push('None.');
+  if (alerts.length === 0) lines.push(unreadable.length || unread.length ? 'None in the sources that could be read.' : 'None.');
   else {
     lines.push('| Severity | Repo | Kind | Alert | Age (days) |', '|---|---|---|---|---|');
     for (const a of alerts) lines.push(`| ${a.severity} | ${a.repo} | ${a.kind} | [#${a.number} ${cell(a.title)}](${a.url}) | ${ageDays(a, now)} |`);
   }
-  if (unreadable.length) lines.push('', '## Not readable', '', `"?" above means the token cannot read these, or the feature is off: ${unreadable.join(', ')}.`);
-  return { markdown: `${lines.join('\n')}\n`, alerts, overdue, unreadable };
+  if (unreadable.length) lines.push('', '## Not readable', '', `"?" above means the token cannot read these: ${unreadable.join(', ')}.`);
+  return { markdown: `${lines.join('\n')}\n`, alerts, overdue, unreadable, unread };
 }
 
 export const REPORT_TITLE = 'Daily security report';
