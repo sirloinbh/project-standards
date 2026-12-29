@@ -170,14 +170,38 @@ test('bootstrap-env.sh creates a private .env from the registry, with a new pass
   }
 });
 
-test('the bootstrap script writes the .env and refuses nothing when run in a fresh checkout', { skip: !has('bash') || !has('openssl') }, () => {
+/** Runs the bootstrap script of an app in a fresh folder. */
+function bootstrap(app, ownerId = '') {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bootstrap-'));
   fs.mkdirSync(path.join(dir, 'deploy'));
-  fs.writeFileSync(path.join(dir, 'deploy/bootstrap-env.sh'), rendered['study-log']['deploy/bootstrap-env.sh']);
-  const run = spawnSync('bash', ['deploy/bootstrap-env.sh'], { cwd: dir, encoding: 'utf8' });
+  fs.writeFileSync(path.join(dir, 'deploy/bootstrap-env.sh'), rendered[app]['deploy/bootstrap-env.sh']);
+  const run = spawnSync('bash', ['deploy/bootstrap-env.sh'], { cwd: dir, encoding: 'utf8', env: { ...process.env, OWNER_USER_ID: ownerId } });
+  return { dir, run };
+}
+
+test('the first deploy of an app with per-user data names the missing OWNER_USER_ID and creates nothing (#1906)', { skip: !has('bash') || !has('openssl') }, () => {
+  for (const id of ['', 'two words', 'x\nPOSTGRES_USER=y']) {
+    const { dir, run } = bootstrap('study-log', id);
+    assert.equal(run.status, 1, JSON.stringify(id));
+    assert.match(run.stderr, /OWNER_USER_ID is missing or not an id/);
+    assert.match(run.stderr, /cd \/opt\/study-log && OWNER_USER_ID=<id> bash deploy\/remote-deploy\.sh deploy origin\/main/);
+    assert.equal(fs.existsSync(path.join(dir, '.env')), false, 'the next try must start fresh');
+    fs.rmSync(dir, { recursive: true });
+  }
+  // An app without per-user data starts without it.
+  assert.ok(!project('news-digest').features.userData);
+  const { dir, run } = bootstrap('news-digest');
+  assert.equal(run.status, 0, run.stderr);
+  assert.doesNotMatch(fs.readFileSync(path.join(dir, '.env'), 'utf8'), /OWNER_USER_ID/);
+  fs.rmSync(dir, { recursive: true });
+});
+
+test('the bootstrap script writes the .env in a fresh checkout', { skip: !has('bash') || !has('openssl') }, () => {
+  const { dir, run } = bootstrap('study-log', 'aB3-owner');
   assert.equal(run.status, 0, run.stderr);
   const env = Object.fromEntries(fs.readFileSync(path.join(dir, '.env'), 'utf8').trim().split('\n').map((l) => l.split(/=(.*)/s).slice(0, 2)));
-  assert.deepEqual(Object.keys(env), ['POSTGRES_DB', 'POSTGRES_USER', 'POSTGRES_PASSWORD', 'WEB_BIND', 'WEB_PORT']);
+  assert.deepEqual(Object.keys(env), ['POSTGRES_DB', 'POSTGRES_USER', 'POSTGRES_PASSWORD', 'WEB_BIND', 'WEB_PORT', 'OWNER_USER_ID']);
+  assert.equal(env.OWNER_USER_ID, 'aB3-owner');
   assert.match(env.POSTGRES_PASSWORD, /^[0-9a-f]{48}$/);
   fs.rmSync(dir, { recursive: true });
 });
