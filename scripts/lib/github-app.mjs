@@ -20,6 +20,8 @@ const MAX_RETRIES = 3;
 const MAX_WAIT_MS = 15 * 60_000;
 // A request that gets no answer within this time is cancelled (#1032); a stalled connection would otherwise hold the job until the 6-hour limit.
 export const REQUEST_TIMEOUT_MS = 30_000;
+// A repository archive is one large answer, so it gets more time (#1799).
+export const ARCHIVE_TIMEOUT_MS = 120_000;
 const SERVER_ERROR_BACKOFF_MS = 1000;
 const sleepFor = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -56,12 +58,14 @@ export function retryDelay(response, message, attempt, now = Date.now()) {
  * Calls the GitHub REST API. Error messages include status and path, never the token. Every request times out after
  * `timeoutMs`. A GET that fails with a 5xx answer or a network error or timeout is retried after 1 s, 2 s, 4 s (#1032);
  * a write is never retried that way, because it may already have been applied.
+ * `api.archive(path)` downloads a binary answer (a repository tarball) as a Buffer. `onRequest` is called once per request sent.
  */
-export function createClient({ token, fetchImpl = fetch, baseUrl = 'https://api.github.com', sleep = sleepFor, maxRetries = MAX_RETRIES, timeoutMs = REQUEST_TIMEOUT_MS }) {
-  return async function api(method, path, body) {
+export function createClient({ token, fetchImpl = fetch, baseUrl = 'https://api.github.com', sleep = sleepFor, maxRetries = MAX_RETRIES, timeoutMs = REQUEST_TIMEOUT_MS, onRequest = () => {} }) {
+  async function send(method, path, body, { binary = false, timeout = timeoutMs } = {}) {
     for (let attempt = 0; ; attempt++) {
       let response;
       let text;
+      onRequest();
       try {
         response = await fetchImpl(`${baseUrl}${path}`, {
           method,
@@ -73,12 +77,13 @@ export function createClient({ token, fetchImpl = fetch, baseUrl = 'https://api.
             ...(body ? { 'Content-Type': 'application/json' } : {}),
           },
           body: body ? JSON.stringify(body) : undefined,
-          signal: AbortSignal.timeout(timeoutMs),
+          signal: AbortSignal.timeout(timeout),
         });
         if (response.status === 404 && method === 'GET') return null;
+        if (binary && response.ok) return Buffer.from(await response.arrayBuffer());
         text = await response.text();
       } catch (error) {
-        const reason = error?.name === 'TimeoutError' ? `no answer within ${Math.round(timeoutMs / 1000)}s` : (error?.cause?.code ?? error?.message ?? String(error));
+        const reason = error?.name === 'TimeoutError' ? `no answer within ${Math.round(timeout / 1000)}s` : (error?.cause?.code ?? error?.message ?? String(error));
         if (method === 'GET' && attempt < maxRetries) {
           const wait = SERVER_ERROR_BACKOFF_MS * 2 ** attempt;
           console.warn(`GitHub API ${method} ${path}: ${reason}, retrying in ${wait / 1000}s`);
@@ -106,7 +111,10 @@ export function createClient({ token, fetchImpl = fetch, baseUrl = 'https://api.
       }
       throw new Error(`GitHub API ${method} ${path} failed: ${response.status} ${message}`);
     }
-  };
+  }
+  const api = (method, path, body) => send(method, path, body);
+  api.archive = (path) => send('GET', path, undefined, { binary: true, timeout: Math.max(timeoutMs, ARCHIVE_TIMEOUT_MS) });
+  return api;
 }
 
 function parseBody(method, text) {

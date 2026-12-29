@@ -170,9 +170,9 @@ test('Korean-text check counts markdown files and comment lines, and skips allow
 test('the report shows Korean text as a warning, not a failure (#493)', async () => {
   const { koreanCell } = await import('../lib/compliance.mjs');
   assert.equal(koreanCell(null), '—');
-  assert.equal(koreanCell({ markdownFiles: 0, commentLines: 0, files: [], partial: false }), '✓');
-  assert.equal(koreanCell({ markdownFiles: 2, commentLines: 7, files: ['a.md'], partial: true }), '△ 2 md, 7 comments (partial scan)');
-  const korean = { markdownFiles: 1, commentLines: 0, files: ['README.md'], partial: false };
+  assert.equal(koreanCell({ markdownFiles: 0, commentLines: 0, files: [] }), '✓');
+  assert.equal(koreanCell({ markdownFiles: 2, commentLines: 7, files: ['a.md'] }), '△ 2 md, 7 comments');
+  const korean = { markdownFiles: 1, commentLines: 0, files: ['README.md'] };
   const status = { ...repoStatus({ target: studyTarget, project: study, read: () => null }), korean };
   const report = renderCompliance([status], meta);
   assert.match(report, /\| Korean text \|/);

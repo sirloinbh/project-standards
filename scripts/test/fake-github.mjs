@@ -1,8 +1,24 @@
 // In-memory stand-in for the parts of the GitHub REST API the sync uses (no network in tests).
+import zlib from 'node:zlib';
 import { gitBlobSha } from '../lib/sync-pr.mjs';
 
 let counter = 0;
 const newSha = (prefix) => `${prefix}${String(++counter).padStart(40 - prefix.length, '0')}`;
+
+/** A gzipped tar like GitHub's repository archive: [{ name, text, type, prefix }] under one top folder. */
+export function tarGz(entries, top = 'o-r-abc1234/') {
+  const blocks = entries.flatMap(({ name, text = '', type = '0', prefix = '' }) => {
+    const body = Buffer.from(text, 'utf8');
+    const header = Buffer.alloc(512);
+    header.write(type === '0' && !prefix ? top + name : name, 0, 100, 'utf8');
+    header.write(`${body.length.toString(8).padStart(11, '0')}\0`, 124);
+    header.write(type, 156);
+    header.write('ustar\0', 257);
+    header.write(prefix, 345, 155, 'utf8');
+    return [header, body, Buffer.alloc((512 - (body.length % 512)) % 512)];
+  });
+  return zlib.gzipSync(Buffer.concat([...blocks, Buffer.alloc(1024)]));
+}
 
 export function fakeRepo(fullName, files, { labels: initialLabels = [] } = {}) {
   const labels = initialLabels.map((l) => ({ ...l }));
@@ -105,6 +121,12 @@ export function fakeRepo(fullName, files, { labels: initialLabels = [] } = {}) {
     }
     throw new Error(`fake GitHub has no route for ${method} ${path}`);
   }
+
+  api.archive = async (path) => {
+    calls.push(`GET ${path}`);
+    const m = /\/tarball\/(\w+)$/.exec(path);
+    return tarGz([...trees.get(commits.get(m[1]).tree)].map(([name, sha]) => ({ name, text: blobs.get(sha) })));
+  };
 
   // Reads the files of a branch as { path: text }.
   const filesAt = (branch) => {

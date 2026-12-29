@@ -1,4 +1,6 @@
 // Reads files of a repository's default branch through the GitHub API (no clone).
+import { readTarGz } from './tar.mjs';
+
 export async function openRemote(api, repo) {
   const path = `/repos/${repo}`;
   const info = await api('GET', path);
@@ -15,6 +17,12 @@ export async function openRemote(api, repo) {
     }
     return cache.get(file);
   };
+  /** Downloads every file with one request (#1799), so later `fetchText` calls send nothing. */
+  const fetchArchive = async () => {
+    const archive = await api.archive(`${path}/tarball/${ref.object.sha}`);
+    if (!archive) throw new Error(`${repo}: the archive of ${ref.object.sha.slice(0, 7)} was not found`);
+    for (const [file, body] of readTarGz(archive)) if (blobs.has(file)) cache.set(file, body.toString('utf8'));
+  };
   return {
     defaultBranch: info.default_branch,
     baseSha: ref.object.sha,
@@ -22,6 +30,7 @@ export async function openRemote(api, repo) {
     has: (file) => blobs.has(file),
     /** Every file path of the default branch. */
     paths: () => [...blobs.keys()],
+    fetchArchive,
     fetchText,
     /** Synchronous read of files fetched before. */
     read: (file) => cache.get(file) ?? null,

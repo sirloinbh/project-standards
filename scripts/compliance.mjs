@@ -52,9 +52,6 @@ const RATE_LIMITED = /\b(403|429)\b.*rate limit/i;
 /** Repositories whose status was lost to a rate limit; the report is not published while any remain. */
 export const rateLimitedRepos = (statuses) => statuses.filter((s) => s.rateLimited).map((s) => s.repo);
 
-// A remote scan reads one blob per file, so it is capped to stay inside the API rate limit (#464).
-export const KOREAN_SCAN_CAP = 100;
-
 /** Every file path under dir, skipping directories the Korean-text check never reads. */
 function walk(dir, rel = '') {
   const out = [];
@@ -100,14 +97,15 @@ export async function remoteStatuses({ data, getClient, now = new Date(), pendin
     try {
       const api = await getClient(target.repo);
       const repo = await openRemote(api, target.repo);
+      // One archive instead of one request per file: 8,000 files a run are above the App's hourly limit (#1799).
+      await repo.fetchArchive();
       await repo.fetchText(MANIFEST_PATH);
       const manifest = repo.read(MANIFEST_PATH) ? JSON.parse(repo.read(MANIFEST_PATH)) : { files: {} };
       await mapLimit([...Object.keys(manifest.files ?? {}), '.env.example', 'package.json'], repo.fetchText);
       const pulls = await api('GET', `/repos/${target.repo}/pulls?state=open&per_page=100`);
-      const candidates = scannable(repo.paths());
-      const picked = candidates.slice(0, KOREAN_SCAN_CAP);
+      const picked = scannable(repo.paths());
       await mapLimit(picked, repo.fetchText);
-      const korean = koreanStats(picked.map((p) => ({ path: p, text: repo.read(p) ?? '' })), { partial: candidates.length > picked.length });
+      const korean = koreanStats(picked.map((p) => ({ path: p, text: repo.read(p) ?? '' })));
       // The security baseline (#1613) reads the app file, the nginx file, the migrations and the cross-user test files.
       await mapLimit(securityFiles(repo.paths()), repo.fetchText);
       if (target.repo === 'sirloinbh/shared-auth') await repo.fetchText(APPS_PATH);
@@ -238,7 +236,9 @@ if (isMain) {
   };
   if (args.includes('--apply')) {
     const credentials = { appId: process.env.SYNC_APP_ID, privateKey: process.env.SYNC_APP_PRIVATE_KEY };
-    const getClient = async (repo) => createClient({ token: (await getInstallationToken({ ...credentials, repo })).token });
+    let requests = 0;
+    process.on('exit', () => console.log(`compliance: ${requests} API requests sent with the App's installation tokens`)); // the limit is about 5,000 an hour
+    const getClient = async (repo) => createClient({ token: (await getInstallationToken({ ...credentials, repo })).token, onRequest: () => requests++ });
     remoteStatuses({ data, getClient, now, pendingOf: pendingReader({ data, centralSha, now }) })
       .then(async (statuses) => {
         await closeFinished({ statuses, getClient });
