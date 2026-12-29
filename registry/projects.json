@@ -30,7 +30,9 @@
       },
       "service": {
         "domain": null,
-        "subdomain": "workout-memo"
+        "subdomain": "workout-memo",
+        "apiBodyMb": 3,
+        "largeBodies": [{ "path": "/api/backup/preview", "mb": 11 }, { "path": "/api/backup/restore", "mb": 11 }]
       },
       "aws": {
         "prefix": null
@@ -246,6 +248,7 @@
       "service": {
         "domain": null,
         "subdomain": "life-journal",
+        "largeBodies": [{ "path": "/api/restore", "mb": 100 }],
         "apiBodyMb": 6
       },
       "aws": {
@@ -317,6 +320,8 @@
       "service": {
         "domain": null,
         "subdomain": "money-ledger",
+        "apiBodyMb": 9,
+        "largeBodies": [{ "path": "/api/backup/restore", "mb": 100 }],
         "publicOrigin": { "port": 8443, "path": "/kakao/skill", "method": "POST" }
       },
       "aws": {
@@ -464,7 +469,8 @@
       },
       "service": {
         "domain": null,
-        "subdomain": "plan-routine"
+        "subdomain": "plan-routine",
+        "largeBodies": [{ "path": "/api/export/import", "mb": 50 }]
       },
       "aws": {
         "prefix": null
@@ -537,6 +543,8 @@
       "service": {
         "domain": null,
         "subdomain": "dev-career-portfolio",
+        "apiBodyMb": 6,
+        "largeBodies": [{ "path": "/api/data/import", "mb": 100 }],
         "secretPaths": ["/api/share/:token", "/share/:token"]
       },
       "aws": {
@@ -604,7 +612,8 @@
       },
       "service": {
         "domain": null,
-        "subdomain": "mock-trading"
+        "subdomain": "mock-trading",
+        "largeBodies": [{ "path": "/api/backup/restore", "mb": 30 }]
       },
       "aws": {
         "prefix": null

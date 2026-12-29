@@ -67,7 +67,8 @@ test('nginx answers to the app subdomain and limits by the client IP the proxy f
 test('nginx keeps the 1m body limit for /api/ unless the app sets service.apiBodyMb (#589)', () => {
   const limit = (conf) => conf.match(/location \/api\/ \{([\s\S]*?)\n {2}\}/)[1].match(/client_max_body_size (\S+);/)?.[1];
   assert.equal(limit(study['frontend/nginx.conf']), '21m');
-  assert.equal(limit(workout['frontend/nginx.conf']), '1m');
+  assert.equal(limit(workout['frontend/nginx.conf']), '3m');
+  assert.equal(limit(render('home')['frontend/nginx.conf']), '1m');
 });
 
 test('nginx waits up to 300 s for a slow API call on /api/ only (#1011)', () => {
@@ -75,7 +76,8 @@ test('nginx waits up to 300 s for a slow API call on /api/ only (#1011)', () => 
     const api = conf.match(/location \/api\/ \{([\s\S]*?)\n {2}\}/)[1];
     assert.match(api, /proxy_read_timeout 300s;/);
     assert.match(api, /proxy_send_timeout 300s;/);
-    assert.doesNotMatch(conf.replace(api, ''), /proxy_(read|send)_timeout/, 'static files keep the default');
+    // The paths of service.largeBodies are /api/ paths too (large-bodies.test.mjs).
+    assert.doesNotMatch(conf.replace(api, '').replace(/ {2}location = \/api\/\S+ \{[\s\S]*?\n {2}\}/g, ''), /proxy_(read|send)_timeout/, 'static files keep the default');
   }
 });
 
