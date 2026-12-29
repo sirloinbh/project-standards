@@ -40,6 +40,7 @@ The design-system components (`frontend/src/components/goal-level/`) and the pac
 ## How it works
 
 - **Setup (Lv0):** `PUT /api/level/setup` saves the dates and metrics while the plan is not fixed. Lv0 results are recorded with `POST /api/level/results` at level 0. `POST /api/level/plan` fixes version 1; a curve metric without a baseline takes its latest Lv0 result.
+- **Metric ids:** each metric is saved with its id, so a changed key keeps its results. A save that would delete a metric with recorded results answers 409 with the count until `confirmRemoved` names the metric's id; the page asks first (#1786).
 - **After fixing:** setup is closed (409). A target change (`POST /api/level/targets`) and a re-plan (`POST /api/level/replan`, from the metric's latest result) each save a new plan version and one `plan_revisions` row with the reason. Old versions stay.
 - **Status:** `GET /api/level` computes every rate and status from the current plan on each read; nothing computed is stored. A level is rated only when each curve and hold metric has a result at it, and its rate is the lowest metric rate.
 - **Milestones:** items are defined per metric with a level; checking one records a result with its `itemKey`, and unchecking deletes it.
