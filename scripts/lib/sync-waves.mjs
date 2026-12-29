@@ -4,10 +4,9 @@
 export const DEFAULT_WAIT = {
   timeoutMs: 20 * 60_000, // per wave
   pollMs: 30_000,
-  noChecksGraceMs: 3 * 60_000, // a repo whose PR shows no check run at all is treated as green after this long
+  noChecksGraceMs: 3 * 60_000, // a target marked `noCi` is treated as green when its PR shows no check run after this long
 };
 
-const BAD = new Set(['failure', 'cancelled', 'timed_out', 'action_required', 'startup_failure', 'stale']);
 const GOOD = new Set(['success', 'neutral', 'skipped']);
 
 /** The wave number of a target; `Infinity` when it has none (the last wave). */
@@ -26,25 +25,63 @@ export function groupWaves(targets) {
     .map((wave) => ({ wave, label: Number.isFinite(wave) ? String(wave) : 'last', targets: byWave.get(wave) }));
 }
 
-/** Classifies a list of check runs: 'red' (one failed), 'pending' (some not done, or none yet), 'green', or 'none'. */
-export function classifyChecks(runs) {
-  if (!runs.length) return 'none';
-  if (runs.some((r) => r.status === 'completed' && BAD.has(r.conclusion))) return 'red';
-  if (runs.some((r) => r.status !== 'completed')) return 'pending';
-  return runs.every((r) => GOOD.has(r.conclusion)) ? 'green' : 'red';
+/**
+ * The checks that must succeed on a target's sync PR (#1779): its own `requiredChecks`, else its profile's. null for a
+ * target marked `noCi`. A target with neither is a configuration error, so a repo is never taken as green by mistake.
+ */
+export function requiredChecksOf(sync, target) {
+  if (target.noCi) return null;
+  const required = target.requiredChecks ?? sync.profiles[target.profile]?.requiredChecks;
+  if (!required?.length) throw new Error(`sync target ${target.repo}: no requiredChecks in the target or its profile, and no noCi mark`);
+  return required;
+}
+
+/** A check run is named after its job: `verify`, `ci / verify` in a repo that calls the reusable workflow, or `test (node 24)` in a matrix. */
+const jobOf = (name) => name.split(' / ').at(-1).replace(/ \(.*\)$/, '');
+
+/** The required checks that have no run that succeeded, or that have one that did not. A skipped job counts as not succeeded. */
+export function missingChecks(runs, required) {
+  return (required ?? []).filter((name) => {
+    const own = runs.filter((r) => jobOf(r.name) === name);
+    // A repo may run the workflow twice for one commit (push and pull request); every one of them must succeed.
+    return !own.length || own.some((r) => r.status !== 'completed' || r.conclusion !== 'success');
+  });
+}
+
+/** Classifies a list of check runs: 'red' (one failed), 'pending' (some not done, or a required one has not succeeded), 'green', or 'none'. */
+export function classifyChecks(runs, required = null) {
+  if (runs.some((r) => r.status === 'completed' && !GOOD.has(r.conclusion))) return 'red';
+  if (missingChecks(runs, required).length || runs.some((r) => r.status !== 'completed')) return 'pending';
+  return runs.length ? 'green' : 'none';
+}
+
+// A workflow file that cannot be loaded creates no check run, only a workflow run that failed at startup. Reading those
+// needs the App's "Actions: Read"; without it this finds nothing and the wait ends in a timeout, which holds the wave too.
+async function startupFailure({ api, repo, branch }) {
+  try {
+    const head = await api('GET', `/repos/${repo}/commits/${encodeURIComponent(branch).replaceAll('%2F', '/')}`);
+    if (!head?.sha) return null;
+    const answer = await api('GET', `/repos/${repo}/actions/runs?head_sha=${head.sha}&event=pull_request&per_page=100`);
+    return (answer?.workflow_runs ?? []).find((r) => r.conclusion === 'startup_failure')?.name ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /**
- * Polls the check runs of `branch` in `repo` until they are green or red, or `deadline` passes.
+ * Polls the check runs of `branch` in `repo` until they are green or red, or `deadline` passes. `required` lists the
+ * jobs that must succeed (requiredChecksOf); null is a repo without CI, the only case where no check at all is green.
  * Returns { state: 'green' | 'red' | 'timeout', detail }. Needs the App's "Checks: Read" permission.
  */
-export async function waitForChecks({ api, repo, branch, sleep, now = Date.now, deadline, pollMs = DEFAULT_WAIT.pollMs, noChecksGraceMs = DEFAULT_WAIT.noChecksGraceMs, log = () => {} }) {
+export async function waitForChecks({ api, repo, branch, required, sleep, now = Date.now, deadline, pollMs = DEFAULT_WAIT.pollMs, noChecksGraceMs = DEFAULT_WAIT.noChecksGraceMs, log = () => {} }) {
+  if (required === undefined) throw new Error(`${repo}: waitForChecks needs the required checks`);
   const started = now();
   for (;;) {
     const answer = await api('GET', `/repos/${repo}/commits/${encodeURIComponent(branch).replaceAll('%2F', '/')}/check-runs?per_page=100`);
     if (!answer) throw new Error(`${repo}: check runs of ${branch} not found`);
     const runs = answer.check_runs ?? [];
-    const state = classifyChecks(runs);
+    const state = classifyChecks(runs, required);
+    const missing = missingChecks(runs, required);
     if (state === 'red') {
       const failed = runs.filter((r) => r.status === 'completed' && !GOOD.has(r.conclusion)).map((r) => r.name);
       return { state: 'red', detail: `failed: ${failed.join(', ')}` };
@@ -54,7 +91,14 @@ export async function waitForChecks({ api, repo, branch, sleep, now = Date.now, 
       log(`${repo}: no check run appeared within ${Math.round(noChecksGraceMs / 1000)}s; treated as green`);
       return { state: 'green', detail: 'no checks' };
     }
-    if (now() + pollMs > deadline) return { state: 'timeout', detail: state === 'none' ? 'no check run yet' : `${runs.filter((r) => r.status !== 'completed').length} check(s) still running` };
+    if (missing.length && runs.every((r) => r.status === 'completed')) {
+      const workflow = await startupFailure({ api, repo, branch });
+      if (workflow) return { state: 'red', detail: `the workflow ${workflow} failed to start` };
+    }
+    if (now() + pollMs > deadline) {
+      const running = runs.filter((r) => r.status !== 'completed').length;
+      return { state: 'timeout', detail: running ? `${running} check(s) still running` : missing.length ? `required check(s) without a success: ${missing.join(', ')}` : 'no check run yet' };
+    }
     await sleep(pollMs);
   }
 }

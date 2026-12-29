@@ -10,7 +10,7 @@ Every central merge opens or updates a sync PR (`chore/standards-sync-*`) in eac
 
 ## Decision
 
-1. **Mechanism (b):** `scripts/sync.mjs` merges the sync PR itself with the sync App token (merge commit, `sha` pinned to the head it checked) after `waitForChecks` reports green. GitHub's native auto-merge is not used, so no repo setting changes are needed.
+1. **Mechanism (b):** `scripts/sync.mjs` merges the sync PR itself with the sync App token (merge commit, `sha` pinned to the head it checked) after `waitForChecks` reports green, which needs a success of every job in the target's `requiredChecks` (#1779). GitHub's native auto-merge is not used, so no repo setting changes are needed.
 2. **Opt-in per target:** `"autoMergeSync": true` in `sync.config.json` (schema-validated). Set on exactly the 4 repos above. `shared-ai` and the 8 apps never opt in: a merge there can deploy.
 3. **Skips (the PR stays open for the agent, with a `::warning::`):** a commit on the branch that does not start with `chore: sync central standards (project-standards@` (#114, #367); an item under "Check before merging" in the PR body; red, timed-out, or unreadable CI; a PR that is not open; a merge GitHub refuses.
 4. **Rules:** std-backlog, std-code-review, `docs/git-conventions.md`, and `AGENTS.md` name these 4 repos as the only exception to "no auto-merge".
