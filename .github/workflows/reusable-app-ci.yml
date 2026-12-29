@@ -77,6 +77,7 @@ jobs:
   # protection is not left waiting. Pushes to main always run everything.
   changes:
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     outputs:
       docs_only: ${{ steps.docs.outputs.docs_only }}
     steps:
@@ -96,6 +97,7 @@ jobs:
 
   verify:
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     services:
       postgres:
         image: ${{ inputs.postgres-image }}
@@ -227,6 +229,7 @@ jobs:
     # !cancelled() keeps the job running when the changes job failed, so a failure there cannot turn into a skipped (passing) check.
     if: ${{ !cancelled() && inputs.e2e && !inputs.e2e-visual && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     services:
       postgres:
         image: ${{ inputs.postgres-image }}
@@ -256,6 +259,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && inputs.e2e && inputs.e2e-visual && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     container:
       image: ${{ inputs.playwright-image }}
       options: --ipc=host
@@ -303,6 +307,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The package auth token is passed only as a BuildKit secret. It does not stay in image layers.
@@ -317,6 +322,7 @@ jobs:
     needs: [changes, docker-build]
     if: ${{ !cancelled() && needs.docker-build.result == 'success' && inputs.push-images && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: write
