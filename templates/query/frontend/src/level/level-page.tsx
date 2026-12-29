@@ -3,7 +3,7 @@
 //
 //   <Route path="/level" element={<LevelPage goal="Strength and running" />} />
 import { levelBlocks } from '@sirloinbh/goal-levels';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, Fragment, useState } from 'react';
 
 import { BusyButton } from '../components/busy-button/busy-button';
 import { LevelCard } from '../components/goal-level/level-card';
@@ -420,9 +420,12 @@ function Overview({ view, goal }: { view: LevelView; goal: string }) {
           {metric.kind === 'milestone' ? (
             <MilestoneItems view={view} metric={metric} />
           ) : (
-            <ResultForm key={metric.id} view={view} metric={metric} />
+            // One key for both: two siblings with the same key would leave the first one behind when the metric changes.
+            <Fragment key={metric.id}>
+              <ResultForm view={view} metric={metric} />
+              <RecordedResults view={view} metric={metric} />
+            </Fragment>
           )}
-          {metric.kind !== 'milestone' && <RecordedResults key={metric.id} view={view} metric={metric} />}
         </CardContent>
       </Card>
       <section aria-labelledby="ladder-title" className="flex flex-col gap-3">

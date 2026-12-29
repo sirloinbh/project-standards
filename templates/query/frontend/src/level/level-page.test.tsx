@@ -476,3 +476,60 @@ test('removing a metric in the setup moves focus to the next one, then to "Add a
   press('Remove Lift total');
   expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add a metric' }));
 });
+
+test('a number the setup cannot read is reported and nothing is saved (#1789)', async () => {
+  const fetch = vi.fn((_url: string, _init?: RequestInit) => Promise.resolve(json(draft)));
+  renderPage(fetch);
+  const baseline = await screen.findByRole<HTMLInputElement>('textbox', { name: /^Baseline/ });
+  fireEvent.change(baseline, { target: { value: '1,200' } });
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Fix the plan' }).disabled).toBe(true);
+  expect(fieldMessage(baseline)).toBeUndefined();
+  fireEvent.click(screen.getByRole('button', { name: 'Save setup' }));
+  expect(fieldMessage(baseline)).toBe('Enter a number.');
+  expect(document.activeElement).toBe(baseline);
+  expect(setupBodies(fetch)).toHaveLength(0);
+  // The message goes with the mistake, and an empty baseline is still allowed.
+  fireEvent.change(baseline, { target: { value: '' } });
+  expect(fieldMessage(baseline)).toBeUndefined();
+  fireEvent.change(screen.getByRole('combobox', { name: 'Curve' }), { target: { value: 'table' } });
+  const table = screen.getByRole('textbox', { name: /^12 values/ });
+  fireEvent.change(table, { target: { value: '1, 2, , 4, 5, 6, 7, 8, 9, 10, 11, 12' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save setup' }));
+  expect(fieldMessage(table)).toBe('Enter 12 numbers, separated by commas.');
+  fireEvent.change(table, { target: { value: '1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save setup' }));
+  await waitFor(() => expect(setupBodies(fetch)).toHaveLength(1));
+  expect(setupBodies(fetch)[0]?.metrics[0]).toMatchObject({ baseline: null, table: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] });
+});
+
+test('each milestone line the setup cannot read is named, and a title may contain a bar (#1789)', async () => {
+  const fetch = vi.fn((_url: string, _init?: RequestInit) => Promise.resolve(json(draft)));
+  renderPage(fetch);
+  fireEvent.change(await screen.findByRole('combobox', { name: 'Kind' }), { target: { value: 'milestone' } });
+  const items = screen.getByRole('textbox', { name: /^Items/ });
+  fireEvent.change(items, { target: { value: '1 | first | First | with a bar\n\n2 | second\n12 | third | Third\n3 | Bad Key | Fourth' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save setup' }));
+  expect(fieldMessage(items)).toBe('Line 3: write level | key | title. Line 4: the level is a number from 1 to 11. Line 5: the key uses lowercase letters, digits, - and _.');
+  expect(document.activeElement).toBe(items);
+  expect(setupBodies(fetch)).toHaveLength(0);
+  fireEvent.change(items, { target: { value: '1 | first | First | with a bar\n2 | second | Second' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save setup' }));
+  await waitFor(() => expect(setupBodies(fetch)).toHaveLength(1));
+  expect(setupBodies(fetch)[0]?.metrics[0]).toMatchObject({
+    items: [
+      { level: 1, key: 'first', title: 'First | with a bar' },
+      { level: 2, key: 'second', title: 'Second' },
+    ],
+  });
+});
+
+test('another metric replaces the entry form and the result list of the first one (#1792)', async () => {
+  const run = { ...lift, id: 2, key: 'run', label: 'Run', unit: 'km' };
+  const ladder = fixed.ladder.map((row) => ({ ...row, metrics: [...row.metrics, ...row.metrics.map((m) => ({ ...m, metricId: 2 }))] }));
+  renderPage(vi.fn((_url: string) => Promise.resolve(json({ ...fixed, metrics: [lift, run], ladder }))));
+  await screen.findByRole('form', { name: 'Record a result of Lift total' });
+  fireEvent.click(screen.getByText('Run'));
+  expect(await screen.findByRole('form', { name: 'Record a result of Run' })).toBeTruthy();
+  expect(screen.queryByRole('form', { name: 'Record a result of Lift total' })).toBeNull();
+  expect(screen.getAllByRole('heading', { name: 'Recorded results' })).toHaveLength(1);
+});
