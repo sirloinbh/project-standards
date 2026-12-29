@@ -31,7 +31,7 @@ export function urlBase64ToUint8Array(value: string): Uint8Array<ArrayBuffer> {
 
 // requestJson rejects with the server's message and reports a 401 to the sign-in gate.
 function send<T = unknown>(method: string, path: string, body?: unknown): Promise<T> {
-  return requestJson<T>(path, { method, body, background: true });
+  return requestJson<T>(path, { method, body });
 }
 
 export function pushConfig(): Promise<PushConfig> {
