@@ -6,7 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { checkAll, loadAll } from '../lib/registry.mjs';
 import { CONTRACT_COPIES, packageVars, renderScaffold, RUNBOOKS, writeScaffold } from '../scaffold.mjs';
-import { checkComposeWarnings, checkMemoryLimits, runCheck } from '../standards-check.mjs';
+import { checkComposeWarnings, checkMemoryLimits, pageLanguageProblem, runCheck } from '../standards-check.mjs';
 
 const root = path.join(import.meta.dirname, '..', '..');
 const sha = 'a'.repeat(40);
@@ -51,6 +51,12 @@ test('renders without leftover template variables (GitHub ${{ }} expressions sta
   // .standards/ holds vendored central scripts, copied without rendering; their source mentions {{ }}. The delivered UI kit is plain TSX (JSX style={{ }}).
   for (const { path: file, content } of files.filter((f) => typeof f.content === 'string' && !f.path.startsWith('.standards/') && !f.path.startsWith('frontend/src/components/'))) assert.doesNotMatch(content, /(?<!\$)\{\{/, file);
   assert.ok(!files.some((f) => f.path.endsWith('.tmpl')));
+});
+
+test('a new app declares the language of its English screens (#1804)', () => {
+  const page = files.find((f) => f.path === 'frontend/index.html').content;
+  assert.equal(pageLanguageProblem(page, false), null);
+  assert.match(page, /<html lang="en">/);
 });
 
 test('includes the standard tree, operations docs, managed files and the manifest', () => {

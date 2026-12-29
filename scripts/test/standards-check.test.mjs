@@ -490,6 +490,21 @@ test('a compose file without memory limits is a warning that names the services 
   assert.ok(!result.problems.some((p) => /memory/.test(p.message)));
 });
 
+test('the page language matches the screen text (#1804)', () => {
+  const page = (lang, korean) => check(({ write, read }) => {
+    write('frontend/index.html', `<!doctype html>\n<!-- <html lang="xx"> -->\n<html${lang ? ` lang="${lang}"` : ''}>\n</html>\n`);
+    if (!korean) return;
+    const manifest = JSON.parse(read(MANIFEST_PATH));
+    manifest.registry.koreanUi = true;
+    write(MANIFEST_PATH, JSON.stringify(manifest, null, 2));
+  }).problems.filter((p) => p.group === 'page language').map((p) => p.message);
+  assert.deepEqual(page('en'), []);
+  assert.deepEqual(page('ko', true), []);
+  assert.deepEqual(page('ko'), ['<html> has lang="ko", but the screen text is English: use <html lang="en">']);
+  assert.match(page('en', true)[0], /use <html lang="ko">/);
+  assert.match(page('')[0], /has no lang/);
+});
+
 test('a shared service is warned about a token tag on another service path (#1827)', () => {
   const env = '# @secret @ssm=/sirloinbh/shared-billing/internal-api-token\nBILLING_API_TOKEN=\n# @secret @ssm=/sirloinbh/shared-auth/own\nOWN=\n# @secret @ssm=/sirloinbh/shared/key\nKEY=\n';
   const found = ssmServiceWarnings(parseEnvExample(env), 'shared-auth');
