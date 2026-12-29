@@ -13,7 +13,7 @@ const t = (name, wave) => ({ repo: `sirloinbh/${name}`, profile: 'utility', proj
 const run = (conclusion, status = 'completed', name = 'ci') => ({ name, status, conclusion });
 
 // A fake world: every sync opens a PR; `checks[repo]` is the list of answers to the check-runs call, one per poll (the last one repeats).
-function world({ checks = {}, failSync = [], keep = [] } = {}) {
+function world({ checks = {}, failSync = [], keep = [], withdrawn = false } = {}) {
   const synced = [];
   const comments = [];
   const polls = {};
@@ -31,7 +31,7 @@ function world({ checks = {}, failSync = [], keep = [] } = {}) {
   const syncTargetFn = async ({ target }) => {
     if (failSync.includes(target.repo)) throw new Error('boom');
     synced.push(target.repo);
-    if (keep.includes(target.repo)) return { status: 'kept', pr: `https://x/${target.repo}`, branch: 'chore/standards-sync-abc', changes: [], deletions: [] };
+    if (keep.includes(target.repo)) return { status: 'kept', withdrawn, pr: `https://x/${target.repo}`, branch: 'chore/standards-sync-abc', changes: [], deletions: [] };
     return { status: 'opened', pr: `https://x/${target.repo}`, branch: 'chore/standards-sync-abc', changes: [], deletions: [] };
   };
   return { synced, comments, polls, makeClient, syncTargetFn };
@@ -160,6 +160,12 @@ test('a kept PR in the last wave or with all_waves holds nothing', async () => {
     assert.equal(w.synced.length, 2);
     assert.ok(!results.some((r) => r.status === 'held' || r.status === 'failed'));
   }
+});
+
+test('a kept PR whose change was withdrawn does not hold the later waves (#1808)', async () => {
+  const w = world({ keep: ['sirloinbh/a'], withdrawn: true });
+  await apply(base(w, [t('a', 1), t('b', 2)]));
+  assert.deepEqual(w.synced, ['sirloinbh/a', 'sirloinbh/b']);
 });
 
 test('all_waves syncs everything at once without reading checks', async () => {

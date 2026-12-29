@@ -138,6 +138,34 @@ test('after the PR is merged, a central commit that changes no synced file propo
   assert.equal(JSON.parse(repo.filesAt(third.branch)[MANIFEST_PATH]).centralSha, SHA2);
 });
 
+// A central change that opened a PR and was then reverted: main matches the standards again, the PR does not (#1808).
+async function withdrawnChange(direct) {
+  const repo = studyRepo();
+  const first = await syncTarget({ root, data, target: studyTarget, centralSha: SHA1, workflowSha: SHA1, api: repo.api });
+  repo.merge(first.branch);
+  const { branch } = await syncTarget({ root, data, target: studyTarget, centralSha: SHA2, workflowSha: SHA2, api: repo.api });
+  if (direct) repo.addCommit(branch, 'chore: update the lockfile (#1)');
+  const result = await syncTarget({ root, data, target: studyTarget, centralSha: 'c'.repeat(40), workflowSha: SHA1, api: repo.api });
+  return { repo, branch, result, pr: repo.pulls.find((p) => p.head.ref === branch) };
+}
+
+test('a reverted central change closes the open sync PR with a comment and deletes its branch (#1808)', async () => {
+  const { repo, branch, result, pr } = await withdrawnChange(false);
+  assert.equal(result.status, 'closed');
+  assert.equal(result.pr, pr.html_url);
+  assert.equal(pr.state, 'closed');
+  assert.match(pr.comments[0], /`ccccccc` no longer proposes this change/);
+  assert.equal(repo.refs.has(`heads/${branch}`), false);
+});
+
+test('a reverted central change keeps a sync PR with a direct commit and warns on it (#1808)', async () => {
+  const { repo, branch, result, pr } = await withdrawnChange(true);
+  assert.deepEqual([result.status, result.withdrawn], ['kept', true]);
+  assert.equal(pr.state, 'open');
+  assert.match(pr.comments[0], /Do not merge it as it is/);
+  assert.ok(repo.refs.has(`heads/${branch}`));
+});
+
 // #234: workout-memo#160 added the common UI files before the registry turned features.ui on,
 // so every file already matched and only the manifest's file list grew.
 test('a manifest that lists new managed files is proposed even when every file already matches', async () => {

@@ -22,6 +22,14 @@ const renderKeptComment = (centralSha, count) => [
   '- If the added commits are not needed, close this PR and run the same workflow.',
 ].join('\n');
 
+const renderWithdrawnComment = (centralSha, direct) => [
+  `Central standards commit \`${centralSha.slice(0, 7)}\` no longer proposes this change: this repo's default branch already matches the standards.`,
+  '',
+  direct
+    ? `- This PR stays open because ${direct} commit(s) were added to it by hand. Do not merge it as it is: it would bring back the withdrawn central change. Move the added commits to a new branch if you need them, then close this PR.`
+    : '- It is closed without merging, and its branch is deleted.',
+].join('\n');
+
 /** Git blob id of a text, so unchanged files are detected without downloading them. */
 export const gitBlobSha = (text) => {
   const body = Buffer.from(text, 'utf8');
@@ -180,7 +188,7 @@ export async function syncTarget({ root, data, target, centralSha, workflowSha =
   const meaningful = changes.filter((c) => c.path !== MANIFEST_PATH);
   const withoutSha = (manifest) => JSON.stringify({ ...manifest, centralSha: null });
   const manifestMoved = withoutSha(previous) !== withoutSha(plan.manifest);
-  if (!meaningful.length && !deletions.length && !manifestMoved) return { status: 'unchanged', changes: [], deletions: [] };
+  const nothingToPropose = !meaningful.length && !deletions.length && !manifestMoved;
 
   const pulls = await api('GET', `${repoPath}/pulls?state=open&per_page=100`);
   const existing = pulls.find((p) => p.head.ref.startsWith(BRANCH_PREFIX) && p.head.repo?.full_name === target.repo);
@@ -189,11 +197,22 @@ export async function syncTarget({ root, data, target, centralSha, workflowSha =
   if (existing) {
     const commits = await api('GET', `${repoPath}/pulls/${existing.number}/commits?per_page=100`);
     const direct = commits.filter((c) => !isBotCommit(c.commit.message));
+    // A central change that was reverted (#1808): the open PR still carries it and could be merged later.
+    if (nothingToPropose) {
+      await api('POST', `${repoPath}/issues/${existing.number}/comments`, { body: renderWithdrawnComment(centralSha, direct.length) });
+      const withdrawn = { pr: existing.html_url, branch: existing.head.ref, withdrawn: true, changes: [], deletions: [] };
+      if (direct.length) return { status: 'kept', ...withdrawn };
+      await api('PATCH', `${repoPath}/pulls/${existing.number}`, { state: 'closed' });
+      await api('DELETE', `${repoPath}/git/refs/heads/${existing.head.ref}`);
+      return { status: 'closed', ...withdrawn };
+    }
     if (direct.length) {
       await api('POST', `${repoPath}/issues/${existing.number}/comments`, { body: renderKeptComment(centralSha, direct.length) });
       return { status: 'kept', pr: existing.html_url, branch: existing.head.ref, changes: [], deletions: [] };
     }
   }
+
+  if (nothingToPropose) return { status: 'unchanged', changes: [], deletions: [] };
 
   const newTree = await api('POST', `${repoPath}/git/trees`, {
     base_tree: baseCommit.tree.sha,
