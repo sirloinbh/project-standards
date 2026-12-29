@@ -126,6 +126,7 @@ function cspVars(csp = {}) {
 const apiProxyDirectives = (project) => `    limit_req zone=api burst=40 nodelay;
     limit_req_status 429;
     proxy_pass http://api:${project.ports.api};
+    proxy_set_header Connection "";
     proxy_read_timeout 300s;
     proxy_send_timeout 300s;
     proxy_set_header Host $host;
