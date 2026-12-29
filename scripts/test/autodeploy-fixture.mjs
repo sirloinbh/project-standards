@@ -7,7 +7,9 @@ import path from 'node:path';
 import { has, rendered } from './deploy-helpers.mjs';
 
 const posix = (p) => p.split(path.sep).join('/');
-export const skipAutodeploy = !(has('bash') && has('flock') && has('git') && has('python3')) && 'bash, flock, git or python3 not found';
+// Windows PCs often have only `python`.
+const python = has('python3') ? 'python3' : has('python') ? 'python' : null;
+export const skipAutodeploy = !(has('bash') && has('git') && python) && 'bash, git or python not found';
 
 /** `curl` is the body of the fake curl. run(env) runs the script once; read(name) returns a file of the app folder or null. */
 export function autodeployFixture(curl) {
@@ -32,6 +34,9 @@ export function autodeployFixture(curl) {
   git(work, 'commit', '-q', '-m', 'first');
   git(work, 'push', '-q', 'origin', 'HEAD:main');
   fs.writeFileSync(path.join(bin, 'curl'), `#!/bin/bash\n${curl}\n`, { mode: 0o755 });
+  // The lock is not under test here, and Git Bash on Windows has no flock.
+  fs.writeFileSync(path.join(bin, 'flock'), '#!/bin/bash\nexit 0\n', { mode: 0o755 });
+  if (python !== 'python3') fs.writeFileSync(path.join(bin, 'python3'), `#!/bin/bash\nexec ${python} "$@"\n`, { mode: 0o755 });
   const pathVar = process.platform === 'win32' ? `${posix(bin).replace(/^([A-Za-z]):/, (_, d) => `/${d.toLowerCase()}`)}:$PATH` : `${bin}:$PATH`;
   const script = path.join(dir, 'autodeploy.sh');
   const text = rendered['study-log']['deploy/autodeploy.sh'];
