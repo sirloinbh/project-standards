@@ -33,7 +33,7 @@ usage (2 days): save-workout 12, add-meal 4
 
 1. Put `FEEDBACK_SQL` (and `ACTIVE_USERS_SQL` for active users) into the app's next migration.
 2. In the backend, under the guarded `/api` router: `registerFeedbackRoutes(app, { db: pool })`.
-3. Add the three routes to `docs/api.md` and the OpenAPI operation table, or the contract tests fail.
+3. Add the three routes to `docs/api.md` and the OpenAPI operation table (`...feedbackOperations` from `standard/feedback-operations.ts`), or the contract tests fail.
 4. Show a feedback form (a button that opens a small dialog with a category and a text box) that calls `sendFeedback`, and call `trackAction` after the key actions of the app. The design-system kit has this button as `FeedbackButton` (design-system 1.7.0): pass `sendFeedback` as `onSend`.
 5. Set `"feedback": true` in the app's `features` in `registry/projects.json`.
 
