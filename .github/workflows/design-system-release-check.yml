@@ -68,10 +68,9 @@ jobs:
       - name: Render the release into a clean clone of the app and test its frontend
         env:
           APP: ${{ matrix.app }}
-          # The sync GitHub App clones private app repos (job-hunt), read-only and for the one repo (#1674). The script removes the key from
-          # its environment before the app's own steps run, and masks the token. Empty on forks and local runs: the clone stays anonymous.
-          SYNC_APP_ID: ${{ vars.SYNC_APP_ID }}
-          SYNC_APP_PRIVATE_KEY: ${{ secrets.SYNC_APP_PRIVATE_KEY }}
+          # This job runs app and dependency code, so it never gets the sync App key. The private app (job-hunt) is cloned with a token
+          # that can only read its contents (#1674, docs/user-steps.md step 19). Empty for every other app: those clones are anonymous.
+          APP_READ_TOKEN: ${{ matrix.app == 'job-hunt' && secrets.RELEASE_CHECK_READ_TOKEN || '' }}
         run: node scripts/release-app-check.mjs --app "$APP" --work "$RUNNER_TEMP/apps"
 
   # One stable name for branch protection. It passes when the pin did not change (the jobs above were skipped) and fails when an app failed.

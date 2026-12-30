@@ -371,3 +371,12 @@ Delete the local branches that are already merged. First bring main up to date w
 6. Copy the regenerated proxy files to the server as in "Public URL probe" of `docs/server-proxy.md`, so `public-check.sh` has the issue step. The app and service sync PRs carry the deploy step (merge them as usual).
 7. See it work: for the probe, follow "See it work" in `docs/server-proxy.md` ("Operations token and uptime issues"; one issue opens and then closes). For the deploy, after the next deploy of one app open `https://github.com/sirloinbh/<app>/deployments` and look for a `production` entry with the deployed commit. Leave the result on #1077 and #1087 (no token value). They stay open until both are seen.
 8. Rotation: repeat steps 1 to 4 with `--overwrite`, then revoke the old token. See "Operations token and uptime issues" in `docs/server-proxy.md`.
+
+## 19. Create the read token for the design-system release check (sirloinbh/shared-security#86)
+
+**Why it is needed:** the release check installs and tests each app. That job no longer gets the sync App key, so it needs its own way to clone the private app `job-hunt`: a token that can only read that one repo. Until the secret exists, the `app (job-hunt)` job fails on a PR that changes the `design-system` pin.
+
+1. On GitHub, as `sirloinbh`: Settings > Developer settings > Personal access tokens > Fine-grained tokens > Generate new token. Name it `release-check-read`, expiry 1 year.
+2. Repository access: only `sirloinbh/job-hunt`. Permissions: **Contents: Read-only** (Metadata read is added automatically). Nothing else.
+3. In `sirloinbh/project-standards` > Settings > Secrets and variables > Actions, add the secret `RELEASE_CHECK_READ_TOKEN` with that value. Never paste it anywhere else.
+4. Rotate the sync App key once (docs/github-app.md, key rotation): earlier runs of the release check held it in the job that installs app dependencies. Nothing shows that it was read.

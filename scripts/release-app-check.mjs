@@ -11,7 +11,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolveDesignSystem } from './lib/design-system.mjs';
-import { getInstallationToken } from './lib/github-app.mjs';
 import { loadAll } from './lib/registry.mjs';
 import { planTarget } from './lib/sync-plan.mjs';
 
@@ -96,55 +95,58 @@ export function makeClone({ token = null, spawn = spawnSync } = {}) {
 const defaultClone = makeClone();
 
 /**
- * The installation token for cloning one app repo, from the sync GitHub App (SYNC_APP_ID, SYNC_APP_PRIVATE_KEY), limited to that
- * repository and to `contents: read`. Null when the App settings are missing (local runs) or the App cannot reach the repo: public
- * repos still clone anonymously. The key is removed from the environment afterwards so the app's own install, lint and test
- * steps never inherit it; the token is masked in the Actions log.
+ * The read-only token for cloning a private app (APP_READ_TOKEN), or null: public repos clone anonymously. It is removed from the
+ * environment so the app's own install, lint and test steps do not inherit it. The sync App key is never used here: a job that
+ * runs app code must not hold it.
  */
-export async function cloneToken({ repo, env = process.env, getToken = getInstallationToken, log = console }) {
-  const appId = env.SYNC_APP_ID;
-  const privateKey = env.SYNC_APP_PRIVATE_KEY;
-  delete env.SYNC_APP_PRIVATE_KEY;
-  delete env.SYNC_APP_ID;
-  if (!appId || !privateKey) return null;
-  try {
-    const { token } = await getToken({ appId, privateKey, repo, permissions: { contents: 'read' } });
-    log.log(`::add-mask::${token}`);
-    return token;
-  } catch (error) {
-    log.warn(`release-app-check: no App token for ${repo} (${error.message}); cloning anonymously`);
-    return null;
-  }
+export function takeCloneToken(env = process.env) {
+  const token = env.APP_READ_TOKEN || null;
+  delete env.APP_READ_TOKEN;
+  return token;
 }
+
+/** Apps whose repo is private. This repo's logs and summaries are public, so their results show the step name only. */
+export const PRIVATE_APPS = ['job-hunt'];
 
 /**
  * Renders this checkout's sync files for one app into a fresh clone and runs the app steps (install, format check, lint, frontend typecheck and tests,
  * and knip where the app makes it strict).
- * Returns { app, ok, step?, tail? }; `step` and `tail` (the end of the output) name why it failed.
+ * Returns { app, ok, step?, tail? }; `step` and `tail` (the end of the output) name why it failed. A private app has no `tail`:
+ * output and error messages can quote its files.
  */
 export function checkApp({ data, app, work, clone = defaultClone, run = defaultRun, centralSha = '0'.repeat(40) }) {
   const target = data.sync.targets.find((t) => t.project === app);
   if (!target) throw new Error(`unknown app: ${app}`);
-  const dir = path.join(work, app);
-  clone(target.repo, dir);
-  const read = (rel) => (fs.existsSync(path.join(dir, rel)) ? fs.readFileSync(path.join(dir, rel), 'utf8') : null);
-  const plan = planTarget({ root, data, target, centralSha, readExisting: read });
-  for (const file of plan.files) {
-    fs.mkdirSync(path.dirname(path.join(dir, file.path)), { recursive: true });
-    fs.writeFileSync(path.join(dir, file.path), file.content);
+  const hidden = PRIVATE_APPS.includes(app);
+  let step = 'clone';
+  try {
+    const dir = path.join(work, app);
+    clone(target.repo, dir);
+    step = 'render';
+    const read = (rel) => (fs.existsSync(path.join(dir, rel)) ? fs.readFileSync(path.join(dir, rel), 'utf8') : null);
+    const plan = planTarget({ root, data, target, centralSha, readExisting: read });
+    for (const file of plan.files) {
+      fs.mkdirSync(path.dirname(path.join(dir, file.path)), { recursive: true });
+      fs.writeFileSync(path.join(dir, file.path), file.content);
+    }
+    const project = data.projects.projects.find((p) => p.name === app);
+    for (const [name, [command, args], env] of appSteps(project)) {
+      step = name;
+      const result = run(command, args, dir, env);
+      if (!result.ok) return { app, ok: false, step, ...(hidden ? {} : { tail: result.output.trim().split('\n').slice(-TAIL_LINES).join('\n') }) };
+    }
+    return { app, ok: true };
+  } catch (error) {
+    if (hidden) return { app, ok: false, step };
+    throw error;
   }
-  const project = data.projects.projects.find((p) => p.name === app);
-  for (const [step, [command, args], env] of appSteps(project)) {
-    const result = run(command, args, dir, env);
-    if (!result.ok) return { app, ok: false, step, tail: result.output.trim().split('\n').slice(-TAIL_LINES).join('\n') };
-  }
-  return { app, ok: true };
 }
 
 /** Markdown for the job summary. */
 export function summary({ pin, result }) {
   const head = `### design-system v${pin.version} on ${result.app}: ${result.ok ? 'passed' : 'failed'}`;
   if (result.ok) return `${head}\n\nThe app installs, passes its format check and lint, typechecks, and passes its frontend tests (and knip where strict) with this release.\n`;
+  if (result.tail === undefined) return `${head}\n\nFailed at **${result.step}**. The output of a private app is not shown here: run that step in a local clone.\n`;
   return `${head}\n\nFailed at **${result.step}**. The end of its output:\n\n\`\`\`\n${result.tail}\n\`\`\`\n\nFix the release in design-system (or add the app change a major release needs) before the pin moves.\n`;
 }
 
@@ -168,9 +170,7 @@ if (isMain) {
       // The PR's own release, fetched like the sync does, so the check sees exactly what the apps would get.
       data.designSystemRelease = resolveDesignSystem({ pin: data.versions['design-system'], cacheDir: path.join(root, '.local/design-system') });
       if (!data.designSystemRelease) throw new Error('the design-system pin has no version, so there is no release to check');
-      const target = data.sync.targets.find((t) => t.project === arg('--app'));
-      const token = target ? await cloneToken({ repo: target.repo }) : null;
-      const result = checkApp({ data, app: arg('--app'), work: path.resolve(arg('--work')), clone: makeClone({ token }) });
+      const result = checkApp({ data, app: arg('--app'), work: path.resolve(arg('--work')), clone: makeClone({ token: takeCloneToken() }) });
       const text = summary({ pin: data.versions['design-system'], result });
       if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, text);
       console.log(text);
