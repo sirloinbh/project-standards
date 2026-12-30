@@ -137,6 +137,7 @@
         "userData": true,
         "userSettings": true,
         "meSummary": true,
+        "googleCalendar": true,
         "strictestTsconfig": true,
         "bundleBudget": { "entryKb": 180, "totalKb": 629 }
       },
@@ -769,7 +770,8 @@
         "jobs": true,
         "aiShell": true,
         "webPush": true,
-        "userData": true
+        "userData": true,
+        "googleCalendar": true
       },
       "skills": [
         "home-foundation",
