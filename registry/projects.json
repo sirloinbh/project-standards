@@ -295,10 +295,10 @@
       "name": "money-ledger",
       "icon": "Wallet",
       "title": "Money Ledger",
-      "displayName": "Ledger, Assets, Mock Trading",
+      "displayName": "Ledger and Assets",
       "domain": "재무",
-      "summary": "A personal service for recording income, spending, and an asset portfolio to see the flow of money, and for practicing investment decisions with mock trading. Sign-in is the shared one (sirloinbh/shared-auth): the API answers any signed-in user, and tables of user data have a user_id and row-level security.",
-      "tagline": "Track income, spending, and assets, and practice investing with mock trades.",
+      "summary": "A personal service for recording income, spending, and an asset portfolio to see the flow of money. Sign-in is the shared one (sirloinbh/shared-auth): the API answers any signed-in user, and tables of user data have a user_id and row-level security.",
+      "tagline": "Track income, spending, and assets.",
       "public": false,
       "repos": {
         "umbrella": "money-ledger"
