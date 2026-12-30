@@ -13,7 +13,9 @@ import { fileURLToPath } from 'node:url';
 import { resolveDesignSystem } from './lib/design-system.mjs';
 import { getInstallationToken } from './lib/github-app.mjs';
 import { loadAll } from './lib/registry.mjs';
+import { MANIFEST_PATH } from './lib/manifest.mjs';
 import { planTarget } from './lib/sync-plan.mjs';
+import { isUntouched } from './lib/sync-pr.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TAIL_LINES = 40;
@@ -129,6 +131,14 @@ export function checkApp({ data, app, work, clone = defaultClone, run = defaultR
   clone(target.repo, dir);
   const read = (rel) => (fs.existsSync(path.join(dir, rel)) ? fs.readFileSync(path.join(dir, rel), 'utf8') : null);
   const plan = planTarget({ root, data, target, centralSha, readExisting: read });
+  // Like the sync PR: a file that is no longer managed goes, unless the app edited it or keeps it as its own (#1918).
+  const previous = JSON.parse(read(MANIFEST_PATH) ?? '{}');
+  const kept = new Set([...Object.keys(plan.manifest.files), ...plan.skipped.map((s) => s.path)]);
+  for (const [rel, entry] of Object.entries(previous.files ?? {})) {
+    if (kept.has(rel) || entry.mode === 'fields') continue;
+    const text = read(rel);
+    if (text !== null && isUntouched(entry, text)) fs.rmSync(path.join(dir, rel));
+  }
   for (const file of plan.files) {
     fs.mkdirSync(path.dirname(path.join(dir, file.path)), { recursive: true });
     fs.writeFileSync(path.join(dir, file.path), file.content);

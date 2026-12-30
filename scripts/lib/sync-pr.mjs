@@ -133,6 +133,9 @@ export function renderBody({ target, centralSha, changes, deletions, keptRemoved
   ].join('\n');
 }
 
+/** Whether a file the sync no longer manages may be deleted: nobody edited it or added project lines to it. */
+export const isUntouched = (entry, text) => checkEntry(entry, text) === null && !(entry.mode === 'section' && hasProjectLines(text));
+
 /**
  * Plans and pushes one target. `api` is a GitHub client for the target; `centralApi` reads
  * central releases for package provenance. Returns { status, pr?, changes, deletions }.
@@ -185,7 +188,7 @@ export async function syncTarget({ root, data, target, centralSha, workflowSha =
       continue;
     }
     const text = await fetchText(path);
-    if (checkEntry(entry, text) === null && !(entry.mode === 'section' && hasProjectLines(text))) deletions.push(path);
+    if (isUntouched(entry, text)) deletions.push(path);
     else keptRemoved.push(path);
   }
 
