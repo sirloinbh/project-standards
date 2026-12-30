@@ -29,7 +29,8 @@ test('every ci.yml can be started by hand, and such a run on main pushes the ima
 });
 
 // The merge step with a fake gh: `states` are the answers to `gh pr view`, one per call; auto says whether auto-merge exists.
-function merge({ states, auto = true }) {
+// `checks` are the PR's checks at each poll of `gh pr checks` (the last one stays); the step's own filter runs in jq.
+function merge({ states = [], auto = true, checks = [] }) {
   const step = /name: Merge patch and minor updates after CI[\s\S]*?\n {8}run: \|\n([\s\S]*?)\n {8}env:/.exec(workflow)[1].replace(/^ {10}/gm, '');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dependabot-merge-'));
   try {
@@ -40,15 +41,26 @@ gh() {
   case "$*" in
     'pr merge --auto'*) return ${auto ? 0 : 1} ;;
     'pr view'*) sed -n "$(grep -c '^gh pr view' calls)p" states ;;
-    'pr checks'*) echo ok ;;
+    'pr checks'*)
+      n=$(grep -c '^gh pr checks' calls)
+      [ -f "checks-$n" ] || n=${checks.length}
+      jq -r "\${@: -1}" "checks-$n"
+      return 8 ;;
   esac
 }
 ${step}
 `);
+    checks.forEach((list, i) => fs.writeFileSync(path.join(dir, `checks-${i + 1}`), JSON.stringify(list)));
     fs.writeFileSync(path.join(dir, 'states'), states.map((s) => `${s}\n`).join(''));
-    const r = spawnSync('bash', ['step.sh'], { cwd: dir, encoding: 'utf8', env: { ...process.env, PR_URL: 'https://x/pull/1', REPO: 'o/r' } });
+    const r = spawnSync('bash', ['step.sh'], { cwd: dir, encoding: 'utf8', env: { ...process.env, PR_URL: 'https://x/pull/1', REPO: 'o/r', HEAD_SHA: 'abc' } });
     assert.equal(r.status, 0, r.stderr);
-    return { out: r.stdout, started: fs.readFileSync(path.join(dir, 'calls'), 'utf8').split('\n').filter((l) => l === 'gh workflow run ci.yml --repo o/r --ref main').length };
+    const calls = fs.readFileSync(path.join(dir, 'calls'), 'utf8').split('\n');
+    return {
+      out: r.stdout,
+      started: calls.filter((l) => l === 'gh workflow run ci.yml --repo o/r --ref main').length,
+      merged: calls.filter((l) => l === 'gh pr merge --merge --match-head-commit abc https://x/pull/1').length,
+      polls: calls.filter((l) => l.startsWith('gh pr checks')).length,
+    };
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -57,7 +69,6 @@ const skip = spawnSync('bash', ['--version']).status !== 0 && 'bash not found';
 
 test('CI on main starts once, after the merge happened', { skip }, () => {
   assert.equal(merge({ states: ['OPEN', 'OPEN', 'MERGED'] }).started, 1);
-  assert.equal(merge({ states: [], auto: false }).started, 1, 'the private-repo path merges here and starts it too');
 });
 
 test('a closed or unmerged PR starts no CI, and a late merge is announced', { skip }, () => {
@@ -65,4 +76,30 @@ test('a closed or unmerged PR starts no CI, and a late merge is announced', { sk
   const late = merge({ states: Array(80).fill('OPEN') });
   assert.equal(late.started, 0);
   assert.match(late.out, /::warning::The PR was not merged within 40 minutes/);
+});
+
+// Without auto-merge (a private repo) the step waits for the checks itself.
+const noJq = skip || (spawnSync('jq', ['--version']).status !== 0 && 'jq not found');
+const check = (name, bucket, workflow = 'ci') => ({ name, bucket, workflow });
+const own = check('auto-merge', 'pending', 'dependabot-auto-merge');
+
+test('without auto-merge it merges the checked commit once CI is green, and does not wait for its own check (#1778)', { skip: noJq }, () => {
+  const green = [own, check('ci / changes', 'pass'), check('ci / verify', 'pass'), check('ci / docker-build', 'skipping')];
+  const run = merge({ auto: false, checks: [[own], [own, check('ci / changes', 'pass')], [own, check('ci / changes', 'pass'), check('ci / verify', 'pending'), check('ci / docker-build', 'pass')], green] });
+  assert.deepEqual([run.merged, run.started, run.polls], [1, 1, 4]);
+  assert.equal(merge({ auto: false, checks: [[own, check('verify', 'pass'), check('docker-build', 'pass')]] }).merged, 1, 'the job names without a caller');
+});
+
+test('without auto-merge a failed, unfinished or missing check leaves the PR open', { skip: noJq }, () => {
+  const jobs = [own, check('ci / verify', 'pass'), check('ci / docker-build', 'pass')];
+  for (const bucket of ['fail', 'cancel']) {
+    const run = merge({ auto: false, checks: [[...jobs, check('scan', bucket, 'other')]] });
+    assert.deepEqual([run.merged, run.started, run.polls], [0, 0, 1], bucket);
+    assert.match(run.out, /A check failed/);
+  }
+  for (const list of [[...jobs, check('scan', 'pending', 'other')], jobs.slice(0, 2), []]) {
+    const run = merge({ auto: false, checks: [list] });
+    assert.deepEqual([run.merged, run.started, run.polls], [0, 0, 80]);
+    assert.match(run.out, /::warning::The checks did not finish within 40 minutes/);
+  }
 });
