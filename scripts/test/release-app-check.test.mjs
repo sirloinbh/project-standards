@@ -6,6 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { appMatrix, appSteps, checkApp, cloneEnv, cloneToken, KNIP_ENV, makeClone, pinChanged, scrub, summary, verifyRelease } from '../release-app-check.mjs';
+import { sha256 } from '../lib/hash.mjs';
 import { loadAll } from '../lib/registry.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -62,6 +63,28 @@ const fixture = () => {
   };
   return { work, calls, clone };
 };
+
+test('a file that is no longer managed is removed like in the sync PR, but not one the app edited (#1918)', () => {
+  const { work, clone } = fixture();
+  try {
+    const dir = path.join(work, 'workout-memo');
+    const files = { 'frontend/src/old.ts': 'old\n', 'frontend/src/edited.ts': 'old\n' };
+    const withOldFiles = (repo, to) => {
+      clone(repo, to);
+      fs.mkdirSync(path.join(to, '.standards'), { recursive: true });
+      fs.mkdirSync(path.join(to, 'frontend/src'), { recursive: true });
+      const entries = Object.entries(files).map(([rel, text]) => [rel, { mode: 'full', sha256: sha256(text) }]);
+      fs.writeFileSync(path.join(to, '.standards/manifest.json'), JSON.stringify({ files: Object.fromEntries(entries) }));
+      fs.writeFileSync(path.join(to, 'frontend/src/old.ts'), files['frontend/src/old.ts']);
+      fs.writeFileSync(path.join(to, 'frontend/src/edited.ts'), 'edited here\n');
+    };
+    checkApp({ data, app: 'workout-memo', work, clone: withOldFiles, run: () => ({ ok: true, output: '' }) });
+    assert.equal(fs.existsSync(path.join(dir, 'frontend/src/old.ts')), false);
+    assert.equal(fs.existsSync(path.join(dir, 'frontend/src/edited.ts')), true);
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true });
+  }
+});
 
 test('an app gets this checkout\'s sync files, then installs, checks the format, lints, typechecks and tests', () => {
   const { work, calls, clone } = fixture();

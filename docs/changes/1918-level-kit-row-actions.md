@@ -15,3 +15,7 @@ What differs on the screen:
 ## Verification
 
 - workout-memo with the rendered sync files: the 26 tests of the page, the type check, ESLint and Prettier.
+
+## The release check removes old files too
+
+`scripts/release-app-check.mjs` wrote the new files over an app and left the ones that are no longer managed. So `result-form.tsx` stayed and failed the type check of every app with the Level page, although the sync PR deletes it. The check now removes such a file under the same rule as the sync (`isUntouched` in `scripts/lib/sync-pr.mjs`): a file the app edited stays.
