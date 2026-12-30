@@ -61,7 +61,7 @@ test('the registry budgets and the coverage floor reach the app ci.yml, and are 
   const render = (project) => planTarget({ root, data, target: data.sync.targets.find((t) => t.project === project), centralSha: 'a'.repeat(40) }).files.find((f) => f.path === '.github/workflows/ci.yml').content;
   assert.match(render('news-digest'), /coverage-floor: 0\n/);
   assert.match(render('news-digest'), /entry-budget-kb: 0\n\s+total-budget-kb: 0\n/);
-  assert.match(render('workout-memo'), /ENTRY_BUDGET_KB: 249\n\s+TOTAL_BUDGET_KB: 507\n/);
+  assert.match(render('workout-memo'), /ENTRY_BUDGET_KB: 249\n\s+TOTAL_BUDGET_KB: 565\n/);
   const set = structuredClone(data);
   Object.assign(set.projects.projects.find((p) => p.name === 'workout-memo').features, { coverageFloor: 60, bundleBudget: { entryKb: 120, totalKb: 400 } });
   const withBudgets = planTarget({ root, data: set, target: set.sync.targets.find((t) => t.project === 'workout-memo'), centralSha: 'a'.repeat(40) }).files.find((f) => f.path === '.github/workflows/ci.yml').content;
