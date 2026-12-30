@@ -3,6 +3,7 @@
 - Status: Accepted (issue #1716, parent #1715; owner decisions 2026-12-22)
 - Date: 2026-12-22
 - Amends: [ADR-0010](0010-claude-api-key-ssm.md) (one key), [ADR-0019](0019-claude-call-tracking-without-gateway.md) (shared-ai's own key and budget), [ADR-0035](0035-home-as-personal-assistant.md) (no Claude in the daily brief).
+- Amended by: [ADR-0038](0038-credit-b-target-and-chosen-jobs.md) (2026-12-30): credit B has a target of $100 and does not have to be used up (decisions 3 and 4).
 
 ## Context
 
@@ -30,7 +31,7 @@
    - The 10% reserve is for interactive use (the AI shell, study-log translations) and for calls that the scheduled jobs cannot see.
    - Below the target, jobs move up a level: a larger model, more history, more items. Above it, they move down. With nothing left to spend, the optional jobs stop and interactive use keeps the reserve.
    - Spend comes from the jobs' own records: shared-ai's `ai_usage` for B, and the `usage` field of each response for A. Cost uses a price table kept in config. The Console Cost page stays the bill (ADR-0019).
-4. **Cycle dates are settings, not secrets.** `CLAUDE_CREDIT_BUDGET_USD` and `CLAUDE_CREDIT_CYCLE_DAY` (day of the month the credit renews, Asia/Seoul) per consumer. B: 200 and 20. A: 200 and the day the owner reads from the company Console (until then the 1st).
+4. **Cycle dates are settings, not secrets.** `CLAUDE_CREDIT_BUDGET_USD` and `CLAUDE_CREDIT_CYCLE_DAY` (day of the month the credit renews, Asia/Seoul) per consumer. B: 100 (the target of ADR-0038; 200 until 2026-12-30) and 20. A: 200 and the day the owner reads from the company Console (until then the 1st).
 5. **Claude is used in every report**, including the daily brief (this replaces ADR-0035 decision 5 and its "Claude in every report" row). The template figures stay the source of truth; the Claude text is added on top.
 6. **Audit security findings are not published** (sirloinbh/shared-security#87). Most audited repos and the workflow log of this repo are public. A finding of type security, or of a type the script does not know, is filed as an issue in the private sirloinbh/shared-security repo. The public log and job summary show only how many there were. If that filing fails, they are filed nowhere: the run fails and the finding is read in the Claude Console session.
 
