@@ -11,8 +11,10 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const { data } = loadAll(root);
 const kitLib = pathToFileURL(path.join(data.designSystemRelease.dir, 'delivery/ui/frontend/src/lib/')).href;
 // The templates import without a file extension, as the bundler resolves it.
+// This repository has no packages, and the kit's request counter imports one React hook that these tests never call.
+const REACT = 'data:text/javascript,export const useSyncExternalStore = () => {};';
 registerHooks({
-  resolve: (specifier, context, next) => (/^\.\/[a-z-]+$/.test(specifier) && /web-push|\/lib\//.test(context.parentURL ?? '') ? next(new URL(`${specifier}.ts`, kitLib).href, context) : next(specifier, context)),
+  resolve: (specifier, context, next) => specifier === 'react' ? { url: REACT, shortCircuit: true } : (/^\.\/[a-z-]+$/.test(specifier) && /web-push|\/lib\//.test(context.parentURL ?? '') ? next(new URL(`${specifier}.ts`, kitLib).href, context) : next(specifier, context)),
 });
 const { disablePush, enablePush, pushSubscribed, sendTestPush } = await import('../../templates/web-push/frontend/src/lib/web-push.ts');
 const { onUnauthorized } = await import(new URL('api.ts', kitLib).href);
