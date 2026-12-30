@@ -101,18 +101,24 @@ jobs:
   docker-build:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    # On main, image-push builds the image once and pushes it (#1800). This job then only reports: it is a required check.
+    env:
+      BUILD_HERE: ${{ !(inputs.push-images && github.event_name != 'pull_request' && github.ref == 'refs/heads/main') }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: docker build "$WORKDIR"
+      - if: env.BUILD_HERE != 'true'
+        run: echo "The image-push job of this run builds the image."
+      - if: env.BUILD_HERE == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: env.BUILD_HERE == 'true'
+        run: docker build "$WORKDIR"
         env:
           WORKDIR: ${{ inputs.working-directory }}
 
   # Builds the image that production will run and pushes it to GHCR, tagged with the commit (ADR-0023, #757). Only on a push to
-  # main, only when the service turns it on, and only after docker-build passed. packages: write is granted to this job alone.
+  # main and only when the service turns it on; it is the only image build of such a run (#1800). packages: write is granted to this job alone.
   # A failed retention step never fails the run: the image is pushed, old ones are just not removed yet.
   image-push:
-    needs: [docker-build]
-    if: ${{ !cancelled() && needs.docker-build.result == 'success' && inputs.push-images && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    if: ${{ !cancelled() && inputs.push-images && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:

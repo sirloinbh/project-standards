@@ -20,10 +20,10 @@ test('image pushing is an input that defaults to off', () => {
   assert.match(caller, /^ {6}image-prefix: 'ghcr\.io\/sirloinbh\/\{\{project\.db\.name\}\}'$/m);
 });
 
-test('only the image-push job can write packages, and only on a push to main after docker-build passed', () => {
+test('only the image-push job can write packages, and only on a push to main', () => {
   const push = job(reusable, 'image-push');
-  assert.match(push, /needs: \[changes, docker-build\]\n/);
-  assert.match(push, /needs\.docker-build\.result == 'success' && inputs\.push-images && github\.event_name != 'pull_request' && github\.ref == 'refs\/heads\/main'/);
+  assert.match(push, /needs: changes\n/);
+  assert.match(push, /needs\.changes\.outputs\.docs_only != 'true' && inputs\.push-images && github\.event_name != 'pull_request' && github\.ref == 'refs\/heads\/main'/);
   assert.match(push, /\n {4}permissions:\n {6}contents: read\n {6}packages: write\n/);
   // Everything else stays at the read-only top-level permissions.
   assert.equal((reusable.match(/^\s+packages: write$/gm) ?? []).length, 1);
@@ -70,8 +70,8 @@ test('the service CI pushes one backend image to GHCR, off by default, with writ
   assert.match(serviceCaller, /^ {6}image-prefix: 'ghcr\.io\/sirloinbh\/\{\{project\.name\}\}'$/m);
   assert.match(serviceCaller, /^permissions:\n {2}contents: read\n(?: {2}#.*\n)* {2}packages: write\n/m);
   const push = job(service, 'image-push');
-  assert.match(push, /needs: \[docker-build\]\n/);
-  assert.match(push, /needs\.docker-build\.result == 'success' && inputs\.push-images && github\.event_name != 'pull_request' && github\.ref == 'refs\/heads\/main'/);
+  assert.doesNotMatch(push, /needs:/);
+  assert.match(push, /if: \$\{\{ !cancelled\(\) && inputs\.push-images && github\.event_name != 'pull_request' && github\.ref == 'refs\/heads\/main'/);
   assert.match(push, /\n {4}permissions:\n {6}contents: read\n {6}packages: write\n/);
   assert.equal((service.match(/^\s+packages: write$/gm) ?? []).length, 1);
   assert.match(service, /\npermissions:\n {2}contents: read\n {2}packages: read/);
@@ -106,4 +106,26 @@ test('every docker build and push in the image-push job goes through retry, whic
     const broken = run('g() { c=$((c+1)); return 1; }; retry g || echo "gave up after $c"');
     assert.match(broken.stdout, /gave up after 3/);
   }
+});
+
+// A push to main with push-images on builds each image once, in image-push; docker-build stays as a required check (#1800).
+const MAIN = "inputs.push-images && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'";
+const stepsOf = (text) => text.slice(text.indexOf('\n    steps:\n') + 12).split(/^(?= {6}- )/m);
+test('docker-build and image-push never build in the same run, and a pull request still builds', () => {
+  for (const [name, text, builds] of [['app', reusable, 2], ['service', service, 1]]) {
+    const check = job(text, 'docker-build');
+    assert.ok(check.includes(`\n      BUILD_HERE: \${{ !(${MAIN}) }}\n`), name);
+    assert.ok(/\n {4}if: (.*)\n/.exec(`\n${job(text, 'image-push')}`)[1].includes(MAIN), name);
+    const steps = stepsOf(check);
+    assert.equal(steps.filter((s) => /docker build /.test(s)).length, builds, name);
+    for (const s of steps) assert.match(s, /if: env\.BUILD_HERE (==|!=) 'true'\n/, `${name}: ${s.slice(0, 60)}`);
+    assert.equal(steps.filter((s) => s.includes("BUILD_HERE != 'true'")).length, 1, `${name}: only the note runs on main`);
+  }
+});
+
+test('the app pushes nothing before both images are built and the web container started', () => {
+  const names = stepsOf(job(reusable, 'image-push')).map((s) => /- name: (.*)/.exec(s)?.[1]);
+  assert.deepEqual(names, [undefined, 'Build', 'Start the web container with the limits of compose.yaml', 'Push', 'Keep only the newest versions']);
+  const script = (name) => /- name: Start the web container[\s\S]*? {8}run: \|\n((?: {10}.*\n)+)/.exec(job(reusable, name))[1];
+  assert.equal(script('image-push'), script('docker-build'), 'both jobs try the container in the same way');
 });
