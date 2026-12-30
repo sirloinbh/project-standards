@@ -20,6 +20,7 @@ const expected = {
   'money-ledger': [9, [['/api/backup/restore', 100]]],
   'plan-routine': [1, [['/api/export/import', 50]]],
   'dev-career-portfolio': [6, [['/api/data/import', 100]]],
+  'cert-manager': [6, [['/api/data-transfer/import', 64]]],
   'mock-trading': [1, [['/api/backup/restore', 30]]],
 };
 const appConf = Object.fromEntries(

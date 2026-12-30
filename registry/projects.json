@@ -399,7 +399,8 @@
       "service": {
         "domain": null,
         "subdomain": "cert-manager",
-        "apiBodyMb": 64
+        "largeBodies": [{ "path": "/api/data-transfer/import", "mb": 64 }],
+        "apiBodyMb": 6
       },
       "aws": {
         "prefix": null
