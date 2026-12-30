@@ -102,6 +102,7 @@ export function checkAll({ data, schemas }, { today = new Date().toISOString().s
     if (p.service.subdomain !== p.name) errors.push(`${p.name}: service.subdomain "${p.service.subdomain}" must equal name (ADR-0012)`);
     if (RESERVED_SUBDOMAINS.includes(p.service.subdomain)) errors.push(`${p.name}: service.subdomain "${p.service.subdomain}" is reserved`);
   }
+  for (const s of services) if (s.ci?.migration && !s.ci.postgres) errors.push(`${s.name}: ci.migration needs ci.postgres`);
   for (const s of sites) if (RESERVED_SUBDOMAINS.includes(s.subdomain)) errors.push(`${s.name}: subdomain "${s.subdomain}" is reserved`);
   duplicates(projects.map((p) => [p.aws.prefix, p.name]), 'AWS prefix', errors);
   duplicates(

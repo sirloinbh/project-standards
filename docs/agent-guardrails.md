@@ -11,13 +11,13 @@ Because of npm supply-chain attacks (the Shai-Hulud family), agents do not remov
 
 ## Blocked commands
 
-- 41 `npm` subcommands and npm 11 aliases (`lib/utils/cmd-list.js`): `install` (`i`, `add`, and the abbreviations and typos `in`, `ins`, `inst`, `insta`, `instal`, `isnt`, `isnta`, `isntal`, `isntall`), `install-test` (`it`), `install-ci-test` (`cit`, `clean-install-test`, `sit`), `update` (`up`, `u`, `upgrade`, `udpate`), `uninstall` (`un`, `remove`, `rm`, `r`, `unlink`), `exec` (`x`), `init` (`create`, `innit`), `rebuild` (`rb`), `dedupe` (`ddp`), `link` (`ln`), and `audit fix`. Both the deny list and the Codex rules block them
+- 28 `npm` subcommands and npm 11 aliases (`lib/utils/cmd-list.js`): `install-test` (`it`), `install-ci-test` (`cit`, `clean-install-test`, `sit`), `update` (`up`, `u`, `upgrade`, `udpate`), `uninstall` (`un`, `remove`, `rm`, `r`, `unlink`), `exec` (`x`), `init` (`create`, `innit`), `rebuild` (`rb`), `dedupe` (`ddp`), `link` (`ln`), and also `audit fix`. Both the deny list and the Codex rules block them
 - 84 abbreviations (`npm upd`, `npm uni`) and camelCase forms (`npm installTest`) of the commands above: npm also accepts leading parts that do not overlap with other commands, and camelCase names. The Codex rules block these by listing every form (#178). The hook does not resolve them since #703: it matches exact words and the aliases in its `NPM_COMMANDS` table, so `npm upd` is allowed by the hook and only a deny rule can catch it
 - Whole commands: `npx`, `pnpm`, `pnpx`, `yarn`, `bun`, `bunx`, `corepack`
 
-`npm ci` and its aliases (`clean-install`, `ic`, `install-clean`, `isntall-clean`) are not blocked (#375). They install only the versions pinned in the lockfile, and `ignore-scripts=true` in `.npmrc` stops install scripts from running. However, the hook blocks an `npm ci` that has, in the same command, an option that turns scripts on (`--no-ignore-scripts`, `--ignore-scripts=false`, `--allow-scripts`, `--dangerously-allow-all-scripts`, and their abbreviations) or an environment variable with the same meaning (`npm_config_ignore_scripts=false` and so on). `tools/repos.mjs run`, which runs commands across several repos at once, also refuses `npm ci`.
+`npm install` and its aliases (`i`, `add`, and the short and mistyped forms) are not blocked since #629, and `npm ci` and its aliases (`clean-install`, `ic`, `install-clean`, `isntall-clean`) since #375. `npm ci` commands install only the versions pinned in the lockfile, and `ignore-scripts=true` in `.npmrc` stops install scripts from running. However, the hook blocks an `npm ci` or `npm install` that has, in the same command, an option that turns scripts on (`--no-ignore-scripts`, `--ignore-scripts=false`, `--allow-scripts`, `--dangerously-allow-all-scripts`, and their abbreviations) or an environment variable with the same meaning (`npm_config_ignore_scripts=false` and so on). `tools/repos.mjs run`, which runs commands across several repos at once, also refuses `npm ci`.
 
-`npm run`, `npm ls`, `npm view`, `npm outdated`, `npm audit` (report only), and `npm test` are not blocked either. `scripts/test/agent-guardrails.test.mjs` checks that every word in the Codex list becomes an install command under the hook's parsing, and that no abbreviation or camelCase form of a listed word is missing from the list.
+`npm run`, `npm ls`, `npm view`, `npm outdated`, `npm audit` (report only), and `npm test` are not blocked either. `scripts/test/agent-guardrails.test.mjs` compares the deny list (Bash and PowerShell) and the Codex rules with npm's own command table: every blocked command, alias, short form and camelCase form is listed, and nothing else. It also checks that both refuse a force push and a push to main (#1815).
 
 ## Hook that parses commands (#162)
 
@@ -51,7 +51,7 @@ Decision: **include it.** The Codex rules are a text comparison, so they cannot 
 - #178 and #180 Codex CLI 0.144.4 `codex execpolicy check` (2026-10-23, central PC): the new aliases `npm u react`, `ic`, `sit`, `install-clean`, `unlink x`, `rb`, `ddp`, `innit` and the abbreviations and camelCase forms `npm upd`, `npm uni x`, `npm installTest` were `forbidden`, and `npm run check`, `npm ls`, `npm audit`, `npm test` did not match a rule. `npm --silent install` with the option first does not match a rule (see the Limitations section), so the hook blocks it. The Codex CLI decision test in `scripts/test/agent-guardrails.test.mjs` passed without being skipped.
 - Codex CLI 0.144.4 `codex execpolicy check` (#16): `npm install`, `npm i react`, `npm ci`, `npm audit fix`, `npx shadcn add button`, `yarn`, `corepack enable` were `forbidden`, and `npm run check`, `npm ls`, `npm audit` did not match a rule. This check is rerun by `scripts/test/agent-guardrails.test.mjs` on a PC that has the Codex CLI.
 
-- #375 (2026-11-01): In the records above, `npm ci` being blocked is the result at that time. Since then `npm ci` is allowed, and other install commands such as `npm install` stay blocked.
+- #375 (2026-11-01): In the records above, `npm ci` being blocked is the result at that time. Since then `npm ci` is allowed, and other install commands such as `npm install` stay blocked. `npm install` is allowed since #629 (2026-11-18).
 
 ## Limitations
 
@@ -102,7 +102,7 @@ A sentence in AGENTS.md holds only while the agent remembers it, and permission 
 
 | Prohibition (central and app AGENTS.md, global instructions) | Enforced by |
 |---|---|
-| Installing, removing, or running packages (`npm install`, `npx`, ...) | Hook `block-package-installs.mjs` + `permissions.deny` + Codex rules |
+| Updating, removing, or running packages (`npm update`, `npx`, ...), and an install with scripts turned on | Hook `block-package-installs.mjs` + `permissions.deny` + Codex rules |
 | Force push; push to `main` or `master` (`git push origin main`, `HEAD:main`, `refs/heads/main`, `--all`, `--mirror`, a bare `git push` while on `main`) | Hook + `permissions.deny` (prefix forms only) + Codex `git-branch.rules` |
 | Pushing package tags (`<package>/v<version>`, `--tags`, `--follow-tags`) | Hook |
 | Committing secrets: `git add` of `.env` / `.env.*` (not `.env.example`), `*.tfstate`, `*.pem`, `*.p12`, `*.pfx`, `*.dump`, `*private-key*` | Hook. `git add -A` relies on `.gitignore`; `npm run check` runs `secrets:check` in this repo |

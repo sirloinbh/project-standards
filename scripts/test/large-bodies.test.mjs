@@ -81,7 +81,8 @@ const nginx = spawnSync('nginx', ['-v']).status === 0;
 test('a restore without a sign-in gets its 401 before the body arrives, and nginx stores nothing', { skip: !nginx && 'nginx not found' }, async () => {
   const MB = 1024 * 1024;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'large-bodies-'));
-  const base = 20000 + Math.floor(Math.random() * 20000);
+  // Below 32768, where Linux takes the ports of outgoing connections from.
+  const base = 20000 + Math.floor(Math.random() * 12000);
   const [host, app, api] = [base, base + 1, base + 2];
   const server = http.createServer((req, res) => {
     if (req.headers.authorization !== 'test') return void res.writeHead(401).end('{"error":"Sign in"}');
@@ -106,6 +107,7 @@ server { listen 127.0.0.1:${app};${blocks(appConf['plan-routine']).replaceAll(`a
   const checked = spawnSync('nginx', ['-t', ...args], { encoding: 'utf8' });
   assert.equal(checked.status, 0, checked.stderr);
   const child = spawn('nginx', args);
+  const errors = () => fs.readFileSync(path.join(dir, 'error.log'), 'utf8');
   // Sends the headers and only the first `sent` bytes of a body of `length` bytes; resolves with the status line.
   const request = (route, length, sent, headers = '') =>
     new Promise((resolve, reject) => {
@@ -135,12 +137,17 @@ server { listen 127.0.0.1:${app};${blocks(appConf['plan-routine']).replaceAll(`a
     }
     // Only 1 MB of 40 MB is ever sent: an nginx that stores the body first would wait and never answer.
     assert.equal((await request('/api/export/import', 40 * MB, MB)).status, 401);
+    // The API answers while nginx still sends the body. A closed connection there turned most of these into a 502 (#1911).
+    for (const [route, size] of [['/api/export/import', 3 * MB], ['/api/plans', 900 * 1024]]) {
+      const answers = await Promise.all(Array.from({ length: 30 }, () => request(route, size, size)));
+      assert.deepEqual([...new Set(answers.map((a) => a.status))], [401], `${route}\n${errors().slice(-2000)}`);
+    }
     const restored = await request('/api/export/import', 40 * MB, 40 * MB, 'Authorization: test\r\n');
     assert.equal(restored.status, 200);
     assert.match(restored.text, new RegExp(`\r\n${40 * MB}`), 'the whole body reached the API');
     assert.equal((await request('/api/export/import', 52 * MB, 0)).status, 413, 'over the limit of this path');
     assert.equal((await request('/api/plans', 2 * MB, 0)).status, 413, 'the other paths keep 1 MB');
-    assert.doesNotMatch(fs.readFileSync(path.join(dir, 'error.log'), 'utf8'), /client request body is buffered/);
+    assert.doesNotMatch(errors(), /client request body is buffered.*export\/import/);
   } finally {
     child.kill('SIGQUIT');
     await new Promise((resolve) => child.on('exit', resolve));
