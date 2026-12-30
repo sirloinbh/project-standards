@@ -101,7 +101,9 @@ test('a huge invalid array answers with the first 10 messages and a count, not e
 
 test('HttpError keeps its status and message; PostgreSQL input errors are 400 and 409', () => {
   assert.deepEqual(answer(new HttpError(404, 'Textbook not found')), { status: 404, body: { error: 'Textbook not found' }, logged: [] });
-  assert.deepEqual(answer(Object.assign(new Error('invalid byte sequence'), { code: '22021' })).status, 400);
+  const nul = { status: 400, body: { error: 'Input contains a character that is not allowed (NUL)' }, logged: [] };
+  assert.deepEqual(answer(Object.assign(new Error('invalid byte sequence'), { code: '22021' })), nul);
+  assert.deepEqual(answer(Object.assign(new Error('unsupported Unicode escape sequence'), { code: '22P05' })), nul, 'a NUL escape in jsonb (#1824)');
   assert.deepEqual(answer(Object.assign(new Error('duplicate key'), { code: '23505' })), { status: 409, body: { error: 'This item already exists' }, logged: [] });
 });
 
