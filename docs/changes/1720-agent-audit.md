@@ -43,3 +43,10 @@ Budget and cycle day come from the repository variables `AGENT_CREDIT_BUDGET_USD
 - `node --test scripts/test/agent-audit.test.mjs`: 7 tests pass.
 - A dry run against `sirloinbh/file-control` with credit A on 2026-12-22: level high, Fable 5.2, 5 findings, list cost $5.31, session archived.
 - `npm run check`
+
+## Fix - 2026-12-30: the spend counter missed the audited repos
+
+- **Problem:** the runs of 2026-12-26 and 2026-12-27 both logged "spent $0.68 of $200", although three repos were audited in between. The level stayed `high` (Fable 5.2, 3 repos) whatever was spent.
+- **Cause:** each session is archived when its repo is done, and [List sessions](https://platform.claude.com/docs/en/api/beta/sessions/list) leaves archived sessions out unless `include_archived=true` is sent.
+- **Fix:** `spentThisCycle` sends `include_archived=true`. A test with a fake API that hides archived sessions by default gives $0.68 without the fix and the full $9.68 with it.
+- **Not checked:** the real spend of this cycle, because that needs the agents' key. The workflow is still disabled; turning it on again is the owner's decision. The first run after that logs the corrected number.

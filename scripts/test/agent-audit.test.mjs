@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { PRIVATE_REPO, auditPrompt, auditRepos, cycleBounds, issueBody, newFindings, paceLevel, parseFindings, planFor, publishFindings, rotation, sessionCostUsd } from '../agent-audit.mjs';
+import { PRIVATE_REPO, auditPrompt, auditRepos, cycleBounds, issueBody, newFindings, paceLevel, parseFindings, planFor, publishFindings, rotation, sessionCostUsd, spentThisCycle } from '../agent-audit.mjs';
 
 test('a session costs the larger of its list cost and its token estimate', () => {
   const tokens = { input_tokens: 1_000_000, output_tokens: 100_000, cache_read_input_tokens: 0, cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 0 } };
@@ -15,6 +15,23 @@ test('the cycle starts at midnight Seoul on the cycle day', () => {
   const { start, end } = cycleBounds(new Date('2026-12-22T03:00:00Z'), 1);
   assert.equal(start.toISOString(), '2026-11-30T15:00:00.000Z');
   assert.equal(end.toISOString(), '2026-12-31T15:00:00.000Z');
+});
+
+test('the spend counts every session of the cycle, archived ones and later pages included', async () => {
+  const session = (created_at, cents, archived_at = null) => ({ created_at, archived_at, agent: { model: { id: 'claude-opus-5-5' } }, usage: { list_cost: { amount: String(cents), currency: 'USD' } } });
+  const pages = {
+    first: { data: [session('2026-12-27T21:39:00Z', 68), session('2026-12-26T21:10:00Z', 500, '2026-12-26T21:17:00Z')], next_page: 'second' },
+    second: { data: [session('2026-12-25T22:15:00Z', 400, '2026-12-25T22:23:00Z'), session('2026-11-29T21:00:00Z', 900, '2026-11-29T21:08:00Z')], next_page: null },
+  };
+  // Like the real API: archived sessions are left out unless the request asks for them.
+  const api = async (method, path) => {
+    const query = new URL(path, 'https://api.example.com').searchParams;
+    assert.deepEqual([method, query.get('agent_id')], ['GET', 'agent_1']);
+    const page = pages[query.get('page') ?? 'first'];
+    return { ...page, data: page.data.filter((s) => query.get('include_archived') === 'true' || !s.archived_at) };
+  };
+  const { start } = cycleBounds(new Date('2026-12-28T03:00:00Z'), 1);
+  assert.equal((await spentThisCycle(api, 'agent_1', start)).toFixed(2), '9.68');
 });
 
 test('the level follows the pace and the plan follows the level', () => {
