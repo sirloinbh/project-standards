@@ -10,7 +10,7 @@
 | 02 | study-log | Study Log | Study Log | 공부 | active | study / study_test | study-log.daysofme.com | TBD | yes |
 | 03 | health-log | Health Log | Diet, Sleep and Health Log | 건강 | active | health / health_test | health-log.daysofme.com | TBD | yes |
 | 04 | life-journal | Life Journal | Life Journal | 일기 | active | journal / journal_test | life-journal.daysofme.com | TBD | yes |
-| 05 | money-ledger | Money Ledger | Ledger, Assets, Mock Trading | 재무 | active | money / money_test | money-ledger.daysofme.com | TBD | yes |
+| 05 | money-ledger | Money Ledger | Ledger and Assets | 재무 | active | money / money_test | money-ledger.daysofme.com | TBD | yes |
 | 06 | cert-manager | Cert Manager | Cert Manager | 자격증 | active | cert / cert_test | cert-manager.daysofme.com | TBD | yes |
 | 07 | plan-routine | Plan Routine | Plan · Practice · Routine · Feedback | 루틴 | active | plan / plan_test | plan-routine.daysofme.com | TBD | yes |
 | 08 | dev-career-portfolio | Dev Career | Dev Career Portfolio | 커리어 | active | career / career_test | dev-career-portfolio.daysofme.com | TBD | yes |
