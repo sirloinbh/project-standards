@@ -13,7 +13,7 @@
 
 ## Decision
 
-1. CI builds each image once on pushes to `main` and pushes it to GHCR, tagged with the commit SHA. Pull requests still only build.
+1. CI builds each image once on pushes to `main` and pushes it to GHCR, tagged with the commit SHA. Pull requests still only build. Until 2026-12-30 a run on `main` built each image twice, in `docker-build` and again in `image-push`; now `image-push` is the only build there and `docker-build` only reports (#1800).
 2. The server pulls the image for the commit and starts it (`docker compose pull` and `up -d`). It no longer builds. Autodeploy already waits for CI, so the image exists by then.
 3. Rollback is a tag switch: the server pulls and starts an earlier commit tag. It keeps the previous image in the local cache as today, so the one-step rollback still works when GHCR is unreachable.
 4. The server needs one `read:packages` token for `docker login ghcr.io`. The `npm_token` build secret is used in CI only. CI pushes with its own `GITHUB_TOKEN` (`packages: write` in the push job only).
