@@ -897,6 +897,10 @@
       "ghcr": {
         "push": true,
         "pull": true
+      },
+      "ci": {
+        "postgres": true,
+        "migration": true
       }
     },
     {
