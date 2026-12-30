@@ -62,6 +62,8 @@ jobs:
       # off by default, so the step turns them on in the scaffold copy first.
       - run: |
           sed -i 's/boundaries: false/boundaries: true/' "$RUNNER_TEMP/scaffold/eslint.config.mjs"
+          # Lint with the rules of this commit, not with the released package (#1806).
+          cp packages/eslint-config/index.mjs "$RUNNER_TEMP/scaffold/node_modules/@sirloinbh/eslint-config/index.mjs"
       - run: node scripts/scaffold-lint-fixtures.mjs "$RUNNER_TEMP/scaffold"
 
   # Comments on the pull request which files each downstream repo would receive, change or lose (#1056).
