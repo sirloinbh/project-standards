@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1
+
+- `boundaries/features-share-only-their-index` works from nested folders (#1806). It refused `../../components/...`, `../../../shared/contract` and imports between two folders of one feature; it still refuses `../../<other-feature>/<file>`. The rule has one entry per folder depth (up to 5 folders below `frontend/src`), named `.../depth-2` and so on. No change for an app that leaves `boundaries` off.
+
 ## 1.3.0
 
 - Adds the option `boundaries` (off by default; `true`, or `{ backendRoutes, frontendFeatures }`) that keeps the layers apart with `no-restricted-imports` (#1346, docs/engineering-handbook.md): a route module may not import another route module (only `./shared`), only `app.ts` and `server.ts` may import route modules, and a feature folder under `frontend/src` may import another feature only through its `index`. `sharedFolders` (default `components`, `lib`, `test`) are the folders every feature may import from.

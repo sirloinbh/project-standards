@@ -39,6 +39,6 @@ export default createConfig({ js, tseslint, globals, reactHooks, prettier }, { t
 |---|---|---|
 | `boundaries/routes-do-not-import-routes` | `backend/src/routes/**` | `./<other>` except `./shared` |
 | `boundaries/only-the-app-imports-routes` | `backend/src/**` except `routes/`, `app.ts`, `server.ts` | importing a route module (a job, a tool or a script calls a service) |
-| `boundaries/features-share-only-their-index` | `frontend/src/<feature>/**` | `../<other>/<file>` except `index` and the `sharedFolders` (`components`, `lib`, `test`) |
+| `boundaries/features-share-only-their-index` | `frontend/src/<feature>/**` | `../<other>/<file>` (from a nested folder `../../<other>/<file>` and so on, 1.3.1) except `index` and the `sharedFolders` (`components`, `lib`, `test`) |
 
 `boundaries: { backendRoutes: true }` or `{ frontendFeatures: true }` turns on one group. ESLint keeps only the last value of `no-restricted-imports` for a file, so pass the entry of `iconImportConfig()` as `iconImports` instead of adding it as a second entry: its icon paths are merged into the boundary rules.

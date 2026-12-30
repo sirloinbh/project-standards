@@ -40,6 +40,8 @@ export const NO_REQUEST_IN_SQL = {
 export const CONFIG_FILES = ['**/*.config.{ts,mts,cts,js,mjs,cjs}'];
 // Folders under frontend/src that every feature may import from; a folder beside them is a feature.
 export const DEFAULT_SHARED_FOLDERS = ['components', 'lib', 'test'];
+// How many folders below frontend/src the feature rule reaches.
+const FEATURE_DEPTH = 5;
 
 // Rules that need type information (#244). They catch promises nobody awaits or handles and casts that do nothing.
 export const TYPED_RULES = {
@@ -85,17 +87,25 @@ export function boundaryConfigs(options, base = {}, sharedFolders = DEFAULT_SHAR
     });
   }
   if (on.frontendFeatures) {
-    const shared = sharedFolders.map((name) => `!../${name}/**`);
-    entries.push({
-      name: 'boundaries/features-share-only-their-index',
-      files: ['frontend/src/*/**/*.{ts,tsx}'],
-      ignores: sharedFolders.map((name) => `frontend/src/${name}/**`),
-      rules: {
-        'no-restricted-imports': restrictedImports(base, [
-          { group: ['../*/*', ...shared, '!../*/index', '!../*/index.js', '!../*/index.ts'], message: 'A feature imports another feature only through its index.ts. Shared code belongs in components/ or lib/.' },
-        ]),
-      },
-    });
+    // A pattern sees only the import path, not where the file is, so each folder depth has its own entry (1.3.1, #1806): from
+    // frontend/src/<feature>/a/b.ts another feature is exactly `../../<feature>/<file>`. Fewer `../` stay inside the feature,
+    // more leave frontend/src (shared/contract).
+    const shared = sharedFolders.map((name) => name.replace(/[^\w-]/g, '\\$&')).join('|');
+    for (let depth = 1; depth <= FEATURE_DEPTH; depth++) {
+      entries.push({
+        name: `boundaries/features-share-only-their-index${depth > 1 ? `/depth-${depth}` : ''}`,
+        files: [`frontend/src/${'*/'.repeat(depth)}*.{ts,tsx}`],
+        ignores: sharedFolders.map((name) => `frontend/src/${name}/**`),
+        rules: {
+          'no-restricted-imports': restrictedImports(base, [
+            {
+              regex: `^(?:\\.\\./){${depth}}${shared ? `(?!(?:${shared})/)` : ''}[^./][^/]*/(?!index(?:\\.js|\\.ts)?$)`,
+              message: 'A feature imports another feature only through its index.ts. Shared code belongs in components/ or lib/.',
+            },
+          ]),
+        },
+      });
+    }
   }
   return entries;
 }

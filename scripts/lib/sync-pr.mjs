@@ -22,6 +22,12 @@ const renderKeptComment = (centralSha, count) => [
   '- If the added commits are not needed, close this PR and run the same workflow.',
 ].join('\n');
 
+const renderMovedComment = (centralSha) => [
+  `Central standards commit \`${centralSha.slice(0, 7)}\` was not applied to this PR, because its branch changed while the sync was running.`,
+  '',
+  '- Run the central repo\'s `sync` workflow again. If the new commit was added by hand, merge or close this PR first.',
+].join('\n');
+
 const renderWithdrawnComment = (centralSha, direct) => [
   `Central standards commit \`${centralSha.slice(0, 7)}\` no longer proposes this change: this repo's default branch already matches the standards.`,
   '',
@@ -194,9 +200,11 @@ export async function syncTarget({ root, data, target, centralSha, workflowSha =
   const existing = pulls.find((p) => p.head.ref.startsWith(BRANCH_PREFIX) && p.head.repo?.full_name === target.repo);
   // The update below force-pushes and would erase commits a person added to the PR (#367).
   // A listing that fails stops here too, so an unknown branch is never overwritten.
+  let inspected = null; // the branch head that the listing below ends with
   if (existing) {
     const commits = await api('GET', `${repoPath}/pulls/${existing.number}/commits?per_page=100`);
     const direct = commits.filter((c) => !isBotCommit(c.commit.message));
+    inspected = commits.at(-1)?.sha;
     // A central change that was reverted (#1808): the open PR still carries it and could be merged later.
     if (nothingToPropose) {
       await api('POST', `${repoPath}/issues/${existing.number}/comments`, { body: renderWithdrawnComment(centralSha, direct.length) });
@@ -229,7 +237,13 @@ export async function syncTarget({ root, data, target, centralSha, workflowSha =
   });
 
   const branch = existing ? existing.head.ref : `${BRANCH_PREFIX}${short}`;
-  if (existing || (await api('GET', `${repoPath}/git/ref/heads/${branch}`))) {
+  const head = await api('GET', `${repoPath}/git/ref/heads/${branch}`);
+  // A commit pushed to the PR since it was inspected would be lost by the forced update (#1797).
+  if (existing && head?.object.sha !== inspected) {
+    await api('POST', `${repoPath}/issues/${existing.number}/comments`, { body: renderMovedComment(centralSha) });
+    return { status: 'kept', pr: existing.html_url, branch, changes: [], deletions: [] };
+  }
+  if (head) {
     await api('PATCH', `${repoPath}/git/refs/heads/${branch}`, { sha: commit.sha, force: true });
   } else {
     await api('POST', `${repoPath}/git/refs`, { ref: `refs/heads/${branch}`, sha: commit.sha });
