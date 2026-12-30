@@ -25,10 +25,10 @@ Tool and package versions set centrally. To change them, follow the [dependency 
 
 | Package | Version |
 |---|---|
-| `@sirloinbh/eslint-config` | 1.3.0 |
+| `@sirloinbh/eslint-config` | 1.3.1 |
 | `@sirloinbh/prettier-config` | 1.0.0 |
 | `@sirloinbh/tsconfig` | 1.1.0 |
-| `@sirloinbh/design-tokens` | 1.2.0 |
+| `@sirloinbh/design-tokens` | 1.3.0 |
 | `@sirloinbh/auth-client` | 1.2.0 |
 | `@sirloinbh/goal-levels` | 1.0.0 |
 
