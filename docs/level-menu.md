@@ -24,7 +24,7 @@ The design-system components (`frontend/src/components/goal-level/`) and the pac
    import { registerLevelRoutes } from './standard/level.js';
    registerLevelRoutes(app, pool);
    ```
-3. **OpenAPI.** In `backend/src/openapi.ts`, add `...levelOperations` to `operations` (import it from `./standard/level.js`), then run `npm run openapi` to regenerate `docs/openapi.json`.
+3. **OpenAPI.** In `backend/src/openapi.ts`, add `...levelOperations` to `operations` (import it from `./standard/level.js`), then run `npm run openapi` to regenerate `docs/openapi.json`. Each entry also describes the answer (#1926), so a test may call `expectResponse(operations, route, answer)`.
 4. **API doc.** An app with `docs/api.md` and its `api-contract` test (workout-memo) adds one row per route; the routes are listed in `levelOperations`.
 5. **Page and menu.** Render `<LevelPage goal="..." />` on the `/level` route, and add a "Level" menu item that opens `/level`. The `goal` text names the app's long-term goal in plain words, for example "Strength and running"; it is not a personal value.
 

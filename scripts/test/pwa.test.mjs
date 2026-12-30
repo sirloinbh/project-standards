@@ -145,16 +145,18 @@ test('the service worker shows a push notification and opens or focuses the app 
     assert.ok(closed);
   };
 
-  await push({ title: 'Evening check', body: 'Two routines left', url: '/today' });
+  await push({ title: 'Evening check', body: 'Two routines left', url: '/today', tag: 'evening' });
   assert.deepEqual(shown[0].title, 'Evening check');
   assert.equal(shown[0].options.body, 'Two routines left');
   assert.equal(shown[0].options.data.url, `${origin}/today`);
+  assert.equal(shown[0].options.tag, 'evening', 'the browser replaces an earlier notification with the same tag (#1831)');
 
   await push(undefined); // no payload
   await push(() => { throw new Error('not json'); }); // broken payload
   assert.equal(shown[1].title, 'Notification');
   assert.equal(shown[2].title, 'Notification');
   assert.equal(shown[1].options.body, undefined);
+  assert.ok(!('tag' in shown[1].options));
 
   await push({ title: 'x', url: 'https://evil.example/phish' }); // another origin goes to the start page
   assert.equal(shown[3].options.data.url, `${origin}/`);

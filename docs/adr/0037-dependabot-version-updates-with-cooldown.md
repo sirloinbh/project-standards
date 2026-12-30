@@ -2,7 +2,7 @@
 
 - Status: Accepted (issues #37 and #38 of sirloinbh/shared-security, parent #22; user decision 2026-12-22)
 - Date: 2026-12-22
-- Changed: 2026-12-29 (#1777): the workflow runs on `pull_request` and starts CI on `main` after its merge.
+- Changed: 2026-12-29 (#1777): the workflow runs on `pull_request` and starts CI on `main` after its merge. 2026-12-30 (#1778): without auto-merge it no longer waits for its own check.
 - Amends: the "Automatic updates" section of [dependency-policy.md](../dependency-policy.md) (security updates only).
 - Builds on: [ADR-0004](0004-own-packages-provenance-instead-of-14-days.md) (own packages), [ADR-0016](0016-agent-reviews-and-merges-own-prs.md) (the agent merges after CI), [ADR-0030](0030-sync-prs-merge-themselves.md) (sync PRs that merge themselves).
 
@@ -20,7 +20,7 @@ Dependabot opened security updates only (`open-pull-requests-limit: 0`). Version
    - Any other package belongs to the repo that uses it, and Dependabot updates it. A shared service's backend packages are all its own.
 5. **Merging (#38):** a patch or minor group PR merges itself once the required checks pass; a major group PR gets the label `major-update` and stays open for review. **This applies to app repos too, although a merge to an app's `main` is a production deploy** (user decision 2026-12-22): the 14-day cooldown, the required CI checks (including `ioc-scan` and the license check) and the grouping of majors are the safeguards, and the owner can turn it off per repo by deleting the workflow through an `allowedDifferences` entry.
    - Mechanism: `.github/workflows/dependabot-auto-merge.yml` (apps and services). It runs on `pull_request` with a `permissions` key, which raises the read-only token a Dependabot PR gets (GitHub documents this), only for `dependabot[bot]`. Until 2026-12-29 it used `pull_request_target`, which GitHub does not start in a public repo by default, so it never ran there and people merged those PRs. It never checks out the PR, reads `dependabot/fetch-metadata` (pinned by SHA in `versions.json` `actions.fetchMetadata`), and runs `gh pr merge --auto --merge` for the minor-patch groups. `--auto` waits for the required checks of the branch protection, so a red CI leaves the PR open. A major group PR gets the label `major-update`.
-   - Where auto-merge is not available (private repos on the Free plan: job-hunt, shared-security, shared-billing) the workflow notices it, waits for the PR's checks with `gh pr checks --watch --fail-fast` and merges with `gh pr merge --merge` only when all pass; a failing check leaves the PR open. The settings row shows "— plan" there, not ✗.
+   - Where auto-merge is not available (private repos on the Free plan: job-hunt, shared-security, shared-billing) the workflow notices it, polls the PR's checks without its own (#1778), needs CI's `verify` and `docker-build` to be there, and merges the checked commit (`--match-head-commit`) only when all pass; a failing check leaves the PR open. The settings row shows "— plan" there, not ✗.
    - Otherwise it needs the repo setting "Allow auto-merge" (a baseline row in `docs/repo-settings.md`, checked daily). Turning it on is a user step per repo.
    - The compliance report has a column "Dependabot PRs open over 7 days" (✗ when the auto-merge did not clear a PR).
 6. **Sync PRs are separate:** the sync keeps raising central versions as before; Dependabot PRs never touch managed fields.
