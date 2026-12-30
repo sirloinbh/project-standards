@@ -70,3 +70,4 @@ Reopen this decision if any of these happens:
 - Splitting the key adds one SSM parameter and one Console key to create (a user step, like #266). Rotation is per key.
 - Follow-up when accepted: add the `ai_usage` table, budget guard, and key path to #611 (`shared-ai` service) and #612 (AI shell); open a small study-log issue for the usage log line.
 - Change on 2026-12-22 (#1716): [ADR-0036](0036-two-claude-credits-split-and-paced.md) moves shared-ai's own key (`/sirloinbh/shared-ai/anthropic-api-key`) to credit B and adds a pace above the per-conversation budget, so that the monthly credit is used up instead of kept low.
+- Change on 2026-12-30 (#1949): [ADR-0038](0038-credit-b-target-and-chosen-jobs.md) sets a target of $100 a month for credit B, and a cap and a switch for each new job.
