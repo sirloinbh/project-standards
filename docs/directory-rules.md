@@ -32,6 +32,7 @@ This standard is based on the workout-memo structure. New projects follow it as 
 │  │  ├─ standard/idempotency.ts            # centrally managed with features.idempotency: the Idempotency-Key middleware for create routes (#1466)
 │  │  ├─ standard/user-data.ts              # centrally managed with features.userData: withUser, the user_id migration recipe and the cross-user test (#1350)
 │  │  ├─ standard/me-summary.ts             # centrally managed with features.meSummary: GET /api/me/summary and the service route for shared-auth (#1600)
+│  │  ├─ standard/google-calendar.ts  standard/calendar-crypto.ts  standard/calendar-sync-plan.ts # centrally managed with features.googleCalendar: Google client, token cipher, sync plan (#1723)
 │  │  ├─ standard/user-settings.ts          # centrally managed with features.userSettings: per-user time zone, weight unit and currency (#1327)
 │  │  ├─ standard/security-events.ts        # centrally managed with features.securityEvents: counts 401, 403 and 429 answers and sends aggregated security events (#1606)
 │  │  ├─ standard/openapi.ts  standard/openapi-cli.ts # centrally managed: OpenAPI builder on z.toJSONSchema and its command (#679)
