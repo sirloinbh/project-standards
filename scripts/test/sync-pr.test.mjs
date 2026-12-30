@@ -94,6 +94,24 @@ test('a central commit leaves a sync branch with a direct commit untouched and s
   assert.match(repo.pulls[0].comments[0], /`sync` workflow/);
 });
 
+test('a commit pushed while the sync runs is not overwritten (#1797)', async () => {
+  const repo = studyRepo();
+  const { branch } = await syncTarget({ root, data, target: studyTarget, centralSha: SHA1, api: repo.api });
+  let direct;
+  const api = async (method, path, body) => {
+    const answer = await repo.api(method, path, body);
+    // The commit list was already read; the bot's own commit object is the last write before the forced update.
+    if (method === 'POST' && path.endsWith('/git/commits')) direct = repo.addCommit(branch, 'chore: update the lockfile (#1)');
+    return answer;
+  };
+  const before = repo.calls.length;
+  const result = await syncTarget({ root, data, target: studyTarget, centralSha: SHA2, api });
+  assert.deepEqual([result.status, result.branch, result.pr], ['kept', branch, repo.pulls[0].html_url]);
+  assert.equal(repo.refs.get(`heads/${branch}`), direct);
+  assert.equal(repo.calls.slice(before).some((c) => c.startsWith('PATCH')), false);
+  assert.match(repo.pulls[0].comments[0], /`b2c3d4e` was not applied.*changed while the sync was running/);
+});
+
 test('a truncated file listing stops the sync before anything is written (#1567)', async () => {
   const repo = studyRepo();
   const api = async (method, path, body) => {
