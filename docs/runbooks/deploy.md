@@ -80,21 +80,22 @@ bash /opt/{{project.name}}/deploy/remote-deploy.sh rollback <tag>       # return
 
 Deploy order (`deploy/remote-deploy.sh`):
 
-1. Fetch and check out the ref, and build images tagged with the commit (12 characters).
-2. If there is a previous deploy, make a DB dump first.
-3. Apply migrations (recorded in `schema_migrations`).
-4. Start everything and check `http://127.0.0.1:<WEB_PORT>/api/health` for up to 60 seconds.
-5. If health fails, restart with the previous images and finish as a failure.
-6. On success, record `.deployed` and `.previous` and keep only the current and previous images.
+1. Take the deploy lock (it waits up to 30 minutes for another app's deploy), and create `.env` with `deploy/bootstrap-env.sh` when it is missing.
+2. Fetch and check out the ref, read the keys from SSM, and get the images tagged with the commit (12 characters): pull the ones CI published to `ghcr.io`, or build them here when the pull fails or pulling is off for the app (`ghcr.pull` in the registry).
+3. If there is a previous deploy, make a DB dump first.
+4. Start the database and apply migrations (recorded in `schema_migrations`).
+5. Start everything and wait until the containers are healthy, up to `COMPOSE_WAIT_TIMEOUT` (180 seconds by default). Then check `http://127.0.0.1:<WEB_PORT>/api/health` up to 10 times, 2 seconds apart.
+6. If that fails, restart with the previous images and finish as a failure.
+7. On success, record `.deployed` and `.previous` and keep only the current and previous images.
 
-A failure in steps 1 and 2 changes no container (exit code 75), for example when GitHub or SSM does not answer. The auto deploy tries the same commit again on its next runs, three times in all, and marks it as failed only after that (#1825). A failure from step 3 on marks the commit at once.
+A failure in steps 2 and 3 changes no container (exit code 75), for example when GitHub or SSM does not answer. The auto deploy tries the same commit again on its next runs, three times in all, and marks it as failed only after that (#1825). A failure from step 4 on marks the commit at once.
 
-- **Healthcheck cadence (#1096).** Each api container check starts a Node.js process. At `interval: 5s` across 10 apps that was about two start-ups a second and kept the burstable server throttled (79.6% steal, load 17-21 on 2 vCPUs on 2026-11-23). The scaffold now uses `interval: 60s`, `retries: 3`, `start_period` and `start_interval: 2s` (Docker Engine 25+; the server runs 29.1.3), so `up -d --wait` still sees a ready container within about 2 s and the steady state costs one check a minute. `npm run check` warns on an interval under 30 s.
+- **Healthcheck cadence (#1096).** Each api container check starts a Node.js process. At `interval: 5s` across 10 apps that was about two start-ups a second and kept the burstable server throttled (79.6% steal, load 17-21 on 2 vCPUs on 2026-11-23). The scaffold now uses `interval: 60s`, `retries: 3`, `start_period` and `start_interval: 2s` (Docker Engine 25+; the server runs 29.1.3), so `up -d --wait` still sees a ready container within about 2 s and the steady state costs one check a minute. `npm run standards:check` warns on an interval under 30 s.
 - A rollback does not rebuild. Migrations are not reverted, so if you need to roll data back, restore from the dump taken just before the deploy ([Backup and restore](backup-restore.md)).
 
 ## 4. Auto deploy from main
 
-When a change is merged to main, the server checks `origin/main` every 2 minutes, and if all GitHub Actions workflow runs for that commit succeeded, it deploys in the order of step 3. Runs that GitHub itself starts (Dependabot updates and the CodeQL default setup, where the API `event` is `dynamic`) are not counted in the result (#417). CodeQL alerts are viewed separately in code scanning. No AWS or SSH keys are kept on GitHub. If another app is deploying (shared lock), it checks again on the next round.
+When a change is merged to main, the server checks `origin/main` every 2 minutes, and if all GitHub Actions workflow runs for that commit succeeded, it deploys in the order of section 3. Runs that GitHub itself starts (Dependabot updates and the CodeQL default setup, where the API `event` is `dynamic`) are not counted in the result (#417). CodeQL alerts are viewed separately in code scanning. No AWS or SSH keys are kept on GitHub. If another app is deploying (shared lock), it checks again on the next round.
 
 The deploy scripts (`deploy/`) are central templates, and they work only if this repo's `compose.yaml` meets the following conditions.
 
@@ -141,7 +142,7 @@ Port 443 is open to everyone, but an outside check of the address does not see a
 
 ## 4-2. API rate limiting
 
-The nginx in the web container (`frontend/nginx.conf`, a centrally managed file) limits `/api/` requests to an average of 10 per second per client IP. Up to 40 at once pass immediately, and requests beyond that receive `429` (#291). The API server itself has no limit.
+The nginx in the web container (`frontend/nginx.conf`, a centrally managed file) limits `/api/` requests to an average of 10 per second per client IP. Up to 40 at once pass immediately, and requests beyond that receive `429` (#291). Behind it, the API server (`backend/src/standard/rate-limit.ts`) allows 600 requests a minute per client IP and also answers `429` beyond that.
 
 - Normal use (one screen calling several APIs at the same time) does not hit it. If you see a 429 on a screen, first check whether that screen calls the API repeatedly.
 - Behind the shared proxy, `frontend/nginx.conf` takes the client IP from `X-Forwarded-For` (`real_ip`, #254), so the limit still counts each client, not the proxy.
