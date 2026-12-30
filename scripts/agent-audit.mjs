@@ -220,8 +220,9 @@ async function ensureAgent(api, model) {
   return { environmentId: environment.id, agentId: agent.id };
 }
 
-async function spentThisCycle(api, agentId, start) {
-  const sessions = await listAll(api, `/sessions?agent_id=${agentId}&order=desc`);
+/** Dollars of every session of the audit agent since `start`. runSession archives each one, and the list leaves archived sessions out by default. */
+export async function spentThisCycle(api, agentId, start) {
+  const sessions = await listAll(api, `/sessions?agent_id=${agentId}&include_archived=true&order=desc`);
   return sessions.filter((s) => new Date(s.created_at) >= start).reduce((sum, s) => sum + sessionCostUsd(s), 0);
 }
 
