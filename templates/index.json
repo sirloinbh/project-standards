@@ -43,6 +43,9 @@
     },
     "service": {
       "backend/package.json": { "packageManager": "npm@{{versions.npm}}", "engines": { "node": "{{versions.node}}", "npm": "{{versions.npm}}" } }
+    },
+    "design-system": {
+      "package.json": { "devDependencies": { "@sirloinbh/eslint-config": "{{versions.packages.@sirloinbh/eslint-config}}", "@sirloinbh/prettier-config": "{{versions.packages.@sirloinbh/prettier-config}}", "@sirloinbh/tsconfig": "{{versions.packages.@sirloinbh/tsconfig}}" } }
     }
   }
 }

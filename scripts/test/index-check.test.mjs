@@ -40,3 +40,11 @@ test('onlyWith names a known file, a <section>.<package> field and a registry fe
   assert.match(check((i) => (i.dependencyFields.profiles = ['apps'])).join('\n'), /dependencyFields\.profiles: unknown profile "apps"/);
   assert.match(check((i) => (i.fields.apps = {})).join('\n'), /fields: unknown profile "apps"/);
 });
+
+test('a package of a profile without a managed field for its version is reported (#1807)', () => {
+  const copy = index();
+  delete copy.fields['design-system']['package.json'].devDependencies['@sirloinbh/tsconfig'];
+  assert.deepEqual(indexErrors(copy, data.sync, schemas.projects), ['templates/index.json fields.design-system: "@sirloinbh/tsconfig" is in the packages of this profile (sync.config.json), but no managed field sets its version']);
+  delete copy.fields['design-system'];
+  assert.equal(indexErrors(copy, data.sync, schemas.projects).length, 3);
+});
