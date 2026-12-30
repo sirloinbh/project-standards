@@ -1,9 +1,6 @@
 {
   "_comment": "Known gaps of scripts/host-check.mjs (#1609): host -> check -> reason. A failure that is not listed fails the daily job; remove an entry when the gap is fixed.",
   "hosts": {
-    "news-digest.daysofme.com": {
-      "reachable": "not deployed yet; on hold"
-    },
     "job-hunt.daysofme.com": {
       "reachable": "not deployed yet"
     },
