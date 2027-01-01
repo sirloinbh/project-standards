@@ -1,6 +1,6 @@
 # Environment variables at a glance
 
-<!-- Generated file (scripts/compliance.mjs). The source is each repo's .env.example. Secret values are not shown. Generated: 2026-12-29 14:32 UTC -->
+<!-- Generated file (scripts/compliance.mjs). The source is each repo's .env.example. Secret values are not shown. Generated: 2027-01-01 21:38 UTC -->
 
 Rules: [env-conventions.md](env-conventions.md)
 
@@ -44,6 +44,9 @@ Rules: [env-conventions.md](env-conventions.md)
 | `WEB_BIND` | (no description) |  |  | `127.0.0.1` |  |  | central |
 | `WEB_PORT` | (no description) |  |  | `8102` |  |  | central |
 | `AUTH_INTERNAL_URL` | (no description) |  |  |  |  |  | central |
+| `AUTH_DISABLED` | 1 = run the API without the sign-in, for local development only |  |  | `1` | backend |  | central |
+| `OWNER_USER_ID` | The owner's user id in shared-auth |  |  |  | backend |  | central |
+| `ME_SUMMARY_TOKEN` | Token shared-auth sends to read a user's summary |  | yes | (secret) | backend |  | central |
 | `AI_TOOLS_PUBLIC_KEY` | (no description) |  | yes | (secret) |  | `/sirloinbh/shared/ai-tools-public-key` | central |
 
 ## sirloinbh/health-log
@@ -55,6 +58,7 @@ Rules: [env-conventions.md](env-conventions.md)
 | `POSTGRES_PASSWORD` | (no description) |  | yes | (secret) |  |  | central |
 | `DATABASE_URL` | (no description) |  | yes | (secret) |  |  | central |
 | `PORT` | (no description) |  |  | `3103` |  |  | central |
+| `OWNER_USER_ID` | (no description) |  |  |  |  |  | central |
 | `AI_TOOLS_PUBLIC_KEY` | (no description) |  | yes | (secret) |  | `/sirloinbh/shared/ai-tools-public-key` | central |
 | `WORKOUT_MEMO_URL` | (no description) |  |  |  |  |  | central |
 | `ANTHROPIC_API_KEY` | (no description) |  | yes | (secret) |  | `/sirloinbh/shared/anthropic-api-key` | central |
@@ -69,6 +73,7 @@ Rules: [env-conventions.md](env-conventions.md)
 | `DATABASE_URL` | (no description) |  | yes | (secret) |  |  | central |
 | `PORT` | (no description) |  |  | `3104` |  |  | central |
 | `AUTH_DISABLED` | (no description) |  |  | `1` |  |  | central |
+| `OWNER_USER_ID` | (no description) |  |  |  |  |  | central |
 | `AI_TOOLS_PUBLIC_KEY` | (no description) |  | yes | (secret) |  | `/sirloinbh/shared/ai-tools-public-key` | central |
 | `PHOTO_BUCKET` | (no description) |  |  |  |  |  | central |
 | `AWS_REGION` | (no description) |  |  | `ap-northeast-2` |  |  | central |
@@ -85,7 +90,7 @@ Rules: [env-conventions.md](env-conventions.md)
 | `DATABASE_URL` | (no description) |  | yes | (secret) |  |  | central |
 | `PORT` | (no description) |  |  | `3105` |  |  | central |
 | `AI_TOOLS_PUBLIC_KEY` | shared-ai's Ed25519 public key (PEM, one line with \\n escapes). Set: the API serves its AI tools at /internal/tools; empty: no tools |  | yes | (secret) | backend, compose | `/sirloinbh/shared/ai-tools-public-key` | central |
-| `OWNER_USER_ID` | shared-auth user id of the owner. The jobs and the Kakao skill act for this user, and while the database role skips row-level security only this user may use the API (empty: local development without sign-in) |  |  |  | backend, compose |  | central |
+| `OWNER_USER_ID` | shared-auth user id of the owner. While the database role skips row-level security only this user may use the API (empty: local development without sign-in) |  |  |  | backend, compose |  | central |
 | `ME_SUMMARY_TOKEN` | Token shared-auth sends to read a user's summary at /internal/users/:id/summary. Empty: only the signed-in /api/me/summary exists |  | yes | (secret) | backend, compose |  | central |
 | `KRX_API_KEY` | KRX Open API auth key (domestic daily prices, AUTH_KEY header) |  | yes | (secret) | backend | `/sirloinbh/money-ledger/krx-api-key` | central |
 | `TIINGO_API_KEY` | Tiingo API token (US prices) |  | yes | (secret) | backend | `/sirloinbh/money-ledger/tiingo-api-key` | central |
@@ -93,27 +98,11 @@ Rules: [env-conventions.md](env-conventions.md)
 | `PRICE_SOURCE` | (no description) |  |  |  |  |  | central |
 | `PRICE_JOBS` | (no description) |  |  |  |  |  | central |
 | `JOBS_MODE` | (no description) |  |  |  |  |  | central |
-| `KIS_APP_KEY` | KIS Open API app key (live Korean prices) |  | yes | (secret) | backend, compose |  | central |
-| `KIS_APP_SECRET` | KIS Open API app secret |  | yes | (secret) | backend, compose |  | central |
-| `KAKAO_REST_API_KEY` | Kakao REST API key (Kakao Login client_id) |  | yes | (secret) | backend, compose |  | central |
-| `KAKAO_CLIENT_SECRET` | Kakao client secret (Kakao Login security setting) |  | yes | (secret) | backend, compose |  | central |
-| `KAKAO_REDIRECT_URI` | (no description) |  |  |  |  |  | central |
-| `KAKAO_TOKEN_KEY` | 32-byte key (64 hex characters) that encrypts the stored Kakao tokens |  | yes | (secret) | backend, compose |  | central |
-| `KAKAO_APP_URL` | (no description) |  |  |  |  |  | central |
-| `KAKAO_SKILL_SECRET` | Shared secret the chatbot webhook requires in the x-kakao-skill-secret header (16+ characters) |  | yes | (secret) | backend |  | central |
-| `KAKAO_ALLOWED_USER_IDS` | (no description) |  |  |  |  |  | central |
 | `PHOTO_BUCKET` | (no description) |  |  |  |  |  | central |
 | `AWS_REGION` | (no description) |  |  | `ap-northeast-2` |  |  | central |
 | `AWS_ACCESS_KEY_ID` | Access key id of the app's photo bucket user (Get/Put/DeleteObject on that bucket only) |  | yes | (secret) | backend, compose |  | central |
 | `AWS_SECRET_ACCESS_KEY` | Secret access key of the same user |  | yes | (secret) | backend, compose |  | central |
-| `NAVER_CLIENT_ID` | NAVER API HUB client ID (news search) |  | yes | (secret) | backend | `/sirloinbh/shared/naver-client-id` | central |
-| `NAVER_CLIENT_SECRET` | NAVER API HUB client secret (news search) |  | yes | (secret) | backend | `/sirloinbh/shared/naver-client-secret` | central |
-| `NEWS_SOURCE` | (no description) |  |  |  |  |  | central |
 | `DATA_GO_KR_SERVICE_KEY` | data.go.kr service key for the Gov24 public service data (support program lookup) |  | yes | (secret) | backend, compose | `/sirloinbh/money-ledger/data-go-kr-service-key` | central |
-| `ANTHROPIC_API_KEY` | Anthropic API key for the daily Claude pick |  | yes | (secret) | backend | `/sirloinbh/money-ledger/anthropic-api-key` | central |
-| `PICK_MODEL` | (no description) |  |  |  |  |  | central |
-| `PICK_SOURCE` | (no description) |  |  |  |  |  | central |
-| `ECOS_API_KEY` | ECOS Open API auth key (Bank of Korea base rate, for the deposit comparison) |  | yes | (secret) | backend, compose |  | central |
 
 ## sirloinbh/cert-manager
 
@@ -124,6 +113,8 @@ Rules: [env-conventions.md](env-conventions.md)
 | `POSTGRES_PASSWORD` | (no description) |  | yes | (secret) |  |  | central |
 | `DATABASE_URL` | (no description) |  | yes | (secret) |  |  | central |
 | `PORT` | (no description) |  |  | `3106` |  |  | central |
+| `OWNER_USER_ID` | shared-auth user id of the owner. The API does not start in compose without it, because the database role there skips row-level security (#276) |  |  |  | backend, compose |  | central |
+| `ME_SUMMARY_TOKEN` | Token shared-auth sends to read the owner's record counts. Set: the service route works; empty: it does not exist |  | yes | (secret) | backend, compose |  | central |
 | `AI_TOOLS_PUBLIC_KEY` | shared-ai's Ed25519 public key (PEM, one line with \\n escapes). Set: the API serves its AI tools at /internal/tools; empty: no tools |  | yes | (secret) | backend, compose | `/sirloinbh/shared/ai-tools-public-key` | central |
 | `FILE_BUCKET` | S3 bucket for course certificate files (#238). Set: uploads work; empty: file calls answer 503 |  |  |  | backend, compose |  | central |
 | `AWS_REGION` | AWS region of that bucket |  |  |  | backend, compose |  | central |
@@ -139,6 +130,8 @@ Rules: [env-conventions.md](env-conventions.md)
 | `POSTGRES_PASSWORD` | (no description) |  | yes | (secret) |  |  | central |
 | `DATABASE_URL` | (no description) |  | yes | (secret) |  |  | central |
 | `PORT` | (no description) |  |  | `3107` |  |  | central |
+| `OWNER_USER_ID` | (no description) |  |  |  |  |  | central |
+| `ME_SUMMARY_TOKEN` | (no description) |  | yes | (secret) |  |  | central |
 | `AI_TOOLS_PUBLIC_KEY` | (no description) |  | yes | (secret) |  | `/sirloinbh/shared/ai-tools-public-key` | central |
 | `VAPID_PUBLIC_KEY` | (no description) |  | yes | (secret) |  | `/sirloinbh/plan-routine/vapid-public-key` | central |
 | `VAPID_PRIVATE_KEY` | (no description) |  | yes | (secret) |  | `/sirloinbh/plan-routine/vapid-private-key` | central |
@@ -153,6 +146,7 @@ Rules: [env-conventions.md](env-conventions.md)
 | `POSTGRES_PASSWORD` | (no description) |  | yes | (secret) |  |  | central |
 | `DATABASE_URL` | (no description) |  | yes | (secret) |  |  | central |
 | `PORT` | (no description) |  |  | `3108` |  |  | central |
+| `OWNER_USER_ID` | (no description) |  |  |  |  |  | central |
 | `AI_TOOLS_PUBLIC_KEY` | (no description) |  | yes | (secret) |  | `/sirloinbh/shared/ai-tools-public-key` | central |
 | `AI_SERVICE_URL` | (no description) |  |  |  |  |  | central |
 | `AI_SERVICE_TOKEN` | (no description) |  | yes | (secret) |  | `/sirloinbh/dev-career-portfolio/ai-service-token` | central |
@@ -215,8 +209,8 @@ Rules: [env-conventions.md](env-conventions.md)
 | `NEWS_AI_DAILY_TOKENS` | Daily budget for summaries, in estimated tokens (characters / 3) |  |  | `60000` | backend, compose |  | project |
 | `BRIEFING_CRON` | Cron (Asia/Seoul) of the morning briefing. Empty: 07:30 every day |  |  |  | backend, compose |  | project |
 | `AI_SERVICE_URL` | shared-ai's service API: Korean summaries (#5), job match scores (#18) and saving a posting (#19). Leave empty to use http://shared-ai-api:3111 on the server |  |  |  | backend, compose |  | project |
-| `AI_SERVICE_TOKEN` | This app's token in shared-ai's AI_SERVICE_TOKENS (an entry `news-digest:<token>:dev-career-portfolio:dev_career_portfolio__create_application`, a user step). Empty: no summaries, no match scores, no save |  | yes | (secret) | backend, compose |  | project |
-| `GITHUB_SECURITY_TOKEN` | GitHub token that reads my repos' lockfiles (fine-grained, read-only Contents on the sirloinbh repos; #24 adds the alert read permissions, and a list it may not read is reported on the Security tab). Empty: the dependency check skips |  | yes | (secret) | backend, compose |  | project |
+| `AI_SERVICE_TOKEN` | This app's token in shared-ai's AI_SERVICE_TOKENS (an entry `news-digest:<token>:dev-career-portfolio+mock-trading:dev_career_portfolio__create_application`, a user step). Empty: no summaries, no match scores, no save |  | yes | (secret) | backend, compose |  | project |
+| `GITHUB_SECURITY_TOKEN` | Fine-grained GitHub token that reads my repos' lockfiles and alerts (read-only Contents, Dependabot alerts, code scanning alerts and secret scanning alerts on the sirloinbh repos; how to make it: #23). A list it may not read is reported on the Security tab. Empty: the dependency check and the alert check skip |  | yes | (secret) | backend, compose | `/sirloinbh/news-digest/github-security-token` | project |
 | `GITHUB_SEARCH_TOKEN` | GitHub token for the rising repositories search (any token, no scopes; raises the search limit from 10 to 30 a minute). Empty: the search runs without a token |  | yes | (secret) | backend, compose |  | project |
 | `VAPID_PUBLIC_KEY` | VAPID public key for Web Push (#42), the pair shared by every app (docs/web-push.md in project-standards). Empty: push is off |  | yes | (secret) | backend, compose | `/sirloinbh/shared/web-push-vapid-public-key` | project |
 | `VAPID_PRIVATE_KEY` | VAPID private key for Web Push (#42). Empty: push is off |  | yes | (secret) | backend, compose | `/sirloinbh/shared/web-push-vapid-private-key` | project |
